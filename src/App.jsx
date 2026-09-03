@@ -65,7 +65,7 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
 
   if (isSignIn) {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-800 relative font-sans">
+      <div className="h-dvh overflow-hidden bg-slate-50 text-slate-800 relative font-sans">
         <main className="relative z-10 w-full">
           <Routes>
             <Route
@@ -74,14 +74,14 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
                 authUser
                   ? <Navigate to="/dashboard" replace />
                   : (
-                    <div className="relative flex min-h-screen bg-slate-50">
+                    <div className="relative flex h-dvh overflow-hidden bg-slate-50">
                       <div className="relative hidden w-1/2 overflow-hidden bg-gradient-to-br from-emerald-700 via-emerald-800 to-emerald-950 lg:flex xl:w-[55%]">
                         <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-emerald-400/25 blur-[120px]" />
                         <div className="pointer-events-none absolute -bottom-32 -right-16 h-96 w-96 rounded-full bg-sky-400/15 blur-[130px]" />
 
                         <BrandSkyline className="pointer-events-none absolute inset-x-0 bottom-0 h-64 w-full text-white" />
 
-                        <div className="relative z-10 flex w-full flex-col justify-between p-10 xl:p-14">
+                        <div className="relative z-10 flex h-full w-full flex-col justify-center p-10 xl:p-14">
                           <div className="flex items-center gap-3">
                             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm">
                               <img src={propsyncLogo} alt="" className="h-8 w-8 object-contain" />
@@ -92,7 +92,7 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
                             </div>
                           </div>
 
-                          <div className="max-w-md py-10">
+                          <div className="max-w-md py-8">
                             <h1 className="text-4xl font-black leading-[1.12] tracking-tight text-white xl:text-[2.7rem]">
                               Every property lead,
                               <br />
@@ -136,22 +136,10 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
                             </ul>
                           </div>
 
-                          <div className="flex items-center gap-10 border-t border-white/10 pt-6">
-                            {[
-                              { value: '10k+', label: 'Listings synced' },
-                              { value: '500+', label: 'Active agents' },
-                              { value: '24/7', label: 'Live monitoring' },
-                            ].map((stat) => (
-                              <div key={stat.label}>
-                                <p className="text-xl font-black tracking-tight text-white">{stat.value}</p>
-                                <p className="text-[11px] font-semibold text-white/55">{stat.label}</p>
-                              </div>
-                            ))}
-                          </div>
                         </div>
                       </div>
 
-                      <div className="flex w-full flex-1 flex-col lg:items-center lg:justify-center lg:px-8 lg:py-10">
+                      <div className="flex h-full w-full flex-1 flex-col overflow-y-auto lg:overflow-hidden lg:items-center lg:justify-center lg:px-8 lg:py-0">
                         <div className="relative overflow-hidden bg-gradient-to-br from-emerald-700 via-emerald-800 to-emerald-950 px-6 pb-20 pt-9 lg:hidden">
                           <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full bg-emerald-400/25 blur-[90px]" />
                           <BrandSkyline className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full text-white" />
