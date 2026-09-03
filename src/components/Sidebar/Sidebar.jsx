@@ -1,178 +1,369 @@
-import React from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import React, { useState } from 'react'
+import { motion, AnimatePresence, LayoutGroup } from 'framer-motion'
+
+import { getSubscriptionInfo } from '../../utils/subscription'
+import propsyncLogo from '../../assets/propsync-logo.png'
+
+const SIDEBAR_SPRING = { type: 'spring', stiffness: 360, damping: 32, mass: 0.85 }
+const LIQUID_SPRING = { type: 'spring', stiffness: 480, damping: 26, mass: 0.55 }
+const LABEL_SPRING = { type: 'spring', stiffness: 420, damping: 30, mass: 0.6 }
+const ICON_SLOT = 'flex w-[52px] shrink-0 items-center justify-center'
+// Theme toggle is hidden for now; set to true to bring the button back.
+const SHOW_THEME_TOGGLE = false
 
 const IconMap = {
-  grid: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>,
-  qr: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>,
-  home: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>,
-  users: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>,
-  messages: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4v-4z" /></svg>,
-  heart: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>,
-  userPlus: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>,
-  key: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m-3.293 3.293a1 1 0 01-1.414 0l-1.414-1.414a1 1 0 010-1.414zM10.5 10.5a6 6 0 11-8.485-8.485 6 6 0 018.485 8.485zm0 0l3 3m0 0h3v3h3l3.5 3.5M21 21v-3h-3v-3h-3" /></svg>,
+  grid: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zm0 10a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zm10-10a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2h-2zm0 10a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2h-2z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
+  ),
+  qr: () => (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fillRule="evenodd" d="M3 3h8v8H3V3zm2 2h4v4H5V5z" clipRule="evenodd" />
+      <path fillRule="evenodd" d="M13 3h8v8h-8V3zm2 2h4v4h-4V5z" clipRule="evenodd" />
+      <path fillRule="evenodd" d="M3 13h8v8H3v-8zm2 2h4v4H5v-4z" clipRule="evenodd" />
+      <path d="M14 14h3v3h-3v-3zm5 0h2v2h-2v-2zm0 4h2v2h-2v-2zm-3 1h2v2h-2v-2zm-2 2h2v2h-2v-2z" />
+    </svg>
+  ),
+  home: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M11.47 3.841a1.25 1.25 0 011.06 0l8.69 4.115A1.25 1.25 0 0121 8.951V19.25A1.75 1.75 0 0119.25 21h-4.5a.75.75 0 01-.75-.75V14a.75.75 0 00-.75-.75h-2.5a.75.75 0 00-.75.75v6.25a.75.75 0 01-.75.75h-4.5A1.75 1.75 0 013 19.25V8.951a1.25 1.25 0 01.78-1.16l8.69-3.95z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+  ),
+  users: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 19.5a7.5 7.5 0 0115 0v.75H4.5V19.5z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+  ),
+  messages: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" clipRule="evenodd" d="M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4v-4zM8 8.9a1.1 1.1 0 100 2.2 1.1 1.1 0 000-2.2zm4 0a1.1 1.1 0 100 2.2 1.1 1.1 0 000-2.2zm4 0a1.1 1.1 0 100 2.2 1.1 1.1 0 000-2.2z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4v-4z" /></svg>
+  ),
+  heart: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+  ),
+  userPlus: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6.25 6.375a3.375 3.375 0 117.5 0 3.375 3.375 0 01-7.5 0zM4.5 19.125a7.125 7.125 0 0114.25 0v.003a.75.75 0 01-.363.63 49.224 49.224 0 01-6.856 2.474.75.75 0 01-.65 0 48.567 48.567 0 01-6.856-2.474.75.75 0 01-.364-.63v-.003zM19.75 7.5a.75.75 0 00-1.5 0v2.25H16a.75.75 0 000 1.5h2.25V13.5a.75.75 0 001.5 0v-2.25H22a.75.75 0 000-1.5h-2.25V7.5z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
+  ),
+  key: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" clipRule="evenodd" d="M15.75 1.5a6.75 6.75 0 00-6.651 7.906c.067.39-.032.717-.221.906l-6.5 6.499a3 3 0 00-.878 2.121v2.818c0 .414.336.75.75.75H6a.75.75 0 00.75-.75v-1.5h1.5A.75.75 0 009 20.25v-1.5h1.5a.75.75 0 00.53-.22l2.658-2.658c.19-.189.517-.288.906-.221A6.75 6.75 0 1015.75 1.5zm0 3a.75.75 0 000 1.5A2.25 2.25 0 0118 8.25a.75.75 0 001.5 0 3.75 3.75 0 00-3.75-3.75z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.169.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" /></svg>
+  ),
 }
 
-const listVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.05,
-      delayChildren: 0.1
-    }
-  }
-}
-
-const itemVariants = {
-  hidden: { x: -15, opacity: 0 },
-  visible: {
-    x: 0,
-    opacity: 1,
-    transition: { type: 'spring', stiffness: 120, damping: 14 }
-  }
-}
-
-// Stable subcomponent declared OUTSIDE of the Sidebar render loop
-// to prevent React from unmounting & recreating DOM nodes on parent state changes.
-const SidebarContent = ({ user, activeTab, handleNav, onSignOut, navItems = [], isAdmin, onClose, isMounted }) => (
-  <div className="flex flex-col h-full bg-white dark:bg-slate-800 transition-colors">
-    {/* Logo */}
-    <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-      <div className="flex items-center gap-2.5">
-        <motion.div
-          initial={isMounted ? false : { rotate: -15, scale: 0.9 }}
-          animate={{ rotate: 0, scale: 1 }}
-          transition={{ type: 'spring', stiffness: 200, damping: 10 }}
-          className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow shrink-0"
-        >
-          <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
-            <path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.554 4.118 1.528 5.849L0 24l6.335-1.652A11.954 11.954 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.885 0-3.651-.518-5.16-1.416l-.37-.22-3.762.981.999-3.667-.241-.378A9.959 9.959 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/>
-          </svg>
-        </motion.div>
-        <div>
-          <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-none">WhatsScrape</p>
-          <p className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">{isAdmin ? 'Admin Panel' : 'User Portal'}</p>
-        </div>
-      </div>
-      {/* Close btn (mobile only) */}
-      <button onClick={onClose} className="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors">
-        <svg className="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-
-    {/* Role badge */}
-    {isAdmin && (
-      <div className="mx-4 mt-3">
-        <span className="text-[10px] font-bold px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 rounded-lg border border-emerald-100 dark:border-emerald-900/50">
-          ⚡ Administrator
-        </span>
-      </div>
-    )}
-
-    {/* Nav */}
-    <motion.nav 
-      variants={listVariants}
-      initial={isMounted ? false : "hidden"}
-      animate="visible"
-      className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto"
-    >
-      {navItems.map(item => (
-        <motion.button
-          key={item.id}
-          variants={itemVariants}
-          whileHover={{ x: 4 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => handleNav(item.id)}
-          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 cursor-pointer text-left ${
-            activeTab === item.id
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-bold'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <span className={`shrink-0 ${activeTab === item.id ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-            {IconMap[item.icon]}
-          </span>
-          {item.label}
-        </motion.button>
-      ))}
-    </motion.nav>
-
-    {/* User + Sign Out */}
-    <div className="px-4 py-4 border-t border-slate-100 dark:border-slate-700">
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/60 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-sm shrink-0">
-          {user?.fullName?.charAt(0).toUpperCase()}
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{user?.fullName}</p>
-          <p className="text-[10px] text-slate-400 dark:text-slate-400 truncate">{user?.email}</p>
-        </div>
-      </div>
-      <button
-        onClick={onSignOut}
-        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-      >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-        </svg>
-        Sign Out
-      </button>
-    </div>
+const LogoMark = () => (
+  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 p-1.5 shadow-sm">
+    <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
   </div>
 )
 
-const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAdmin, isOpen, onClose }) => {
-  const [isMounted, setIsMounted] = React.useState(false)
+const ExpandLabel = ({ children, expanded, delay = 0, block = false }) => (
+  <AnimatePresence>
+    {expanded && (
+      <motion.span
+        key="label"
+        initial={{ opacity: 0, x: -12, filter: 'blur(5px)' }}
+        animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+        exit={{ opacity: 0, x: -8, filter: 'blur(3px)' }}
+        transition={{ ...LABEL_SPRING, delay }}
+        className={block ? 'block min-w-0 overflow-hidden' : 'block min-w-0 flex-1 truncate pr-3 text-left'}
+      >
+        {children}
+      </motion.span>
+    )}
+  </AnimatePresence>
+)
 
-  React.useEffect(() => {
-    setIsMounted(true)
-  }, [])
+const SidebarInner = ({
+  user,
+  activeTab,
+  handleNav,
+  onSignOut,
+  navItems = [],
+  isAdmin,
+  onClose,
+  expanded,
+  theme,
+  setTheme,
+  isMobile = false,
+}) => {
+  const toggleTheme = () => setTheme?.(theme === 'dark' ? 'light' : 'dark')
+  const initial = user?.fullName?.charAt(0).toUpperCase() || 'U'
+  const sub = getSubscriptionInfo(user)
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-white dark:bg-slate-800">
+      <div className="flex shrink-0 items-center px-2 pb-2 pt-3">
+        <div className={ICON_SLOT}>
+          <LogoMark />
+        </div>
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <ExpandLabel expanded={expanded} delay={0.04} block>
+            <p className="text-sm font-extrabold leading-none text-slate-900 dark:text-slate-100">PropSync</p>
+            <p className="mt-1 text-[10px] text-slate-400">{isAdmin ? 'Admin Panel' : 'User Portal'}</p>
+          </ExpandLabel>
+        </div>
+        {isMobile && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="mr-3 rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700"
+          >
+            <svg className="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {isAdmin && expanded && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={LABEL_SPRING}
+            className="mx-3 mt-2 overflow-hidden"
+          >
+            <span className="inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+              Administrator
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2 pb-3 pt-5">
+        <LayoutGroup id="sidebar-nav">
+          {navItems.map((item, index) => {
+            const active = activeTab === item.id
+            const renderIcon = IconMap[item.icon]
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                title={!expanded ? item.label : undefined}
+                className={`group relative flex h-11 w-full items-center rounded-lg text-sm transition-all active:scale-[0.97] ${
+                  active
+                    ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                    : 'font-medium text-slate-600 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-300'
+                }`}
+              >
+                <span className={`${ICON_SLOT} relative`}>
+                  {!active && (
+                    <span
+                      aria-hidden
+                      className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-100 opacity-0 transition-opacity group-hover:opacity-100 dark:bg-emerald-900"
+                    />
+                  )}
+                  {active && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-600 shadow-sm dark:bg-emerald-500"
+                      transition={LIQUID_SPRING}
+                    />
+                  )}
+                  <span className={`relative z-[1] flex h-9 w-9 items-center justify-center ${active ? 'text-white' : 'text-slate-400 group-hover:text-emerald-700 dark:group-hover:text-emerald-300'}`}>
+                    {typeof renderIcon === 'function' ? renderIcon(active) : renderIcon}
+                  </span>
+                </span>
+                <ExpandLabel expanded={expanded} delay={0.03 + index * 0.025}>
+                  <span className="relative z-[1]">{item.label}</span>
+                </ExpandLabel>
+              </button>
+            )
+          })}
+        </LayoutGroup>
+      </nav>
+
+      <div className="shrink-0">
+        {expanded ? (
+          <div className="space-y-3 px-2 py-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700 shadow-[0_0_10px_rgba(37,99,235,0.22)] dark:bg-emerald-900/60 dark:text-emerald-300 dark:shadow-[0_0_12px_rgba(96,165,250,0.18)]">
+                {initial}
+              </div>
+              <ExpandLabel expanded={expanded} delay={0.05} block>
+                <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">{user?.fullName}</p>
+                <p className="truncate text-[10px] text-slate-400">{user?.email}</p>
+                {!sub.isAdmin && (
+                  <p className={`mt-1 text-[10px] font-semibold ${sub.isExpired ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                    {sub.isExpired ? 'Subscription expired' : `${sub.planLabel} · ${sub.daysLeft}d left`}
+                  </p>
+                )}
+              </ExpandLabel>
+            </div>
+            <AnimatePresence>
+              {expanded && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  transition={{ ...LABEL_SPRING, delay: 0.08 }}
+                  className="flex w-full gap-2"
+                >
+                  {SHOW_THEME_TOGGLE && (
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+                      aria-label="Toggle theme"
+                    >
+                      {theme === 'dark' ? (
+                        <svg className="h-4 w-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m0-12.728l.707.707m12.728 12.728l.707.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
+                        </svg>
+                      ) : (
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                        </svg>
+                      )}
+                      <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-200 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  >
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    <span>Sign Out</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-0.5 px-2 py-2">
+            <div className="flex h-11 w-full items-center" title={user?.fullName}>
+              <div className={ICON_SLOT}>
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                  {initial}
+                </div>
+              </div>
+            </div>
+            {SHOW_THEME_TOGGLE && (
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                aria-label="Toggle theme"
+                className="group flex h-11 w-full items-center rounded-lg text-slate-500 transition-all hover:text-emerald-700 active:scale-[0.97] dark:text-slate-400 dark:hover:text-emerald-300"
+              >
+                <span className={`${ICON_SLOT} relative`}>
+                  <span
+                    aria-hidden
+                    className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-100 opacity-0 transition-opacity group-hover:opacity-100 dark:bg-emerald-900"
+                  />
+                  <span className="relative z-[1] flex h-9 w-9 items-center justify-center">
+                    {theme === 'dark' ? (
+                      <svg className="h-5 w-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m0-12.728l.707.707m12.728 12.728l.707.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
+                      </svg>
+                    ) : (
+                      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                      </svg>
+                    )}
+                  </span>
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAdmin, isOpen, onClose, theme, setTheme, mobileDrawerFrom = 'left', overlayExpand = false }) => {
+  const [hovered, setHovered] = useState(false)
+  const drawerFromRight = mobileDrawerFrom === 'right'
 
   const handleNav = (id) => {
     setActiveTab(id)
     onClose?.()
   }
 
+  const expanded = hovered
+
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-60 h-screen sticky top-0 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 flex-col shadow-sm shrink-0 transition-colors">
-        <SidebarContent 
-          user={user}
-          activeTab={activeTab}
-          handleNav={handleNav}
-          onSignOut={onSignOut}
-          navItems={navItems}
-          isAdmin={isAdmin}
-          onClose={onClose}
-          isMounted={isMounted}
-        />
-      </aside>
+      {overlayExpand ? (
+        /* Connect page: keep 68px rail; expand overlays so main content does not reflow */
+        <aside className="relative z-40 hidden h-screen w-[68px] shrink-0 lg:block">
+          <motion.div
+            className="fixed top-0 left-0 z-40 flex h-screen flex-col overflow-hidden border-r border-slate-200 bg-white shadow-md dark:border-slate-700 dark:bg-slate-800"
+            initial={false}
+            animate={{ width: expanded ? 240 : 68 }}
+            transition={SIDEBAR_SPRING}
+            style={{ willChange: 'width' }}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+          >
+            <SidebarInner
+              user={user}
+              activeTab={activeTab}
+              handleNav={handleNav}
+              onSignOut={onSignOut}
+              navItems={navItems}
+              isAdmin={isAdmin}
+              expanded={expanded}
+              theme={theme}
+              setTheme={setTheme}
+            />
+          </motion.div>
+        </aside>
+      ) : (
+        <motion.aside
+          className="hidden lg:sticky lg:top-0 lg:z-40 lg:flex lg:h-screen lg:shrink-0 lg:flex-col lg:overflow-hidden lg:border-r lg:border-slate-200 lg:bg-white lg:shadow-sm dark:lg:border-slate-700 dark:lg:bg-slate-800"
+          initial={false}
+          animate={{ width: expanded ? 240 : 68 }}
+          transition={SIDEBAR_SPRING}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+        >
+          <SidebarInner
+            user={user}
+            activeTab={activeTab}
+            handleNav={handleNav}
+            onSignOut={onSignOut}
+            navItems={navItems}
+            isAdmin={isAdmin}
+            expanded={expanded}
+            theme={theme}
+            setTheme={setTheme}
+          />
+        </motion.aside>
+      )}
 
-      {/* Mobile Drawer (with AnimatePresence) */}
       <AnimatePresence>
         {isOpen && (
-          <div className="lg:hidden fixed inset-0 z-40 flex">
-            {/* Overlay backdrop */}
-            <motion.div 
+          <div className={`fixed inset-0 z-50 flex lg:hidden${drawerFromRight ? ' justify-end' : ''}`}>
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-slate-900/40 dark:bg-slate-950/60 backdrop-blur-sm" 
-              onClick={onClose} 
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
+              onClick={onClose}
             />
-            {/* Drawer side panel */}
-            <motion.aside 
-              initial={{ x: -260 }}
+            <motion.aside
+              initial={{ x: drawerFromRight ? 280 : -280 }}
               animate={{ x: 0 }}
-              exit={{ x: -260 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="relative z-50 w-64 bg-white dark:bg-slate-800 h-full flex flex-col shadow-xl transition-colors"
+              exit={{ x: drawerFromRight ? 280 : -280 }}
+              transition={SIDEBAR_SPRING}
+              className="relative z-50 flex h-full w-64 flex-col overflow-hidden shadow-xl"
             >
-              <SidebarContent 
+              <SidebarInner
                 user={user}
                 activeTab={activeTab}
                 handleNav={handleNav}
@@ -180,7 +371,10 @@ const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAd
                 navItems={navItems}
                 isAdmin={isAdmin}
                 onClose={onClose}
-                isMounted={isMounted}
+                expanded
+                theme={theme}
+                setTheme={setTheme}
+                isMobile
               />
             </motion.aside>
           </div>

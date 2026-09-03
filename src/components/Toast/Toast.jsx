@@ -43,7 +43,7 @@ const Toast = ({ toast, onClose }) => {
           border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
         },
         success: {
-          iconTheme: { primary: '#10b981', secondary: '#ffffff' },
+          iconTheme: { primary: '#2563eb', secondary: '#ffffff' },
         },
         error: {
           iconTheme: { primary: '#ef4444', secondary: '#ffffff' },

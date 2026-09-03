@@ -192,8 +192,8 @@ const UsersOnboardingChart = ({ users = [], theme }) => {
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full overflow-visible">
           <defs>
             <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.00" />
+              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#2563eb" stopOpacity="0.00" />
             </linearGradient>
           </defs>
 
@@ -234,7 +234,7 @@ const UsersOnboardingChart = ({ users = [], theme }) => {
             <path
               d={linePath}
               fill="none"
-              stroke="#10b981"
+              stroke="#2563eb"
               strokeWidth={2.5}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -249,7 +249,7 @@ const UsersOnboardingChart = ({ users = [], theme }) => {
                 y1={paddingTop}
                 x2={points[hoveredIdx].x}
                 y2={height - paddingBottom}
-                stroke="#10b981"
+                stroke="#2563eb"
                 strokeWidth={1.5}
                 strokeDasharray="3 3"
               />
@@ -258,7 +258,7 @@ const UsersOnboardingChart = ({ users = [], theme }) => {
                 cy={points[hoveredIdx].y}
                 r={4.5}
                 fill={theme === 'dark' ? '#1e293b' : '#ffffff'}
-                stroke="#10b981"
+                stroke="#2563eb"
                 strokeWidth={2.5}
               />
             </g>
@@ -1044,13 +1044,13 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
         isAdmin
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        theme={theme}
+        setTheme={setTheme}
       />
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-slate-50 dark:bg-slate-900 transition-colors">
         <Header 
           title={`Admin — ${ADMIN_NAV.find(n => n.id === activeTab)?.label}`}
           onMenuClick={() => setSidebarOpen(true)}
-          theme={theme}
-          setTheme={setTheme}
           user={user}
         />
         <main className="flex-1 overflow-y-auto">
