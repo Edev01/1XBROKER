@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { API_ENDPOINTS, scrapedChatsApi, CHATS_PAGE_SIZE } from '../../api'
 import propsyncLogo from '../../assets/propsync-logo.png'
 
+const CHAT_SYNC_INTERVALS_MS = [30000, 90000, 150000]
+const CHAT_SYNC_SAME_HITS = 3
+
 const extractList = (payload) => {
  if (Array.isArray(payload)) return payload
  if (Array.isArray(payload?.data)) return payload.data
@@ -312,6 +315,8 @@ const ScrapedChats = ({ setToast }) => {
  const [unfilteredAllChatsTotal, setUnfilteredAllChatsTotal] = useState(
  initialAllMeta.search ? 0 : (initialAllMeta.total || 0)
  )
+ const unfilteredAllChatsTotalRef = useRef(unfilteredAllChatsTotal)
+ unfilteredAllChatsTotalRef.current = unfilteredAllChatsTotal
  const [monitoredChatsTotal, setMonitoredChatsTotal] = useState(initialMonitoredMeta.total || 0)
  const [hasMoreAllChats, setHasMoreAllChats] = useState(initialAllMeta.hasMore !== false)
  const [hasMoreMonitoredChats, setHasMoreMonitoredChats] = useState(initialMonitoredMeta.hasMore !== false)
@@ -364,6 +369,7 @@ const ScrapedChats = ({ setToast }) => {
  const [error, setError] = useState('')
  const [messageError, setMessageError] = useState('')
  const [lastSyncedAt, setLastSyncedAt] = useState('')
+ const [lastSyncNote, setLastSyncNote] = useState('')
  const [showMobileMessages, setShowMobileMessages] = useState(false)
  const [simulatorOpen, setSimulatorOpen] = useState(false)
  const [simulatorMode, setSimulatorMode] = useState('web') // 'mobile' | 'web'
@@ -648,6 +654,10 @@ const ScrapedChats = ({ setToast }) => {
  page = 1,
  search = appliedSearchRef.current,
  append = false,
+ skipCache = false,
+ merge = false,
+ silent = false,
+ keepList = false,
  } = {}) => {
  const requestedSearch = String(search || '').trim()
  if (
@@ -655,19 +665,20 @@ const ScrapedChats = ({ setToast }) => {
  && page === 1
  && !append
  && (allRefreshRef.current.searchKey || '') === requestedSearch
+ && (!skipCache || allRefreshRef.current.skipCache)
  ) {
  return allRefreshRef.current
  }
 
  const job = (async () => {
- if (page === 1 && !append) {
+ if (page === 1 && !append && !silent) {
  setFilterLoading(prev => ({ ...prev, all: true }))
  }
 
  try {
  let pageResult = null
 
- if (page === 1 && !append && !requestedSearch) {
+ if (!skipCache && page === 1 && !append && !requestedSearch) {
  try {
  const cached = await scrapedChatsApi.consumePrefetchedAllChats()
  if (cached?.data?.length && !String(cached.search || '').trim()) {
@@ -689,23 +700,46 @@ const ScrapedChats = ({ setToast }) => {
 
  if (requestedSearch !== appliedSearchRef.current) return
 
- const nextChats = append
+ if (keepList && allChats.length > 0 && !append) {
+ const hasMore = allChats.length < pageResult.total
+ scrapedChatsApi.setCachedAllChats(allChats, undefined, {
+ total: pageResult.total,
+ page: allChatPage,
+ search: requestedSearch,
+ hasMore,
+ })
+ setAllChatsTotal(pageResult.total)
+ if (!requestedSearch) {
+ setUnfilteredAllChatsTotal(pageResult.total)
+ }
+ setHasMoreAllChats(hasMore)
+ setLastSyncedAt(new Date().toISOString())
+ setError('')
+ return
+ }
+
+ const shouldMergeList = append || (merge && allChats.length > 0)
+ const nextChats = shouldMergeList
  ? mergeUniqueChats(allChats, pageResult.chats)
  : pageResult.chats
 
  scrapedChatsApi.setCachedAllChats(nextChats, undefined, {
  total: pageResult.total,
- page: pageResult.page,
+ page: shouldMergeList && !append ? allChatPage : pageResult.page,
  search: requestedSearch,
  hasMore: pageResult.hasMore,
  })
  setAllChats(nextChats)
+ if (!(merge && allChats.length > 0 && !append)) {
  setAllChatPage(pageResult.page)
+ setHasMoreAllChats(pageResult.hasMore)
+ } else {
+ setHasMoreAllChats(nextChats.length < pageResult.total)
+ }
  setAllChatsTotal(pageResult.total)
  if (!requestedSearch) {
  setUnfilteredAllChatsTotal(pageResult.total)
  }
- setHasMoreAllChats(pageResult.hasMore)
  setLastSyncedAt(new Date().toISOString())
  setError('')
  } catch (err) {
@@ -714,7 +748,7 @@ const ScrapedChats = ({ setToast }) => {
  }
  } finally {
  if (page === 1 && !append && allRefreshRef.current === job) {
- setFilterLoading(prev => ({ ...prev, all: false }))
+ if (!silent) setFilterLoading(prev => ({ ...prev, all: false }))
  allRefreshRef.current = null
  }
  }
@@ -722,30 +756,44 @@ const ScrapedChats = ({ setToast }) => {
 
  if (page === 1 && !append) {
  job.searchKey = requestedSearch
+ job.skipCache = skipCache
  allRefreshRef.current = job
  }
  return job
- }, [allChats, fetchChatsPage, mapPageChats, mergeUniqueChats, monitoredChats.length])
+ }, [allChatPage, allChats, fetchChatsPage, mapPageChats, mergeUniqueChats, monitoredChats.length])
 
  const refreshMonitoredChats = useCallback(async ({
  page = 1,
  search = appliedSearchRef.current,
  append = false,
+ skipCache = false,
+ merge = false,
+ silent = false,
+ keepList = false,
  } = {}) => {
- if (monitoredRefreshRef.current && page === 1 && !append) return monitoredRefreshRef.current
+ const requestedSearch = String(search || '').trim()
+ if (
+ monitoredRefreshRef.current
+ && page === 1
+ && !append
+ && (monitoredRefreshRef.current.searchKey || '') === requestedSearch
+ && (!skipCache || monitoredRefreshRef.current.skipCache)
+ ) {
+ return monitoredRefreshRef.current
+ }
 
  const job = (async () => {
- if (page === 1 && !append) {
+ if (page === 1 && !append && !silent) {
  setFilterLoading(prev => ({ ...prev, monitored: true }))
  }
 
  try {
  let pageResult = null
 
- if (page === 1 && !append && !search) {
+ if (!skipCache && page === 1 && !append && !requestedSearch) {
  try {
  const cached = await scrapedChatsApi.consumePrefetchedMonitored()
- if (cached?.data?.length) {
+ if (cached?.data?.length && !String(cached.search || '').trim()) {
  pageResult = {
  chats: mapPageChats(cached.data, { forceMonitored: true }),
  total: cached.total,
@@ -759,23 +807,45 @@ const ScrapedChats = ({ setToast }) => {
  }
 
  if (!pageResult) {
- pageResult = await fetchChatsPage({ type: 'monitored', page, search })
+ pageResult = await fetchChatsPage({ type: 'monitored', page, search: requestedSearch })
  }
 
- const nextChats = append
+ if (requestedSearch !== appliedSearchRef.current) return
+
+ if (keepList && monitoredChats.length > 0 && !append) {
+ const hasMore = monitoredChats.length < pageResult.total
+ scrapedChatsApi.setCachedMonitoredChats(monitoredChats, undefined, {
+ total: pageResult.total,
+ page: monitoredChatPage,
+ search: requestedSearch,
+ hasMore,
+ })
+ setMonitoredChatsTotal(pageResult.total)
+ setHasMoreMonitoredChats(hasMore)
+ setLastSyncedAt(new Date().toISOString())
+ setError('')
+ return
+ }
+
+ const shouldMergeList = append || (merge && monitoredChats.length > 0)
+ const nextChats = shouldMergeList
  ? mergeUniqueChats(monitoredChats, pageResult.chats)
  : pageResult.chats
 
  scrapedChatsApi.setCachedMonitoredChats(nextChats, undefined, {
  total: pageResult.total,
- page: pageResult.page,
- search,
+ page: shouldMergeList && !append ? monitoredChatPage : pageResult.page,
+ search: requestedSearch,
  hasMore: pageResult.hasMore,
  })
  setMonitoredChats(nextChats)
+ if (!(merge && monitoredChats.length > 0 && !append)) {
  setMonitoredChatPage(pageResult.page)
- setMonitoredChatsTotal(pageResult.total)
  setHasMoreMonitoredChats(pageResult.hasMore)
+ } else {
+ setHasMoreMonitoredChats(nextChats.length < pageResult.total)
+ }
+ setMonitoredChatsTotal(pageResult.total)
  setLastSyncedAt(new Date().toISOString())
  setError('')
  } catch (err) {
@@ -783,30 +853,50 @@ const ScrapedChats = ({ setToast }) => {
  setError(err.message || 'Failed to load monitored chats')
  }
  } finally {
- if (page === 1 && !append) {
- setFilterLoading(prev => ({ ...prev, monitored: false }))
+ if (page === 1 && !append && monitoredRefreshRef.current === job) {
+ if (!silent) setFilterLoading(prev => ({ ...prev, monitored: false }))
  monitoredRefreshRef.current = null
  }
  }
  })()
 
  if (page === 1 && !append) {
+ job.searchKey = requestedSearch
+ job.skipCache = skipCache
  monitoredRefreshRef.current = job
  }
  return job
- }, [allChats.length, fetchChatsPage, mapPageChats, mergeUniqueChats, monitoredChats])
+ }, [allChats.length, fetchChatsPage, mapPageChats, mergeUniqueChats, monitoredChatPage, monitoredChats])
 
- const refreshChats = useCallback(async () => {
+ const refreshChats = useCallback(async ({ skipCache = true, merge = true, silent = false, keepList = false } = {}) => {
+ if (!silent) {
  setLoadingChats(true)
  setError('')
+ }
 
  try {
  await Promise.allSettled([
- refreshAllChats({ page: 1, search: appliedSearchRef.current, append: false }),
- refreshMonitoredChats({ page: 1, search: appliedSearchRef.current, append: false }),
+ refreshAllChats({
+ page: 1,
+ search: appliedSearchRef.current,
+ append: false,
+ skipCache,
+ merge,
+ silent,
+ keepList,
+ }),
+ refreshMonitoredChats({
+ page: 1,
+ search: appliedSearchRef.current,
+ append: false,
+ skipCache,
+ merge,
+ silent,
+ keepList,
+ }),
  ])
  } finally {
- setLoadingChats(false)
+ if (!silent) setLoadingChats(false)
  }
  }, [refreshAllChats, refreshMonitoredChats])
 
@@ -970,6 +1060,68 @@ const ScrapedChats = ({ setToast }) => {
 
  return () => {
  cancelled = true
+ }
+ }, [])
+
+ useEffect(() => {
+ let cancelled = false
+ let timer = null
+ let intervalIndex = 0
+ let sameHits = 0
+
+ const clearTimer = () => {
+ if (timer) {
+ clearTimeout(timer)
+ timer = null
+ }
+ }
+
+ const schedule = () => {
+ clearTimer()
+ if (cancelled || document.hidden) return
+ timer = setTimeout(runTick, CHAT_SYNC_INTERVALS_MS[intervalIndex])
+ }
+
+ const runTick = async () => {
+ if (cancelled || document.hidden) return
+ if (appliedSearchRef.current) {
+ schedule()
+ return
+ }
+
+ const beforeTotal = unfilteredAllChatsTotalRef.current
+ await refreshChatsRef.current({ skipCache: true, merge: false, silent: true, keepList: true })
+ if (cancelled) return
+
+ const afterTotal = unfilteredAllChatsTotalRef.current
+ if (afterTotal === beforeTotal) {
+ sameHits += 1
+ setLastSyncNote('same')
+ if (sameHits >= CHAT_SYNC_SAME_HITS && intervalIndex < CHAT_SYNC_INTERVALS_MS.length - 1) {
+ intervalIndex += 1
+ sameHits = 0
+ }
+ } else {
+ sameHits = 0
+ intervalIndex = 0
+ setLastSyncNote('new')
+ }
+
+ schedule()
+ }
+
+ const onVisibility = () => {
+ if (document.hidden) clearTimer()
+ else schedule()
+ }
+
+ document.addEventListener('visibilitychange', onVisibility)
+ schedule()
+
+ return () => {
+ cancelled = true
+ clearTimer()
+ document.removeEventListener('visibilitychange', onVisibility)
  }
  }, [])
 
@@ -1512,7 +1664,17 @@ const ScrapedChats = ({ setToast }) => {
  <StatBox label="Total chats" value={unfilteredAllChatsTotal || allChatsTotal || allChats.length} sub="Paginated from scraped chats API" />
  <StatBox label="Monitored" value={monitoredChatsTotal || monitoredCount} sub="Tracked by monitor API" />
  <StatBox label="Messages" value={messages.length} sub={selectedChat?.name || 'Select a chat'} />
- <StatBox label="Last sync" value={lastSyncedAt ? formatDateTime(lastSyncedAt) : 'Pending'} sub="Dashboard refresh time" />
+ <StatBox
+ label="Last sync"
+ value={lastSyncedAt ? formatDateTime(lastSyncedAt) : 'Pending'}
+ sub={
+ lastSyncNote === 'same'
+ ? 'Checked · no new chats'
+ : lastSyncNote === 'new'
+ ? 'New chats added'
+ : 'Dashboard refresh time'
+ }
+ />
  </div>
 
  {error && (
