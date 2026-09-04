@@ -1,9 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import Sidebar from '../../../components/Sidebar/Sidebar'
 import QRConnect from '../../../components/QRConnect/QRConnect'
-import Header from '../../../components/Header/Header'
 import SkeletonLoading from '../../../components/SkeletonLoading/SkeletonLoading'
+import CustomDropdown from '../../../components/ui/CustomDropdown'
 import { API_ENDPOINTS } from '../../../api'
+import propsyncLogo from '../../../assets/propsync-logo.png'
+
+const ADMIN_PAGE_WRAP = 'mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32'
+const ADMIN_CARD = 'bg-ps-surface rounded-2xl border border-ps shadow-sm dark:border-slate-700'
 
 // Admin nav items
 const ADMIN_NAV = [
@@ -24,8 +28,8 @@ const StatCard = ({ label, value, sub, color, onClick }) => {
   return (
     <div 
       onClick={onClick}
-      className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm transition-all ${
-        onClick ? 'cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md active:scale-[0.99]' : ''
+      className={`${ADMIN_CARD} p-5 transition-all ${
+        onClick ? 'cursor-pointer hover:border-emerald-400 dark:hover:border-emerald-500 hover:shadow-md active:scale-[0.99]' : ''
       }`}
     >
       <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">{label}</p>
@@ -164,27 +168,21 @@ const UsersOnboardingChart = ({ users = [], theme }) => {
     : ''
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm transition-colors">
+    <div className={`${ADMIN_CARD} p-5 transition-colors`}>
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-sm">Users Onboarding</h3>
           <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Registration trends over time</p>
         </div>
-        <div className="relative">
-          <select
+        <div className="relative w-auto min-w-[8.5rem]">
+          <CustomDropdown
             value={timeframe}
-            onChange={(e) => setTimeframe(e.target.value)}
-            className="appearance-none pl-3 pr-8 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40 border border-emerald-100 dark:border-emerald-900/50 rounded-xl outline-none cursor-pointer transition-colors"
-          >
-            <option value="week" className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">Last Week</option>
-            <option value="month" className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">Last Month</option>
-            <option value="sixMonths" className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">Last 6 Months</option>
-          </select>
-          <span className="absolute inset-y-0 right-0 flex items-center pr-2.5 pointer-events-none text-emerald-600 dark:text-emerald-400">
-            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </span>
+            options={['week', 'month', 'sixMonths']}
+            onChange={setTimeframe}
+            formatOption={(v) => ({ week: 'Last Week', month: 'Last Month', sixMonths: 'Last 6 Months' }[v] || v)}
+            minMenuWidth={150}
+            className="w-auto min-w-[8.5rem] [&>button]:h-8 [&>button]:rounded-xl [&>button]:px-3 [&>button]:text-xs [&>button]:font-bold"
+          />
         </div>
       </div>
 
@@ -320,7 +318,7 @@ const AdminOverview = ({ users = [], theme, setActiveTab }) => {
   const totalUsers = users.length
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className={ADMIN_PAGE_WRAP}>
       <div className="mb-6">
         <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">Admin Overview</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Platform statistics and management</p>
@@ -373,7 +371,7 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onRenewSubscription }) => {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto transition-colors space-y-6">
+    <div className={`${ADMIN_PAGE_WRAP} transition-colors space-y-6`}>
       {/* Page Title Block */}
       <div>
         <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">Users Management</h1>
@@ -411,7 +409,7 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onRenewSubscription }) => {
       </div>
 
       {filteredUsers.length === 0 ? (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center text-slate-400 dark:text-slate-500 shadow-sm transition-colors">
+        <div className={`${ADMIN_CARD} p-12 text-center text-slate-400 dark:text-slate-500 transition-colors`}>
           <svg className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
           </svg>
@@ -420,7 +418,7 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onRenewSubscription }) => {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden transition-colors">
+          <div className={`${ADMIN_CARD} overflow-hidden transition-colors`}>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -729,13 +727,13 @@ const AdminCreateUserPanel = ({ setToast, onUserCreated }) => {
   }
 
   return (
-    <div className="p-6 max-w-xl mx-auto transition-colors">
+    <div className={`${ADMIN_PAGE_WRAP} transition-colors`}>
       <div className="mb-6">
         <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">Create User</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Register a new user on the platform</p>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 sm:p-8 shadow-sm transition-colors">
+      <div className={`${ADMIN_CARD} max-w-xl p-6 sm:p-8 transition-colors`}>
         <form onSubmit={handleSubmit} autoComplete="off" className="space-y-5 text-left">
           {/* Hidden inputs to prevent aggressive browser password manager autofill */}
           <input type="text" name="prevent_autofill_user" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" autoComplete="off" />
@@ -1034,7 +1032,7 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
   }, [])
 
   return (
-    <div className="flex h-screen w-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 overflow-hidden transition-colors">
+    <div className="flex h-screen w-full bg-ps-page text-slate-800 dark:text-slate-100 overflow-hidden transition-colors">
       <Sidebar
         user={user}
         activeTab={activeTab}
@@ -1046,13 +1044,26 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
         onClose={() => setSidebarOpen(false)}
         theme={theme}
         setTheme={setTheme}
+        mobileDrawerFrom="right"
+        overlayExpand
       />
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-slate-50 dark:bg-slate-900 transition-colors">
-        <Header 
-          title={`Admin — ${ADMIN_NAV.find(n => n.id === activeTab)?.label}`}
-          onMenuClick={() => setSidebarOpen(true)}
-          user={user}
-        />
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-ps-page transition-colors">
+        <header className="sticky top-0 z-30 flex items-center border-b border-slate-200 bg-ps-surface/95 px-4 py-2.5 backdrop-blur-sm dark:border-slate-700 lg:hidden">
+          <div className="w-9 shrink-0" aria-hidden="true" />
+          <div className="flex flex-1 justify-center">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm">
+              <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+            aria-label="Open menu"
+          >
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+        </header>
         <main className="flex-1 overflow-y-auto">
           {activeTab === 'overview' && <AdminOverview users={users} theme={theme} setActiveTab={setActiveTab} />}
           {activeTab === 'connect' && <QRConnect />}
