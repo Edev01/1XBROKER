@@ -293,10 +293,6 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  }
 
  const handleSearch = (appliedFilters) => {
- if (whatsappConnected === false) {
- setShowWhatsappModal(true)
- return
- }
  navigate('/results', { state: { filters: appliedFilters } })
  }
 

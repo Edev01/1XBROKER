@@ -309,6 +309,9 @@ const ScrapedChats = ({ setToast }) => {
  const [allChatPage, setAllChatPage] = useState(initialAllMeta.page || 1)
  const [monitoredChatPage, setMonitoredChatPage] = useState(initialMonitoredMeta.page || 1)
  const [allChatsTotal, setAllChatsTotal] = useState(initialAllMeta.total || 0)
+ const [unfilteredAllChatsTotal, setUnfilteredAllChatsTotal] = useState(
+ initialAllMeta.search ? 0 : (initialAllMeta.total || 0)
+ )
  const [monitoredChatsTotal, setMonitoredChatsTotal] = useState(initialMonitoredMeta.total || 0)
  const [hasMoreAllChats, setHasMoreAllChats] = useState(initialAllMeta.hasMore !== false)
  const [hasMoreMonitoredChats, setHasMoreMonitoredChats] = useState(initialMonitoredMeta.hasMore !== false)
@@ -637,6 +640,7 @@ const ScrapedChats = ({ setToast }) => {
  return next
  })
  setAllChatsTotal(prev => Math.max(prev - jids.length, 0))
+ setUnfilteredAllChatsTotal(prev => Math.max(prev - jids.length, 0))
  setMonitoredChatsTotal(prev => Math.max(prev - jids.length, 0))
  }, [allChatPage, allChatsTotal, hasMoreAllChats, hasMoreMonitoredChats, monitoredChatPage, monitoredChatsTotal])
 
@@ -645,7 +649,15 @@ const ScrapedChats = ({ setToast }) => {
  search = appliedSearchRef.current,
  append = false,
  } = {}) => {
- if (allRefreshRef.current && page === 1 && !append) return allRefreshRef.current
+ const requestedSearch = String(search || '').trim()
+ if (
+ allRefreshRef.current
+ && page === 1
+ && !append
+ && (allRefreshRef.current.searchKey || '') === requestedSearch
+ ) {
+ return allRefreshRef.current
+ }
 
  const job = (async () => {
  if (page === 1 && !append) {
@@ -655,10 +667,10 @@ const ScrapedChats = ({ setToast }) => {
  try {
  let pageResult = null
 
- if (page === 1 && !append && !search) {
+ if (page === 1 && !append && !requestedSearch) {
  try {
  const cached = await scrapedChatsApi.consumePrefetchedAllChats()
- if (cached?.data?.length) {
+ if (cached?.data?.length && !String(cached.search || '').trim()) {
  pageResult = {
  chats: mapPageChats(cached.data),
  total: cached.total,
@@ -672,8 +684,10 @@ const ScrapedChats = ({ setToast }) => {
  }
 
  if (!pageResult) {
- pageResult = await fetchChatsPage({ type: 'all', page, search })
+ pageResult = await fetchChatsPage({ type: 'all', page, search: requestedSearch })
  }
+
+ if (requestedSearch !== appliedSearchRef.current) return
 
  const nextChats = append
  ? mergeUniqueChats(allChats, pageResult.chats)
@@ -682,12 +696,15 @@ const ScrapedChats = ({ setToast }) => {
  scrapedChatsApi.setCachedAllChats(nextChats, undefined, {
  total: pageResult.total,
  page: pageResult.page,
- search,
+ search: requestedSearch,
  hasMore: pageResult.hasMore,
  })
  setAllChats(nextChats)
  setAllChatPage(pageResult.page)
  setAllChatsTotal(pageResult.total)
+ if (!requestedSearch) {
+ setUnfilteredAllChatsTotal(pageResult.total)
+ }
  setHasMoreAllChats(pageResult.hasMore)
  setLastSyncedAt(new Date().toISOString())
  setError('')
@@ -696,7 +713,7 @@ const ScrapedChats = ({ setToast }) => {
  setError(err.message || 'Failed to load scraped chats')
  }
  } finally {
- if (page === 1 && !append) {
+ if (page === 1 && !append && allRefreshRef.current === job) {
  setFilterLoading(prev => ({ ...prev, all: false }))
  allRefreshRef.current = null
  }
@@ -704,6 +721,7 @@ const ScrapedChats = ({ setToast }) => {
  })()
 
  if (page === 1 && !append) {
+ job.searchKey = requestedSearch
  allRefreshRef.current = job
  }
  return job
@@ -942,7 +960,8 @@ const ScrapedChats = ({ setToast }) => {
  const statsResult = results[2]
  if (statsResult?.status === 'fulfilled') {
  const stats = statsResult.value?.data || statsResult.value
- if (stats?.total != null) setAllChatsTotal(Number(stats.total))
+ if (stats?.total != null) setUnfilteredAllChatsTotal(Number(stats.total))
+ if (stats?.total != null && !appliedSearchRef.current) setAllChatsTotal(Number(stats.total))
  if (stats?.monitored != null) setMonitoredChatsTotal(Number(stats.monitored))
  }
  }).finally(() => {
@@ -1482,47 +1501,15 @@ const ScrapedChats = ({ setToast }) => {
 
  return (
  <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32 transition-colors">
- <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-5">
- <div className="flex items-start justify-between gap-3">
- <div className="min-w-0">
+ <div className="mb-5">
  <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">Scraped Chats</h1>
  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
  WhatsApp chats, monitored status, and scraped messages
  </p>
  </div>
 
- {/* Compact refresh for small screens — same handler */}
- <button
- type="button"
- onClick={refreshChats}
- disabled={loadingChats}
- title="Refresh"
- aria-label="Refresh"
- className="shrink-0 rounded-xl bg-slate-900 dark:bg-slate-700 p-2.5 text-white hover:bg-slate-800 dark:hover:bg-slate-600 disabled:opacity-60 transition-colors cursor-pointer lg:hidden"
- >
- <svg className={`w-4 h-4 ${loadingChats ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
- </svg>
- </button>
- </div>
-
- <div className="hidden lg:flex flex-col sm:flex-row gap-2 sm:items-center">
- <button
- type="button"
- onClick={refreshChats}
- disabled={loadingChats}
- className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-600 disabled:opacity-60 transition-colors cursor-pointer"
- >
- <svg className={`w-4 h-4 ${loadingChats ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
- </svg>
- Refresh
- </button>
- </div>
- </div>
-
  <div className="grid grid-cols-2 gap-3 mb-5">
- <StatBox label="Total chats" value={allChatsTotal || allChats.length} sub="Paginated from scraped chats API" />
+ <StatBox label="Total chats" value={unfilteredAllChatsTotal || allChatsTotal || allChats.length} sub="Paginated from scraped chats API" />
  <StatBox label="Monitored" value={monitoredChatsTotal || monitoredCount} sub="Tracked by monitor API" />
  <StatBox label="Messages" value={messages.length} sub={selectedChat?.name || 'Select a chat'} />
  <StatBox label="Last sync" value={lastSyncedAt ? formatDateTime(lastSyncedAt) : 'Pending'} sub="Dashboard refresh time" />
@@ -1753,6 +1740,22 @@ const ScrapedChats = ({ setToast }) => {
  </>
  ) : (
  <>
+ <button
+ type="button"
+ title="Refresh chats"
+ aria-label="Refresh chats"
+ onClick={refreshChats}
+ disabled={loadingChats}
+ className={`rounded-full border p-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
+ loadingChats
+ ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+ : 'border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-slate-100 active:scale-[0.96] active:bg-slate-200'
+ }`}
+ >
+ <svg className={`h-5 w-5 ${loadingChats ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+ </svg>
+ </button>
  <span className="rounded-full p-1.5" aria-hidden="true">
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
  </span>
@@ -1794,6 +1797,23 @@ const ScrapedChats = ({ setToast }) => {
  </p>
  </div>
  {simulatorMode === 'web' && (
+ <div className="flex items-center gap-2">
+ <button
+ type="button"
+ title="Refresh chats"
+ aria-label="Refresh chats"
+ onClick={refreshChats}
+ disabled={loadingChats}
+ className={`rounded-xl border p-2 transition-colors cursor-pointer disabled:opacity-60 ${
+ loadingChats
+ ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
+ : 'border-slate-200 bg-ps-input/40 text-slate-700 hover:border-emerald-300 active:scale-[0.96] dark:border-slate-700 dark:text-slate-300 dark:hover:border-emerald-700'
+ }`}
+ >
+ <svg className={`h-4 w-4 ${loadingChats ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+ </svg>
+ </button>
  <div className="bg-slate-100 bg-ps-input/70 rounded-xl p-1 flex">
  {[
  { id: 'all', label: 'All' },
@@ -1814,6 +1834,7 @@ const ScrapedChats = ({ setToast }) => {
  )}
  </button>
  ))}
+ </div>
  </div>
  )}
  </div>
@@ -2504,7 +2525,11 @@ const ScrapedChats = ({ setToast }) => {
 
  {/* 🔍 WHATSAPP WEB SEARCH MESSAGES SIDE DRAWER */}
  {isSearchOpen && selectedChat && (
- <div className="w-full sm:w-80 md:w-96 border-l border-slate-200 dark:border-slate-700 bg-ps-surface bg-ps-page flex flex-col h-full shrink-0 animate-fadeIn z-30 shadow-xl">
+ <div className={`flex h-full flex-col animate-fadeIn bg-ps-page bg-ps-surface ${
+ simulatorMode === 'mobile'
+ ? 'z-30 w-full shrink-0 sm:absolute sm:inset-0 sm:z-40'
+ : 'z-30 w-full shrink-0 border-l border-slate-200 shadow-xl dark:border-slate-700 sm:w-80 md:w-96'
+ }`}>
  {/* Search Drawer Header */}
  <div className="p-4 border-b border-slate-100 dark:border-slate-700/80 flex items-center justify-between gap-3 bg-ps-surface bg-ps-page">
  <div className="flex items-center gap-3">
