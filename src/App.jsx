@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard/Dashboard'
 import Results from './pages/Results/Results'
 import Toast from './components/Toast/Toast'
 import propsyncLogo from './assets/propsync-logo.png'
+import { authApi } from './api'
 
 const BrandSkyline = ({ className }) => (
   <svg viewBox="0 0 640 240" preserveAspectRatio="none" className={className} aria-hidden="true">
@@ -271,7 +272,12 @@ function App() {
     }
   }, [toast])
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    try {
+      await authApi.logout()
+    } catch (_) {
+      /* still clear local session */
+    }
     localStorage.removeItem('authToken')
     localStorage.removeItem('admin_active_tab')
     localStorage.removeItem('user_active_tab')

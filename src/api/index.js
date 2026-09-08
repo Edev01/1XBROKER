@@ -3,10 +3,13 @@ const BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://scrapper-node-app
 export const API_ENDPOINTS = {
  adminSignup: `${BASE_URL}/api/auth/admin/signup`,
  login: `${BASE_URL}/api/auth/login`,
+ logout: `${BASE_URL}/api/auth/logout`,
  resetPassword: `${BASE_URL}/api/auth/reset-password`,
  users: `${BASE_URL}/api/users`,
  qrLatest: `${BASE_URL}/api/qr/latest`,
  qrConnectionStatus: `${BASE_URL}/api/qr/connection-status`,
+ qrClaim: `${BASE_URL}/api/qr/claim`,
+ qrRelease: `${BASE_URL}/api/qr/release`,
  scrapedChats: `${BASE_URL}/api/scraped-chats`,
  scrapedChatMessages: `${BASE_URL}/api/scraped-chats/messages`,
  scrapedChatsMonitor: `${BASE_URL}/api/scraped-chats/monitor`,
@@ -264,6 +267,78 @@ const buildQrReadyState = (userId, connectionResult, qrResult) => {
  }
 }
 
+/** Notify backend to release a waiting QR claim (tab close / leave Connect). */
+const postQrRelease = ({ userId, keepalive = false } = {}) => {
+ if (!userId) return Promise.resolve(null)
+
+ const body = JSON.stringify({ userId })
+ const headers = {
+ ...buildHeaders(),
+ 'x-user-id': String(userId),
+ }
+
+ // Tab close: prefer sendBeacon (no custom auth headers; body carries userId)
+ if (keepalive && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+  try {
+   const blob = new Blob([body], { type: 'application/json' })
+   const queued = navigator.sendBeacon(API_ENDPOINTS.qrRelease, blob)
+   console.log('[qr] POST /api/qr/release (sendBeacon)', { userId, queued })
+   return Promise.resolve(null)
+  } catch (_) {
+   /* fall through to fetch keepalive */
+  }
+ }
+
+ return fetch(API_ENDPOINTS.qrRelease, {
+  method: 'POST',
+  headers,
+  body,
+  keepalive: !!keepalive,
+ }).then(async (response) => {
+  const payload = await response.json().catch(() => null)
+  if (!response.ok || payload?.error) {
+   console.warn('[qr] POST /api/qr/release failed', { userId, status: response.status, payload })
+   return null
+  }
+  console.log('[qr] POST /api/qr/release ok', { userId, keepalive: !!keepalive, payload })
+  return payload
+ }).catch((err) => {
+  console.warn('[qr] POST /api/qr/release error', { userId, error: err?.message || err })
+  return null
+ })
+}
+
+export const authApi = {
+ /**
+  * Backend releases this user's waiting claim and tears down the QR socket.
+  * On 401/403 (bad/expired token), falls back to /api/qr/release with userId.
+  */
+ logout: async () => {
+  const token = localStorage.getItem('authToken')
+  const userId = getLoggedInUserId()
+
+  if (token && token !== 'demo-local-token') {
+   try {
+    const result = await apiRequest(API_ENDPOINTS.logout, { method: 'POST' })
+    console.log('[auth] POST /api/auth/logout ok', { userId, result })
+    return result
+   } catch (err) {
+    console.warn('[auth] POST /api/auth/logout failed — falling back to /api/qr/release', {
+     userId,
+     error: err?.message || err,
+    })
+   }
+  } else {
+   console.log('[auth] logout skipped JWT call — using /api/qr/release', { userId })
+  }
+
+  if (userId) {
+   return postQrRelease({ userId, keepalive: false })
+  }
+  return null
+ },
+}
+
 export const qrApi = {
  getLatestQR: () => {
  const userId = getLoggedInUserId()
@@ -275,6 +350,27 @@ export const qrApi = {
  const url = userId ? `${API_ENDPOINTS.qrConnectionStatus}?userId=${userId}` : API_ENDPOINTS.qrConnectionStatus
  return apiRequest(url)
  },
+ /** Open Connect: claim waiting slot so the worker starts QR immediately. */
+ claimSession: async ({ userId = getLoggedInUserId() } = {}) => {
+  if (!userId) return null
+  try {
+   const result = await apiRequest(API_ENDPOINTS.qrClaim, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+    headers: { 'x-user-id': String(userId) },
+   })
+   console.log('[qr] POST /api/qr/claim ok', { userId, result })
+   return result
+  } catch (err) {
+   // Admins cannot claim a WhatsApp slot (backend returns 404) — ignore
+   console.warn('[qr] POST /api/qr/claim failed', { userId, error: err?.message || err })
+   return null
+  }
+ },
+ /** Leave Connect / close tab: release waiting claim only (linked sessions stay). */
+ releaseSession: ({ userId = getLoggedInUserId(), keepalive = false } = {}) => (
+  postQrRelease({ userId, keepalive })
+ ),
  getLatestQRResponse: ({ userId = getLoggedInUserId(), token = '' } = {}) => (
  fetchLatestQRResponse(userId, token)
  ),

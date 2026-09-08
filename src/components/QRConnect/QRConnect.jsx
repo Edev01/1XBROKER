@@ -56,6 +56,41 @@ const QRConnect = ({ onConnectionChange }) => {
   const [socketConnected, setSocketConnected] = useState(false)
 
   const isInitialFetch = useRef(initialState.status === STATUS.LOADING)
+  const statusRef = useRef(initialState.status)
+  const releasedClaimRef = useRef(false)
+
+  useEffect(() => {
+    statusRef.current = status
+  }, [status])
+
+  // Claim waiting slot on open; release on leave / tab close (waiting only — linked stays)
+  useEffect(() => {
+    const userId = getLoggedInUserId()
+    if (!userId) return undefined
+
+    releasedClaimRef.current = false
+    console.log('[QRConnect] opened — claiming session', { userId })
+    qrApi.claimSession({ userId }).catch(() => {})
+
+    const releaseClaim = (keepalive = false) => {
+      if (releasedClaimRef.current) return
+      if (statusRef.current === STATUS.CONNECTED) {
+        console.log('[QRConnect] leave skipped release — already linked', { userId })
+        return
+      }
+      releasedClaimRef.current = true
+      console.log('[QRConnect] leaving — releasing waiting claim', { userId, keepalive })
+      qrApi.releaseSession({ userId, keepalive })
+    }
+
+    const onPageHide = () => releaseClaim(true)
+    window.addEventListener('pagehide', onPageHide)
+
+    return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      releaseClaim(false)
+    }
+  }, [])
 
   const applyReadyState = useCallback((ready) => {
     if (!ready) return false
