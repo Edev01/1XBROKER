@@ -318,6 +318,7 @@ const ScrapedChats = ({ setToast }) => {
  const unfilteredAllChatsTotalRef = useRef(unfilteredAllChatsTotal)
  unfilteredAllChatsTotalRef.current = unfilteredAllChatsTotal
  const [monitoredChatsTotal, setMonitoredChatsTotal] = useState(initialMonitoredMeta.total || 0)
+ const [messagesTotal, setMessagesTotal] = useState(0)
  const [hasMoreAllChats, setHasMoreAllChats] = useState(initialAllMeta.hasMore !== false)
  const [hasMoreMonitoredChats, setHasMoreMonitoredChats] = useState(initialMonitoredMeta.hasMore !== false)
  const [loadingMoreChats, setLoadingMoreChats] = useState(false)
@@ -1053,6 +1054,7 @@ const ScrapedChats = ({ setToast }) => {
  if (stats?.total != null) setUnfilteredAllChatsTotal(Number(stats.total))
  if (stats?.total != null && !appliedSearchRef.current) setAllChatsTotal(Number(stats.total))
  if (stats?.monitored != null) setMonitoredChatsTotal(Number(stats.monitored))
+ if (stats?.messages != null) setMessagesTotal(Number(stats.messages))
  }
  }).finally(() => {
  if (!cancelled) setLoadingChats(false)
@@ -1663,7 +1665,7 @@ const ScrapedChats = ({ setToast }) => {
  <div className="grid grid-cols-2 gap-3 mb-5">
  <StatBox label="Total chats" value={unfilteredAllChatsTotal || allChatsTotal || allChats.length} sub="Paginated from scraped chats API" />
  <StatBox label="Monitored" value={monitoredChatsTotal || monitoredCount} sub="Tracked by monitor API" />
- <StatBox label="Messages" value={messages.length} sub={selectedChat?.name || 'Select a chat'} />
+ <StatBox label="Messages" value={messagesTotal} sub="From chats stats API" />
  <StatBox
  label="Last sync"
  value={lastSyncedAt ? formatDateTime(lastSyncedAt) : 'Pending'}
