@@ -16,6 +16,7 @@ export const API_ENDPOINTS = {
  scrapedChatsMonitored: `${BASE_URL}/api/scraped-chats/monitored`,
  scrapedChatsDelete: `${BASE_URL}/api/scraped-chats/delete`,
  scrapedChatsStats: `${BASE_URL}/api/scraped-chats/stats`,
+ complaints: `${BASE_URL}/api/complaints`,
  filterProperties: `${BASE_URL}/api/properties/filter`,
  propertyStatuses: `${BASE_URL}/api/properties/statuses`,
  normalizeStatus: `${BASE_URL}/api/normalize/status`,
@@ -850,6 +851,26 @@ export const normalizeApi = {
  }
  },
 };
+
+export const COMPLAINT_STATUSES = [
+ { value: 'submitted', label: 'Submitted' },
+ { value: 'read', label: 'Read' },
+ { value: 'reviewing', label: 'Reviewing' },
+ { value: 'in_progress', label: 'Working on it' },
+ { value: 'resolved', label: 'Resolved' },
+]
+
+export const complaintsApi = {
+ list: () => apiRequest(API_ENDPOINTS.complaints),
+ create: ({ name, email, phone, message }) => apiRequest(API_ENDPOINTS.complaints, {
+ method: 'POST',
+ body: JSON.stringify({ name, email, phone, message }),
+ }),
+ updateStatus: (id, status) => apiRequest(`${API_ENDPOINTS.complaints}/${id}/status`, {
+ method: 'PATCH',
+ body: JSON.stringify({ status }),
+ }),
+}
 
 // Expose on window for easy testing in browser console
 if (typeof window !== 'undefined') {

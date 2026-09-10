@@ -6,6 +6,7 @@ import QRConnect from '../../../components/QRConnect/QRConnect'
 import Header from '../../../components/Header/Header'
 import ScrapedChats from '../../../components/ScrapedChats/ScrapedChats'
 import ResetPassword from '../../../components/ResetPassword/ResetPassword'
+import Complaints from '../../../components/Complaints/Complaints'
 import { qrApi, scrapedChatsApi, isWhatsAppConnected } from '../../../api'
 import propsyncLogo from '../../../assets/propsync-logo.png'
 
@@ -58,6 +59,7 @@ const USER_NAV = [
  { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
  { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
  { id: 'saved', label: 'Saved Listings', icon: 'heart' },
+ { id: 'complaints', label: 'Complaints', icon: 'complain' },
  { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
 ]
 
@@ -307,20 +309,20 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  isAdmin={false}
  isOpen={sidebarOpen}
  onClose={() => setSidebarOpen(false)}
- mobileDrawerFrom={activeTab === 'search' || activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' ? 'right' : 'left'}
- overlayExpand={activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved'}
+ mobileDrawerFrom={activeTab === 'search' || activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'complaints' ? 'right' : 'left'}
+ overlayExpand={activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'complaints'}
  theme={theme}
  setTheme={setTheme}
  />
  <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-colors ${activeTab === 'search' ? 'bg-transparent' : 'bg-ps-page'}`}>
- {activeTab !== 'search' && activeTab !== 'connect' && activeTab !== 'scrapedChats' && activeTab !== 'resetPassword' && activeTab !== 'saved' && (
+ {activeTab !== 'search' && activeTab !== 'connect' && activeTab !== 'scrapedChats' && activeTab !== 'resetPassword' && activeTab !== 'saved' && activeTab !== 'complaints' && (
  <Header 
  title={USER_NAV.find(n => n.id === activeTab)?.label}
  onMenuClick={() => setSidebarOpen(true)}
  user={user}
  />
  )}
- {(activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved') && (
+ {(activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'complaints') && (
  <header className="sticky top-0 z-30 flex items-center border-b border-slate-200 bg-ps-surface/95 px-4 py-2.5 backdrop-blur-sm dark:border-slate-700 lg:hidden">
  <div className="w-9 shrink-0" aria-hidden="true" />
  <div className="flex flex-1 justify-center">
@@ -410,6 +412,9 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  setToast={setToast}
  onPasswordChanged={handlePasswordChanged}
  />
+ )}
+ {activeTab === 'complaints' && (
+ <Complaints user={user} setToast={setToast} />
  )}
  {activeTab === 'saved' && (
  <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">

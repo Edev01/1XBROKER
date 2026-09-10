@@ -3,6 +3,7 @@ import Sidebar from '../../../components/Sidebar/Sidebar'
 import QRConnect from '../../../components/QRConnect/QRConnect'
 import SkeletonLoading from '../../../components/SkeletonLoading/SkeletonLoading'
 import CustomDropdown from '../../../components/ui/CustomDropdown'
+import Complaints from '../../../components/Complaints/Complaints'
 import { API_ENDPOINTS } from '../../../api'
 import propsyncLogo from '../../../assets/propsync-logo.png'
 
@@ -14,6 +15,7 @@ const ADMIN_NAV = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'users', label: 'Users', icon: 'users' },
   { id: 'createUser', label: 'Create User', icon: 'userPlus' },
+  { id: 'complaints', label: 'Complaints', icon: 'complain' },
 ]
 
 const StatCard = ({ label, value, sub, color, onClick }) => {
@@ -1069,6 +1071,7 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
           {activeTab === 'connect' && <QRConnect />}
           {activeTab === 'users' && <AdminUsersPanel users={users} setActiveTab={setActiveTab} onRenewSubscription={handleRenewSubscription} />}
           {activeTab === 'createUser' && <AdminCreateUserPanel setToast={setToast} onUserCreated={fetchUsers} />}
+          {activeTab === 'complaints' && <Complaints user={user} setToast={setToast} isAdmin />}
         </main>
       </div>
     </div>
