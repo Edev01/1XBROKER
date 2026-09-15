@@ -14,7 +14,7 @@ const USER_NAV = [
  { id: 'search', label: 'Search Properties', icon: 'home' },
  { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
  { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
- { id: 'saved', label: 'Saved Listings', icon: 'heart' },
+ { id: 'saved', label: 'Saved Listings', icon: 'heart', hidden: true },
  { id: 'complaints', label: 'Complaints', icon: 'complain' },
  { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
 ]
@@ -935,8 +935,6 @@ const PropertyModal = ({ property, onClose, statusOptions, updatingStatusId, onS
  }
  }, [onClose, showFullMessage])
 
- const cleanPhone = property?.phone ? property.phone.replace(/[^0-9]/g, '') : ''
- const waPhone = cleanPhone.startsWith('0') ? '92' + cleanPhone.slice(1) : cleanPhone
  const rawMessage = property?.description || 'No raw message available'
 
  const copyText = (text) => {
@@ -989,26 +987,6 @@ const PropertyModal = ({ property, onClose, statusOptions, updatingStatusId, onS
  </div>
 
  <div className="flex shrink-0 items-center gap-2">
- {waPhone && (
- <a
- href={`https://wa.me/${waPhone}`}
- target="_blank"
- rel="noopener noreferrer"
- className="wa-btn hidden h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-bold sm:inline-flex"
- >
- <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347Z" /></svg>
- WhatsApp
- </a>
- )}
- {property.phone && (
- <a
- href={`tel:${property.phone}`}
- className="hidden h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-sm font-bold text-white dark:bg-slate-700 sm:inline-flex"
- >
- <DetailIcon type="phone" className="h-4 w-4" />
- Call
- </a>
- )}
  <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700" aria-label="Close">
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
  </button>
@@ -1081,33 +1059,6 @@ const PropertyModal = ({ property, onClose, statusOptions, updatingStatusId, onS
  </p>
  </div>
 
- {/* Mobile-only actions — at end of scroll, not sticky */}
- {(waPhone || property.phone) && (
- <div className="col-span-2 pt-1 sm:hidden">
- <div className="grid grid-cols-2 gap-2">
- {waPhone && (
- <a
- href={`https://wa.me/${waPhone}`}
- target="_blank"
- rel="noopener noreferrer"
- className={`wa-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold ${!property.phone ? 'col-span-2' : ''}`}
- >
- <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347Z" /></svg>
- WhatsApp
- </a>
- )}
- {property.phone && (
- <a
- href={`tel:${property.phone}`}
- className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 text-sm font-bold text-white dark:bg-slate-700 ${!waPhone ? 'col-span-2' : ''}`}
- >
- <DetailIcon type="phone" className="h-4 w-4" />
- Call Now
- </a>
- )}
- </div>
- </div>
- )}
  </div>
  </div>
 

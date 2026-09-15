@@ -58,7 +58,7 @@ const USER_NAV = [
  { id: 'search', label: 'Search Properties', icon: 'home' },
  { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
  { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
- { id: 'saved', label: 'Saved Listings', icon: 'heart' },
+ { id: 'saved', label: 'Saved Listings', icon: 'heart', hidden: true },
  { id: 'complaints', label: 'Complaints', icon: 'complain' },
  { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
 ]

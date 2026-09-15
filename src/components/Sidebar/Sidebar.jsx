@@ -145,7 +145,7 @@ const SidebarInner = ({
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2 pb-3 pt-5">
         <LayoutGroup id="sidebar-nav">
-          {navItems.map((item, index) => {
+          {navItems.filter((item) => !item.hidden).map((item, index) => {
             const active = activeTab === item.id
             const renderIcon = IconMap[item.icon]
             return (
