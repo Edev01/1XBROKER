@@ -648,7 +648,7 @@ const ResultsToolbar = ({
  </div>
 )
 
-const SEARCH_ANIM_MS = 750
+const SEARCH_ANIM_MS = 50
 
 const SearchEngineLoader = () => (
  <motion.div

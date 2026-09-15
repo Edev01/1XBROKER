@@ -31,8 +31,9 @@
     background-color: #f8fafc;
   }
 
+  /* Dark mode: jet black instead of white / slate gray */
   .dark .bg-ps-page {
-    background-color: #0f172a;
+    background-color: #000000;
   }
 
   .bg-ps-surface {
@@ -40,7 +41,7 @@
   }
 
   .dark .bg-ps-surface {
-    background-color: #1e293b;
+    background-color: #0a0a0a;
   }
 
   .bg-ps-input {
@@ -48,15 +49,16 @@
   }
 
   .dark .bg-ps-input {
-    background-color: #334155;
+    background-color: #121212;
   }
 
   .border-ps {
     border-color: #e2e8f0;
   }
 
+  /* Dark mode: light / white borders instead of dark lines */
   .dark .border-ps {
-    border-color: #334155;
+    border-color: rgba(255, 255, 255, 0.22);
   }
 
   .border-ps-subtle {
@@ -64,7 +66,7 @@
   }
 
   .dark .border-ps-subtle {
-    border-color: #334155;
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   .glass-card {
@@ -75,8 +77,42 @@
   }
 
   .dark .glass-card {
-    background: rgba(30, 41, 59, 0.7);
-    border: 1px solid rgba(148, 163, 184, 0.08);
+    background: rgba(10, 10, 10, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+
+  /*
+   * Jet-black dark preview: map common “white / slate dark” surfaces to black
+   * without rewriting every component. Accent blue classes untouched.
+   */
+  .dark .bg-white {
+    background-color: #000000 !important;
+  }
+
+  .dark .bg-slate-50,
+  .dark .bg-slate-100 {
+    background-color: #0a0a0a !important;
+  }
+
+  .dark .bg-slate-800,
+  .dark .bg-slate-900,
+  .dark .bg-slate-950 {
+    background-color: #000000 !important;
+  }
+
+  .dark .border-slate-200,
+  .dark .border-slate-300,
+  .dark .border-slate-600,
+  .dark .border-slate-700,
+  .dark .border-slate-800 {
+    border-color: rgba(255, 255, 255, 0.22) !important;
+  }
+
+  .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+  .dark .divide-slate-700 > :not([hidden]) ~ :not([hidden]),
+  .dark .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+    border-color: rgba(255, 255, 255, 0.14) !important;
   }
 
   .glass-input {

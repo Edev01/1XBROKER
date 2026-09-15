@@ -103,7 +103,7 @@ const SidebarInner = ({
   const sub = getSubscriptionInfo(user)
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-white dark:bg-slate-800">
+    <div className="flex h-full flex-col overflow-hidden bg-white dark:bg-black">
       <div className="flex shrink-0 items-center px-2 pb-2 pt-3">
         <div className={ICON_SLOT}>
           <LogoMark />
@@ -217,7 +217,7 @@ const SidebarInner = ({
                     <button
                       type="button"
                       onClick={toggleTheme}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-white/25 dark:text-slate-200 dark:hover:bg-white/10"
                       aria-label="Toggle theme"
                     >
                       {theme === 'dark' ? (
@@ -306,7 +306,7 @@ const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAd
         /* Connect page: keep 68px rail; expand overlays so main content does not reflow */
         <aside className="relative z-40 hidden h-screen w-[68px] shrink-0 lg:block">
           <motion.div
-            className="fixed top-0 left-0 z-40 flex h-screen flex-col overflow-hidden border-r border-slate-200 bg-white shadow-md dark:border-slate-700 dark:bg-slate-800"
+            className="fixed top-0 left-0 z-40 flex h-screen flex-col overflow-hidden border-r border-slate-200 bg-white shadow-md dark:border-white/20 dark:bg-black"
             initial={false}
             animate={{ width: expanded ? 240 : 68 }}
             transition={SIDEBAR_SPRING}
@@ -329,7 +329,7 @@ const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAd
         </aside>
       ) : (
         <motion.aside
-          className="hidden lg:sticky lg:top-0 lg:z-40 lg:flex lg:h-screen lg:shrink-0 lg:flex-col lg:overflow-hidden lg:border-r lg:border-slate-200 lg:bg-white lg:shadow-sm dark:lg:border-slate-700 dark:lg:bg-slate-800"
+          className="hidden lg:sticky lg:top-0 lg:z-40 lg:flex lg:h-screen lg:shrink-0 lg:flex-col lg:overflow-hidden lg:border-r lg:border-slate-200 lg:bg-white lg:shadow-sm dark:lg:border-white/20 dark:lg:bg-black"
           initial={false}
           animate={{ width: expanded ? 240 : 68 }}
           transition={SIDEBAR_SPRING}
