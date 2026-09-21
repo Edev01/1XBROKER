@@ -309,6 +309,7 @@ const normalizeFilterProperty = (item, index) => {
  category: item.category || '',
  status: item.propertyStatus || item.property_status || item.status || 'AVAILABLE',
  similarityScore: item.similarity_score,
+ seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
  }
 }
 
@@ -361,6 +362,7 @@ const normalizeMLResult = (item, index) => {
  category: item.category || '',
  status: item.property_status || item.propertyStatus || item.status || item.listing_status || item.listingStatus || 'AVAILABLE',
  similarityScore: item.similarity_score,
+ seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
  }
 }
 
@@ -493,6 +495,11 @@ const PropertyCard = memo(({ p, onSelect }) => {
  )}
 
  <div className="flex h-24 flex-col items-center justify-center bg-slate-100 dark:bg-slate-800/50">
+ {(p.seqInChat !== null && p.seqInChat !== undefined && p.seqInChat !== '') && (
+ <span className="absolute left-2 top-2 z-10 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white dark:bg-black/70">
+ #{p.seqInChat}
+ </span>
+ )}
  <svg className="h-9 w-9 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="m3 11 9-8 9 8M5.5 9.5V21h13V9.5M9.5 21v-6h5v6" />
  </svg>
@@ -1331,13 +1338,25 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  const runSearch = async () => {
  try {
  const res = await mlSearchApi.dashboardSearch(committed)
+ console.log('📦 ML dashboard-search full response:', res)
  const rawList = parseMLSearchResults(res)
+ console.log('🔢 seqInChat from ML results:', rawList.map((item, i) => ({
+ index: i,
+ seqInChat: item?.seqInChat ?? item?.seq_in_chat ?? null,
+ keys: item ? Object.keys(item) : [],
+ })))
  setResults(rawList.map(normalizeMLResult))
  fetchNormalizationStatus(rawList, committed)
  } catch (mlError) {
  console.warn('ML dashboard-search failed, falling back to property filter API:', mlError.message)
  const res = await propertyApi.filterProperties(committed)
+ console.log('📦 Filter API full response:', res)
  const properties = res?.data?.properties || res?.properties || []
+ console.log('🔢 seqInChat from filter results:', properties.map((item, i) => ({
+ index: i,
+ seqInChat: item?.seqInChat ?? item?.seq_in_chat ?? null,
+ keys: item ? Object.keys(item) : [],
+ })))
  const normalized = properties.map(normalizeFilterProperty)
  setResults(normalized)
  fetchNormalizationStatus(properties, committed)
