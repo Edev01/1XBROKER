@@ -997,7 +997,7 @@ const ScrapedChats = ({ setToast }) => {
  // Scroll listener for chat list container
  const handleChatListScroll = useCallback((e) => {
  const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
- // When within 120px of the bottom, fetch next 50 chats
+ // When within 120px of the bottom, fetch next page of chats
  if (scrollHeight - scrollTop - clientHeight < 120) {
  loadMoreChats()
  }
@@ -2278,7 +2278,7 @@ const ScrapedChats = ({ setToast }) => {
  {loadingMoreChats && (
  <div className="p-3.5 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50/60 /60 border-t border-slate-100 dark:border-slate-700/60">
  <div className="w-3.5 h-3.5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
- <span className="font-semibold text-[11px]">Loading next 50 chats...</span>
+ <span className="font-semibold text-[11px]">Loading next {CHATS_PAGE_SIZE} chats...</span>
  </div>
  )}
 
