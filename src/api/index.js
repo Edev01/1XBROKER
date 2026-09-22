@@ -10,6 +10,7 @@ export const API_ENDPOINTS = {
  qrConnectionStatus: `${BASE_URL}/api/qr/connection-status`,
  qrClaim: `${BASE_URL}/api/qr/claim`,
  qrRelease: `${BASE_URL}/api/qr/release`,
+ qrResetWaiting: `${BASE_URL}/api/qr/reset-waiting`,
  scrapedChats: `${BASE_URL}/api/scraped-chats`,
  scrapedChatMessages: `${BASE_URL}/api/scraped-chats/messages`,
  scrapedChatsMonitor: `${BASE_URL}/api/scraped-chats/monitor`,
@@ -194,6 +195,44 @@ export const isWhatsAppConnected = (data) => {
  || payload?.status === 'authenticated'
 }
 
+/** Normalize scrape-health fields from connection-status / stats / socket payloads. */
+export const extractWhatsAppHealth = (data) => {
+ const p = data?.data && typeof data.data === 'object' && !Array.isArray(data.data)
+  ? data.data
+  : (data || {})
+ const linked = p.linked === true || p.whatsappConnected === true
+ const hasScrapeFields = (
+  Object.prototype.hasOwnProperty.call(p, 'scrapeOk')
+  || Object.prototype.hasOwnProperty.call(p, 'scraping')
+  || Object.prototype.hasOwnProperty.call(p, 'needsRescan')
+ )
+ // Older payloads without scrape fields: treat scrape as healthy so UI stays unchanged
+ const scrapeOk = hasScrapeFields
+  ? (p.scrapeOk === true || p.scraping === true)
+  : true
+ const needsRescan = hasScrapeFields
+  ? (p.needsRescan === true || (linked && !scrapeOk))
+  : false
+
+ return {
+  linked,
+  whatsappConnected: linked,
+  scrapeOk,
+  scraping: p.scraping === true,
+  needsRescan: Boolean(linked && needsRescan),
+  workerStatus: p.workerStatus || 'unknown',
+  message: p.message || '',
+  lastInboundAt: p.lastInboundAt || p.last_inbound_at || null,
+  lastPostedAt: p.lastPostedAt || p.last_posted_at || null,
+ }
+}
+
+/** linked but scrape dead → show banner + relink CTA (developer rule). */
+export const needsWhatsAppRelink = (data) => {
+ const health = extractWhatsAppHealth(data)
+ return health.linked === true && health.scrapeOk === false
+}
+
 const isFreshCache = (cache, userId, ttlMs) => (
  cache
  && cache.userId === String(userId)
@@ -372,6 +411,23 @@ export const qrApi = {
  releaseSession: ({ userId = getLoggedInUserId(), keepalive = false } = {}) => (
   postQrRelease({ userId, keepalive })
  ),
+ /** Force session back to waiting so a fresh QR can appear (relink / needsRescan). */
+ resetWaiting: async ({ userId = getLoggedInUserId() } = {}) => {
+  if (!userId) throw new Error('userId is required')
+  const result = await apiRequest(API_ENDPOINTS.qrResetWaiting, {
+   method: 'POST',
+   body: JSON.stringify({ userId }),
+   headers: { 'x-user-id': String(userId) },
+  })
+  qrReadyCache = null
+  qrBootstrapCache = null
+  console.log('[qr] POST /api/qr/reset-waiting ok', { userId, result })
+  return result
+ },
+ clearQrCaches: () => {
+  qrReadyCache = null
+  qrBootstrapCache = null
+ },
  getLatestQRResponse: ({ userId = getLoggedInUserId(), token = '' } = {}) => (
  fetchLatestQRResponse(userId, token)
  ),

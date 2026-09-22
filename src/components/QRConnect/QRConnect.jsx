@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { io } from 'socket.io-client'
-import { qrApi, getLoggedInUserId, isWhatsAppConnected } from '../../api'
+import { qrApi, getLoggedInUserId, isWhatsAppConnected, extractWhatsAppHealth, needsWhatsAppRelink } from '../../api'
 
 const SOCKET_BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://scrapper-node-app.onrender.com'
 
@@ -54,14 +54,30 @@ const QRConnect = ({ onConnectionChange }) => {
   const [errorMsg, setErrorMsg] = useState('')
   const [lastUpdatedText, setLastUpdatedText] = useState('')
   const [socketConnected, setSocketConnected] = useState(false)
+  const [relinking, setRelinking] = useState(false)
 
   const isInitialFetch = useRef(initialState.status === STATUS.LOADING)
   const statusRef = useRef(initialState.status)
   const releasedClaimRef = useRef(false)
+  const connectionDetailsRef = useRef(initialState.connectionDetails)
 
   useEffect(() => {
     statusRef.current = status
   }, [status])
+
+  useEffect(() => {
+    connectionDetailsRef.current = connectionDetails
+  }, [connectionDetails])
+
+  const scrapeHealth = extractWhatsAppHealth(connectionDetails)
+  const showScrapeRelinkBanner = needsWhatsAppRelink(connectionDetails)
+
+  const mergeConnectionDetails = useCallback((incoming) => {
+    if (!incoming || typeof incoming !== 'object') return
+    const next = { ...(connectionDetailsRef.current || {}), ...incoming }
+    setConnectionDetails(next)
+    connectionDetailsRef.current = next
+  }, [])
 
   // Claim waiting slot on open; release on leave / tab close (waiting only — linked stays)
   useEffect(() => {
@@ -148,7 +164,7 @@ const QRConnect = ({ onConnectionChange }) => {
       const res = await qrApi.getConnectionStatus()
       const data = res?.data || res
       console.log('Active WhatsApp Connection Status:', data)
-      setConnectionDetails(data)
+      mergeConnectionDetails(data)
 
       if (isWhatsAppConnected(data)) {
         setStatus(STATUS.CONNECTED)
@@ -165,7 +181,7 @@ const QRConnect = ({ onConnectionChange }) => {
     } finally {
       setCheckingStatus(false)
     }
-  }, [onConnectionChange])
+  }, [onConnectionChange, mergeConnectionDetails])
 
   // 🔄 Fetch latest QR Code for logged-in user (Parallel execution for speed)
   const fetchQR = useCallback(async (silent = false) => {
@@ -204,7 +220,7 @@ const QRConnect = ({ onConnectionChange }) => {
     // Process connection status first
     const connPayload = connectionResult.status === 'fulfilled' ? connectionResult.value : null
     const connData = connPayload?.data || connPayload
-    if (connData) setConnectionDetails(connData)
+    if (connData) mergeConnectionDetails(connData)
     if (isWhatsAppConnected(connData)) {
       setStatus(STATUS.CONNECTED)
       setQrData(null)
@@ -272,7 +288,40 @@ const QRConnect = ({ onConnectionChange }) => {
         }
       }
     }
-  }, [qrData, onConnectionChange, applyReadyState])
+  }, [qrData, onConnectionChange, applyReadyState, mergeConnectionDetails])
+
+  /** Unlink → waiting → claim → fetch QR (for needsRescan / Relink CTA). */
+  const handleRelink = useCallback(async () => {
+    const userId = getLoggedInUserId()
+    if (!userId || relinking) return
+
+    setRelinking(true)
+    setErrorMsg('')
+    try {
+      await qrApi.resetWaiting({ userId })
+      releasedClaimRef.current = false
+      await qrApi.claimSession({ userId })
+      onConnectionChange?.(false)
+      setStatus(STATUS.LOADING)
+      setQrData(null)
+      mergeConnectionDetails({
+        linked: false,
+        whatsappConnected: false,
+        scrapeOk: false,
+        scraping: false,
+        needsRescan: false,
+        status: 'waiting',
+        message: 'WhatsApp logged out — scan QR to reconnect',
+      })
+      await fetchQR(true)
+    } catch (err) {
+      console.error('Relink failed:', err)
+      setErrorMsg(err.message || 'Failed to start relink — try again')
+      setStatus((prev) => (prev === STATUS.LOADING ? STATUS.ERROR : prev))
+    } finally {
+      setRelinking(false)
+    }
+  }, [relinking, onConnectionChange, mergeConnectionDetails, fetchQR])
 
   // ⚡ Socket.IO live sync for real-time QR updates & connection events
   useEffect(() => {
@@ -348,8 +397,26 @@ const QRConnect = ({ onConnectionChange }) => {
 
       socket.on('whatsapp_connected', (data) => {
         console.log("whatsapp_connected event received:", data);
+        if (data && typeof data === 'object') mergeConnectionDetails(data)
         checkConnectionStatus()
       })
+
+      // Bigger connection payload + scrape_health (same shape) — update banner live
+      const onScrapeStatus = (data) => {
+        console.log('scrape/connection status socket:', data)
+        if (!data || typeof data !== 'object') return
+        mergeConnectionDetails(data)
+        if (isWhatsAppConnected(data)) {
+          setStatus(STATUS.CONNECTED)
+          setQrData(null)
+          setErrorMsg('')
+          onConnectionChange?.(true)
+        } else if (data.linked === false || data.whatsappConnected === false) {
+          onConnectionChange?.(false)
+        }
+      }
+      socket.on('whatsapp_connection_status', onScrapeStatus)
+      socket.on('scrape_health', onScrapeStatus)
     } catch (e) {
       console.error('Socket initialization error:', e)
     }
@@ -357,7 +424,7 @@ const QRConnect = ({ onConnectionChange }) => {
     return () => {
       if (socket) socket.disconnect()
     }
-  }, [checkConnectionStatus])
+  }, [checkConnectionStatus, mergeConnectionDetails, onConnectionChange])
 
   // ⚡ Adaptive fast polling: Every 1.2s when waiting for QR, 6s when already displayed
   useEffect(() => {
@@ -418,10 +485,37 @@ const QRConnect = ({ onConnectionChange }) => {
         </div>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {status === STATUS.CONNECTED
-            ? 'Your WhatsApp account is active and connected.'
+            ? (showScrapeRelinkBanner
+              ? 'WhatsApp is linked, but new messages may not be saving — relink to restore scraping.'
+              : 'Your WhatsApp account is active and connected.')
             : 'Connect your WhatsApp account by scanning the QR code below.'}
         </p>
       </div>
+
+      {showScrapeRelinkBanner && (
+        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Scraping needs attention</p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300/90">
+              {scrapeHealth.message
+                || 'WhatsApp looks linked, but new messages are not being saved. Unlink and scan QR again.'}
+            </p>
+            {scrapeHealth.workerStatus && scrapeHealth.workerStatus !== 'unknown' && (
+              <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                Worker: {scrapeHealth.workerStatus}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleRelink}
+            disabled={relinking}
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-amber-500 disabled:opacity-60"
+          >
+            {relinking ? 'Starting relink…' : 'Relink WhatsApp'}
+          </button>
+        </div>
+      )}
 
       {/* Main panel */}
       <div className="overflow-hidden rounded-2xl border border-ps bg-ps-surface shadow-sm dark:border-slate-700">
@@ -467,10 +561,10 @@ const QRConnect = ({ onConnectionChange }) => {
                 </div>
                 <p className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-100">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                  Active WhatsApp Connected
+                  {showScrapeRelinkBanner ? 'Linked · scrape unhealthy' : 'Active WhatsApp Connected'}
                 </p>
                 <h2 className="text-xl font-extrabold leading-snug tracking-tight sm:text-2xl">
-                  WhatsApp Linked Successfully!
+                  {showScrapeRelinkBanner ? 'WhatsApp Linked — Relink Needed' : 'WhatsApp Linked Successfully!'}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-emerald-100">
                   {connectionDetails?.message || 'Your device is actively synced and scraping messages in real-time.'}
@@ -490,10 +584,11 @@ const QRConnect = ({ onConnectionChange }) => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => fetchQR(false)}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/30 bg-transparent px-4 text-xs font-bold text-white transition hover:bg-white/10"
+                  onClick={handleRelink}
+                  disabled={relinking}
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/30 bg-transparent px-4 text-xs font-bold text-white transition hover:bg-white/10 disabled:opacity-60"
                 >
-                  Relink QR
+                  {relinking ? 'Relinking…' : 'Relink QR'}
                 </button>
               </div>
             </div>
@@ -512,10 +607,22 @@ const QRConnect = ({ onConnectionChange }) => {
  )}
  <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
  <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">Connection Status</p>
- <p className="mt-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+ <p className={`mt-1 text-sm font-bold ${showScrapeRelinkBanner ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
  {connectionDetails?.status || 'Connected'}
  </p>
  </div>
+ <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+ <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">Scrape Health</p>
+ <p className={`mt-1 text-sm font-bold ${scrapeHealth.scrapeOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+ {scrapeHealth.scrapeOk ? 'Saving messages' : 'Not saving messages'}
+ </p>
+ </div>
+ {scrapeHealth.workerStatus && (
+ <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+ <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">Worker Status</p>
+ <p className="mt-1 text-sm font-bold capitalize text-slate-700 dark:text-slate-200">{scrapeHealth.workerStatus}</p>
+ </div>
+ )}
  {connectionDetails?.userId && (
  <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
  <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">User ID</p>

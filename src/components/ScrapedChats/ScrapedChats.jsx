@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
-import { API_ENDPOINTS, scrapedChatsApi, CHATS_PAGE_SIZE } from '../../api'
+import { io } from 'socket.io-client'
+import { scrapedChatsApi, CHATS_PAGE_SIZE, qrApi, getLoggedInUserId, extractWhatsAppHealth, needsWhatsAppRelink } from '../../api'
 import propsyncLogo from '../../assets/propsync-logo.png'
 
 const CHAT_SYNC_INTERVALS_MS = [30000, 90000, 150000]
 const CHAT_SYNC_SAME_HITS = 3
+const SOCKET_BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://scrapper-node-app.onrender.com'
 
 const extractList = (payload) => {
  if (Array.isArray(payload)) return payload
@@ -269,7 +271,7 @@ const ConfirmModal = ({ isOpen, title, message, confirmText = 'Delete', isLoadin
  )
 }
 
-const ScrapedChats = ({ setToast }) => {
+const ScrapedChats = ({ setToast, onGoToConnect }) => {
  const messagesEndRef = useRef(null)
  const messagesContainerRef = useRef(null)
  const dropdownRef = useRef(null)
@@ -295,6 +297,7 @@ const ScrapedChats = ({ setToast }) => {
  initialMonitoredMeta.data.map(chat => ({ ...normalizeChat(chat), isMonitored: true }))
  ))
  const [messages, setMessages] = useState([])
+ const [scrapeHealthDetails, setScrapeHealthDetails] = useState(null)
  const [selectedChatId, setSelectedChatId] = useState(() => {
  if (initialMonitoredMeta.data[0]?.jid) return initialMonitoredMeta.data[0].jid
  if (initialAllMeta.data[0]?.jid) return initialAllMeta.data[0].jid
@@ -1047,6 +1050,7 @@ const ScrapedChats = ({ setToast }) => {
  refreshAllChatsRef.current({ page: 1, search: '', append: false }),
  refreshMonitoredChatsRef.current({ page: 1, search: '', append: false }),
  scrapedChatsApi.getChatStats(),
+ qrApi.getConnectionStatus(),
  ]).then((results) => {
  const statsResult = results[2]
  if (statsResult?.status === 'fulfilled') {
@@ -1056,12 +1060,47 @@ const ScrapedChats = ({ setToast }) => {
  if (stats?.monitored != null) setMonitoredChatsTotal(Number(stats.monitored))
  if (stats?.messages != null) setMessagesTotal(Number(stats.messages))
  }
+ const connResult = results[3]
+ if (connResult?.status === 'fulfilled') {
+ const conn = connResult.value?.data || connResult.value
+ if (!cancelled) setScrapeHealthDetails(conn)
+ }
  }).finally(() => {
  if (!cancelled) setLoadingChats(false)
  })
 
  return () => {
  cancelled = true
+ }
+ }, [])
+
+ // Live scrape_health / connection status (same payload) while chats page is open
+ useEffect(() => {
+ const userId = getLoggedInUserId()
+ if (!userId) return undefined
+
+ let socket
+ try {
+  socket = io(SOCKET_BASE_URL, {
+   transports: ['polling', 'websocket'],
+   reconnection: true,
+  })
+  socket.on('connect', () => {
+   socket.emit('join_user_room', { userId })
+  })
+  const onScrapeStatus = (data) => {
+   if (data && typeof data === 'object') {
+    setScrapeHealthDetails((prev) => ({ ...(prev || {}), ...data }))
+   }
+  }
+  socket.on('whatsapp_connection_status', onScrapeStatus)
+  socket.on('scrape_health', onScrapeStatus)
+ } catch (err) {
+  console.warn('ScrapedChats scrape-health socket failed:', err)
+ }
+
+ return () => {
+  if (socket) socket.disconnect()
  }
  }, [])
 
@@ -1652,6 +1691,8 @@ const ScrapedChats = ({ setToast }) => {
  }
 
  const showChatListCheckboxes = selectedJids.length > 0
+ const scrapeHealth = extractWhatsAppHealth(scrapeHealthDetails)
+ const showScrapeRelinkBanner = needsWhatsAppRelink(scrapeHealthDetails)
 
  return (
  <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32 transition-colors">
@@ -1661,6 +1702,27 @@ const ScrapedChats = ({ setToast }) => {
  WhatsApp chats, monitored status, and scraped messages
  </p>
  </div>
+
+ {showScrapeRelinkBanner && (
+ <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
+ <div className="min-w-0">
+ <p className="text-sm font-bold text-amber-900 dark:text-amber-200">New messages may not be saving</p>
+ <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300/90">
+ {scrapeHealth.message
+ || 'WhatsApp is linked, but scraping is unhealthy. Relink WhatsApp to restore message capture.'}
+ </p>
+ </div>
+ {typeof onGoToConnect === 'function' && (
+ <button
+ type="button"
+ onClick={onGoToConnect}
+ className="inline-flex shrink-0 items-center justify-center rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-amber-500"
+ >
+ Relink WhatsApp
+ </button>
+ )}
+ </div>
+ )}
 
  <div className="grid grid-cols-2 gap-3 mb-5">
  <StatBox label="Total chats" value={unfilteredAllChatsTotal || allChatsTotal || allChats.length} sub="Paginated from scraped chats API" />

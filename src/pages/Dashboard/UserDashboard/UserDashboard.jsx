@@ -404,7 +404,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  {activeTab === 'scrapedChats' && (
  subInfo.isExpired
  ? <ExpiredSubscriptionOverlay user={user} subInfo={subInfo} />
- : <ScrapedChats setToast={setToast} />
+ : <ScrapedChats setToast={setToast} onGoToConnect={() => setActiveTab('connect')} />
  )}
  {activeTab === 'resetPassword' && (
  <ResetPassword
