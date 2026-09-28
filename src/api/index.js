@@ -20,6 +20,8 @@ export const API_ENDPOINTS = {
  complaints: `${BASE_URL}/api/complaints`,
  filterProperties: `${BASE_URL}/api/properties/filter`,
  propertyStatuses: `${BASE_URL}/api/properties/statuses`,
+ placesSuggest: `${BASE_URL}/api/places/suggest`,
+ placesSearchCounts: `${BASE_URL}/api/places/search-counts`,
  normalizeStatus: `${BASE_URL}/api/normalize/status`,
 };
 
@@ -62,7 +64,9 @@ export const apiRequest = async (url, options = {}) => {
  const payload = await response.json().catch(() => null)
 
  if (!response.ok || payload?.error) {
- throw new Error(payload?.message || payload?.error || `Server error: ${response.status}`)
+ const err = new Error(payload?.message || payload?.error || `Server error: ${response.status}`)
+ err.status = response.status
+ throw err
  }
 
  return payload
@@ -537,11 +541,33 @@ export const scrapedChatsApi = {
  return apiRequest(url)
  },
  parseChatsPage: parseChatsPageResponse,
- getMessages: (chatId) => {
+ getMessages: (chatId, opts = {}) => {
  const userId = getLoggedInUserId()
- const params = new URLSearchParams({ chatId })
+ const params = new URLSearchParams({ chatId: String(chatId || '') })
  if (userId) params.append('userId', userId)
- return apiRequest(`${API_ENDPOINTS.scrapedChatMessages}?${params.toString()}`)
+ if (opts.limit != null) params.set('limit', String(opts.limit))
+ if (opts.beforeId != null) params.set('beforeId', String(opts.beforeId))
+ if (opts.q) params.set('q', String(opts.q))
+ if (opts.offset != null) params.set('offset', String(opts.offset))
+ if (opts.all) params.set('all', '1')
+ return apiRequest(`${API_ENDPOINTS.scrapedChatMessages}?${params.toString()}`, {
+  signal: opts.signal,
+ })
+ },
+ searchMessages: (chatId, q, opts = {}) => {
+ const query = String(q || '').trim()
+ if (!chatId || !query) return Promise.resolve({ data: { messages: [], hasMore: false } })
+ const userId = getLoggedInUserId()
+ const params = new URLSearchParams({
+  chatId: String(chatId),
+  q: query,
+  limit: String(opts.limit || 20),
+ })
+ if (userId) params.append('userId', userId)
+ if (opts.beforeId != null) params.set('beforeId', String(opts.beforeId))
+ return apiRequest(`${API_ENDPOINTS.scrapedChatMessages}?${params.toString()}`, {
+  signal: opts.signal,
+ })
  },
  monitorChats: (jids) => {
  const userId = getLoggedInUserId()
@@ -761,11 +787,53 @@ const buildPropertyFilterPayload = (filters = {}) => {
 
  if (filters.sortBy) payload.sortBy = filters.sortBy
 
+ if (filters.limit != null) payload.limit = filters.limit
+ if (filters.offset != null) payload.offset = filters.offset
+ if (filters.skipCount) payload.skipCount = true
+
  return payload
 }
 
 export const propertyApi = {
  getStatuses: () => apiRequest(API_ENDPOINTS.propertyStatuses),
+ suggestPlaces: (q, { limit = 18, signal, filters = {} } = {}) => {
+  const query = String(q || '').trim()
+  if (!query) return Promise.resolve({ data: { suggestions: [] } })
+  const params = new URLSearchParams({ q: query, limit: String(limit) })
+
+  // Mirror active search filters so suggestions only show places with matching inventory
+  if (filters.purpose && filters.purpose !== 'All') params.set('purpose', filters.purpose)
+  if (filters.city && filters.city !== 'All Cities') params.set('city', filters.city)
+  if (filters.status) params.set('status', String(filters.status).toUpperCase())
+  if (filters.propertyType && filters.propertyType !== 'All') params.set('propertyType', filters.propertyType)
+  if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
+    params.set('propertySubType', filters.propertySubType)
+  }
+
+  return apiRequest(`${API_ENDPOINTS.placesSuggest}?${params.toString()}`, { signal })
+ },
+ /** COUNT-only — same totals as dashboard-search for each location label */
+ searchPlaceCounts: (locations, { signal, filters = {} } = {}) => {
+  const list = (Array.isArray(locations) ? locations : [])
+    .map((l) => String(l || '').trim())
+    .filter(Boolean)
+  if (!list.length) return Promise.resolve({ data: { counts: {} } })
+
+  const body = { locations: list }
+  if (filters.purpose && filters.purpose !== 'All') body.purpose = filters.purpose
+  if (filters.city && filters.city !== 'All Cities') body.city = filters.city
+  if (filters.status) body.status = String(filters.status).toUpperCase()
+  if (filters.propertyType && filters.propertyType !== 'All') body.propertyType = filters.propertyType
+  if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
+    body.propertySubType = filters.propertySubType
+  }
+
+  return apiRequest(API_ENDPOINTS.placesSearchCounts, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    signal,
+  })
+ },
  filterProperties: (filters) => {
  const userId = getLoggedInUserId()
  const normalizedFilters = buildPropertyFilterPayload(filters)
@@ -840,7 +908,10 @@ export const mlSearchApi = {
  }
  if (filters.sortBy) payload.sortBy = filters.sortBy
 
- payload.limit = filters.limit || 10000
+ if (filters.limit != null) payload.limit = filters.limit
+ else payload.limit = 80
+ if (filters.offset != null) payload.offset = filters.offset
+ if (filters.skipCount) payload.skipCount = true
 
  return fetch(ML_SEARCH_URL, {
  method: 'POST',

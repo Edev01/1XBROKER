@@ -338,7 +338,7 @@ const normalizeMLResult = (item, index) => {
  const parsedPrice = parsePropertyPrice(item.price, item.price_value, item.raw_message)
 
  return {
- id: item.message_id || index,
+ id: item.listing_id || item.id || `${item.message_id || 'msg'}-${item.listing_index ?? index}`,
  title: `${item.size || ''} ${item.property_sub_type || propertyType}`.trim() || 'Property Listing',
  price: parsedPrice,
  priceFormatted: item.price || '',
@@ -807,8 +807,10 @@ const PropertyTable = ({ properties, onSelect, statusOptions, updatingStatusId, 
  </div>
 )
 
-// 📄 Pagination Component (Prev, 1, 2, 3, 4 ... Next)
-const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageChange }) => {
+// 📄 Pagination — status line + pages; optional inline loader while more loads
+const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageChange, loadingMore = false }) => {
+ if (totalPages <= 1 && !loadingMore) return null
+
  const startItem = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1
  const endItem = Math.min(currentPage * itemsPerPage, totalItems)
 
@@ -830,14 +832,23 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
 
  return (
  <div className="mt-6 flex flex-col items-center gap-4 border-t border-slate-200 pt-4 dark:border-slate-800">
- <p className="text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
- Showing <span className="font-bold text-slate-800 dark:text-slate-200">{startItem}</span> to{' '}
+ <p className="inline-flex items-center justify-center gap-2 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+ Page <span className="font-bold text-slate-800 dark:text-slate-200">{currentPage}</span> of{' '}
+ <span className="font-bold text-slate-800 dark:text-slate-200">{Math.max(totalPages, 1)}</span>
+ <span className="mx-0.5 text-slate-300 dark:text-slate-600">·</span>
+ Showing <span className="font-bold text-slate-800 dark:text-slate-200">{startItem}</span>–
  <span className="font-bold text-slate-800 dark:text-slate-200">{endItem}</span> of{' '}
- <span className="font-bold text-slate-800 dark:text-slate-200">{totalItems}</span> properties
+ <span className="font-bold text-slate-800 dark:text-slate-200">{totalItems}</span>
+ {loadingMore && (
+ <span
+ className="ml-0.5 inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent"
+ aria-label="Loading more"
+ />
+ )}
  </p>
 
+ {totalPages > 1 && (
  <div className="flex flex-wrap items-center justify-center gap-1.5">
- {/* Prev Button */}
  <button
  type="button"
  onClick={() => onPageChange(currentPage - 1)}
@@ -850,7 +861,6 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
  <span>Prev</span>
  </button>
 
- {/* Page Buttons */}
  {getPageNumbers().map((page, idx) =>
  page === '...' ? (
  <span key={`dots-${idx}`} className="px-1 text-xs font-bold text-slate-400">
@@ -872,7 +882,6 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
  )
  )}
 
- {/* Next Button */}
  <button
  type="button"
  onClick={() => onPageChange(currentPage + 1)}
@@ -885,6 +894,7 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
  </svg>
  </button>
  </div>
+ )}
  </div>
  )
 }
@@ -1223,8 +1233,10 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
 
  const [committed, setCommitted] = useState(initialFilters)
  const [loading, setLoading] = useState(true)
+ const [loadingMore, setLoadingMore] = useState(false)
  const [showSearchAnim, setShowSearchAnim] = useState(true)
  const [results, setResults] = useState([])
+ const [resultTotal, setResultTotal] = useState(null)
  const [error, setError] = useState('')
  const [searchTerm, setSearchTerm] = useState('')
  const [priceSearchTerm, setPriceSearchTerm] = useState('')
@@ -1235,6 +1247,7 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  const scrollRef = useRef(null)
  const [showScrollTop, setShowScrollTop] = useState(false)
  const scrollTopVisibleRef = useRef(false)
+ const searchGenRef = useRef(0)
 
  // 🧠 AI Normalization Status (kept for API — not shown prominently in UI)
  const [, setNormalizeStatus] = useState(null)
@@ -1328,53 +1341,118 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  }
 
  useEffect(() => {
+ const gen = ++searchGenRef.current
  setLoading(true)
+ setLoadingMore(false)
  setError('')
  setCurrentPage(1)
  setShowSearchAnim(true)
  const animTimer = setTimeout(() => setShowSearchAnim(false), SEARCH_ANIM_MS)
- console.log('🚀 Sending search filters to ML dashboard-search:', committed)
+
+ const MAX_FETCH = 10000
+ // Progressive chunks: 30 (instant) → 80 → 80 → 200 → 200…
+ const chunkSizeFor = (batchIndex) => {
+  if (batchIndex === 0) return 30
+  if (batchIndex <= 2) return 80
+  return 200
+ }
+
+ const appendUnique = (prev, next) => {
+  if (!next.length) return prev
+  const seen = new Set(prev.map((p) => p.id))
+  const add = next.filter((p) => p.id != null && !seen.has(p.id))
+  return add.length ? [...prev, ...add] : prev
+ }
+
+ const fetchPage = async (offset, limit, { skipCount = false } = {}) => {
+  try {
+   return await mlSearchApi.dashboardSearch({
+    ...committed,
+    limit,
+    offset,
+    skipCount,
+   })
+  } catch (mlError) {
+   console.warn('ML dashboard-search failed, falling back to property filter API:', mlError.message)
+   return propertyApi.filterProperties({
+    ...committed,
+    limit,
+    offset,
+    skipCount,
+   })
+  }
+ }
+
+ const parsePage = (res) => {
+  const rawList = parseMLSearchResults(res)
+  if (rawList.length) return rawList.map(normalizeMLResult)
+  const properties = res?.data?.properties || res?.properties || []
+  return properties.map(normalizeFilterProperty)
+ }
 
  const runSearch = async () => {
- try {
- const res = await mlSearchApi.dashboardSearch(committed)
- console.log('📦 ML dashboard-search full response:', res)
- const rawList = parseMLSearchResults(res)
- console.log('🔢 seqInChat from ML results:', rawList.map((item, i) => ({
- index: i,
- seqInChat: item?.seqInChat ?? item?.seq_in_chat ?? null,
- keys: item ? Object.keys(item) : [],
- })))
- setResults(rawList.map(normalizeMLResult))
- fetchNormalizationStatus(rawList, committed)
- } catch (mlError) {
- console.warn('ML dashboard-search failed, falling back to property filter API:', mlError.message)
- const res = await propertyApi.filterProperties(committed)
- console.log('📦 Filter API full response:', res)
- const properties = res?.data?.properties || res?.properties || []
- console.log('🔢 seqInChat from filter results:', properties.map((item, i) => ({
- index: i,
- seqInChat: item?.seqInChat ?? item?.seq_in_chat ?? null,
- keys: item ? Object.keys(item) : [],
- })))
- const normalized = properties.map(normalizeFilterProperty)
- setResults(normalized)
- fetchNormalizationStatus(properties, committed)
- }
+  try {
+   const firstLimit = chunkSizeFor(0)
+   const firstRes = await fetchPage(0, firstLimit, { skipCount: false })
+   if (searchGenRef.current !== gen) return
+
+   const firstBatch = parsePage(firstRes)
+   const total =
+    Number(
+     firstRes?.totalMatched ??
+      firstRes?.count ??
+      firstRes?.data?.totalMatched ??
+      firstRes?.data?.total ??
+      firstBatch.length
+    ) || firstBatch.length
+
+   setResults(firstBatch)
+   setResultTotal(total)
+   setLoading(false)
+   fetchNormalizationStatus(firstBatch, committed)
+
+   if (firstBatch.length >= total || firstBatch.length < firstLimit) {
+    setLoadingMore(false)
+    return
+   }
+
+   setLoadingMore(true)
+   let loaded = firstBatch.length
+   let batchIndex = 1
+
+   while (searchGenRef.current === gen && loaded < total && loaded < MAX_FETCH) {
+    const limit = chunkSizeFor(batchIndex)
+    const moreRes = await fetchPage(loaded, limit, { skipCount: true })
+    if (searchGenRef.current !== gen) return
+    const batch = parsePage(moreRes)
+    if (!batch.length) break
+
+    setResults((prev) => appendUnique(prev, batch))
+    loaded += batch.length
+    batchIndex += 1
+    if (batch.length < limit) break
+   }
+  } catch (err) {
+   if (searchGenRef.current !== gen) return
+   console.error('Search API Error:', err)
+   setError(err.message || 'Failed to search properties')
+   setResults([])
+   setResultTotal(0)
+   fetchNormalizationStatus([], committed)
+  } finally {
+   if (searchGenRef.current === gen) {
+    setLoading(false)
+    setLoadingMore(false)
+   }
+  }
  }
 
  runSearch()
- .catch((err) => {
- console.error('Search API Error:', err)
- setError(err.message || 'Failed to search properties')
- setResults([])
- fetchNormalizationStatus([], committed)
- })
- .finally(() => {
- setLoading(false)
- })
 
- return () => clearTimeout(animTimer)
+ return () => {
+  clearTimeout(animTimer)
+  searchGenRef.current += 1
+ }
  }, [committed])
 
  // Reset to page 1 on live search change
@@ -1436,8 +1514,9 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  return sortResults(list, sortBy)
  }, [results, searchTerm, priceSearchTerm, sortBy])
 
- // 📄 Pagination Calculations (20 items per page)
- const totalPages = Math.ceil(filteredResults.length / ITEMS_PER_PAGE) || 1
+ // 📄 Pagination — use loaded results length (backend now returns full match set)
+ const displayTotal = filteredResults.length
+ const totalPages = Math.ceil(displayTotal / ITEMS_PER_PAGE) || 1
  const paginatedResults = useMemo(() => {
  const start = (currentPage - 1) * ITEMS_PER_PAGE
  return filteredResults.slice(start, start + ITEMS_PER_PAGE)
@@ -1539,7 +1618,14 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  <PropertyCard key={p.id} p={p} onSelect={setSelectedProperty} />
  ))}
  </div>
- <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredResults.length} itemsPerPage={ITEMS_PER_PAGE} onPageChange={handlePageChange} />
+ <Pagination
+ currentPage={currentPage}
+ totalPages={totalPages}
+ totalItems={displayTotal}
+ itemsPerPage={ITEMS_PER_PAGE}
+ onPageChange={handlePageChange}
+ loadingMore={loadingMore}
+ />
  </div>
  )}
  </AnimatePresence>

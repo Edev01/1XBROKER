@@ -280,6 +280,12 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  const chatListContainerRef = useRef(null)
  const searchInputRef = useRef(null)
  const highlightTimeoutRef = useRef(null)
+ const stickToBottomRef = useRef(true)
+ const loadingOlderRef = useRef(false)
+ const messageSearchAbortRef = useRef(null)
+ const messageSearchDebounceRef = useRef(null)
+ const loadingMoreSearchRef = useRef(false)
+ const searchResultsRef = useRef([])
  // Right-click context menu refs
  const chatListCtxMenuRef = useRef(null)
  const msgCtxMenuRef = useRef(null)
@@ -343,7 +349,13 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  const [selectedMessageIds, setSelectedMessageIds] = useState([])
  const [isSearchOpen, setIsSearchOpen] = useState(false)
  const [messageSearchQuery, setMessageSearchQuery] = useState('')
+ const [searchResults, setSearchResults] = useState([])
+ const [searchingMessages, setSearchingMessages] = useState(false)
+ const [loadingMoreSearch, setLoadingMoreSearch] = useState(false)
+ const [hasMoreSearch, setHasMoreSearch] = useState(false)
  const [highlightedMsgId, setHighlightedMsgId] = useState(null)
+ const [hasMoreOlder, setHasMoreOlder] = useState(false)
+ const [loadingOlder, setLoadingOlder] = useState(false)
 
  // 🖱️ Right-Click Context Menu: Chat List Item
  const [chatListContextMenu, setChatListContextMenu] = useState({
@@ -598,15 +610,25 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  const allVisibleSelected = visibleChats.length > 0
  && visibleChats.every(chat => selectedJidSet.has(chat.jid))
 
- // 🔍 Filtered messages for search side drawer
- const searchResults = useMemo(() => {
- const q = messageSearchQuery.trim().toLowerCase()
- if (!q) return []
- return messages.filter(m => (
- (m.body && m.body.toLowerCase().includes(q)) ||
- (m.senderName && m.senderName.toLowerCase().includes(q))
- ))
- }, [messages, messageSearchQuery])
+ const sortMessagesAsc = useCallback((list) => (
+  [...list].sort((a, b) => {
+   const timeA = a.msgTimestamp ? new Date(a.msgTimestamp).getTime()
+    : a.dbCreatedAt ? new Date(a.dbCreatedAt).getTime() : 0
+   const timeB = b.msgTimestamp ? new Date(b.msgTimestamp).getTime()
+    : b.dbCreatedAt ? new Date(b.dbCreatedAt).getTime() : 0
+   if (timeA !== timeB) return timeA - timeB
+   return (Number(a.id) || 0) - (Number(b.id) || 0)
+  })
+ ), [])
+
+ const parseMessagesResponse = useCallback((payload) => {
+  const raw = payload?.data && !Array.isArray(payload.data) ? payload.data : payload
+  const list = extractList(payload).map(normalizeMessage)
+  return {
+   list: sortMessagesAsc(list),
+   hasMore: Boolean(raw?.hasMore),
+  }
+ }, [sortMessagesAsc])
 
  const updateMonitorState = useCallback((jids, isMonitored) => {
  const jidSet = new Set(jids)
@@ -1006,37 +1028,88 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  }
  }, [loadMoreChats])
 
+ const MSG_PAGE_SIZE = 20
+
  const loadMessages = useCallback(async (chatId) => {
  if (!chatId) {
- setMessages([])
- return
+  setMessages([])
+  setHasMoreOlder(false)
+  return
  }
 
+ stickToBottomRef.current = true
+ loadingOlderRef.current = false
  setLoadingMessages(true)
  setMessageError('')
+ setHasMoreOlder(false)
+ setLoadingOlder(false)
 
  try {
- const payload = await scrapedChatsApi.getMessages(chatId)
- const list = extractList(payload)
- .map(normalizeMessage)
- .sort((a, b) => {
- // Sort by WhatsApp timestamp first (most accurate actual message time)
- // Fall back to DB created_at if timestamp is missing
- const timeA = a.msgTimestamp ? new Date(a.msgTimestamp).getTime()
- : a.dbCreatedAt ? new Date(a.dbCreatedAt).getTime() : 0
- const timeB = b.msgTimestamp ? new Date(b.msgTimestamp).getTime()
- : b.dbCreatedAt ? new Date(b.dbCreatedAt).getTime() : 0
- if (timeA !== timeB) return timeA - timeB // ascending: old → new
- return (Number(a.id) || 0) - (Number(b.id) || 0)
- })
- setMessages(list)
+  const payload = await scrapedChatsApi.getMessages(chatId, { limit: MSG_PAGE_SIZE })
+  const { list, hasMore } = parseMessagesResponse(payload)
+  setMessages(list)
+  setHasMoreOlder(hasMore || list.length >= MSG_PAGE_SIZE)
  } catch (err) {
- setMessages([])
- setMessageError(err.message || 'Failed to load messages')
+  setMessages([])
+  setHasMoreOlder(false)
+  setMessageError(err.message || 'Failed to load messages')
  } finally {
- setLoadingMessages(false)
+  setLoadingMessages(false)
  }
- }, [])
+ }, [parseMessagesResponse])
+
+ const loadOlderMessages = useCallback(async () => {
+ if (!selectedChatId || loadingOlderRef.current || loadingMessages || !hasMoreOlder) return
+ const oldest = messages[0]
+ const beforeId = Number(oldest?.id)
+ if (!Number.isFinite(beforeId) || beforeId <= 0) return
+
+ loadingOlderRef.current = true
+ stickToBottomRef.current = false
+ setLoadingOlder(true)
+
+ const container = messagesContainerRef.current
+ const prevHeight = container?.scrollHeight || 0
+ const prevTop = container?.scrollTop || 0
+
+ try {
+  const payload = await scrapedChatsApi.getMessages(selectedChatId, {
+   limit: MSG_PAGE_SIZE,
+   beforeId,
+  })
+  const { list, hasMore } = parseMessagesResponse(payload)
+  if (!list.length) {
+   setHasMoreOlder(false)
+   return
+  }
+
+  setMessages((prev) => {
+   const seen = new Set(prev.map((m) => m.id))
+   const older = list.filter((m) => m.id != null && !seen.has(m.id))
+   return older.length ? [...older, ...prev] : prev
+  })
+  setHasMoreOlder(hasMore)
+
+  requestAnimationFrame(() => {
+   const el = messagesContainerRef.current
+   if (!el) return
+   const delta = el.scrollHeight - prevHeight
+   el.scrollTop = prevTop + delta
+  })
+ } catch (err) {
+  console.warn('Failed to load older messages:', err.message)
+ } finally {
+  loadingOlderRef.current = false
+  setLoadingOlder(false)
+ }
+ }, [hasMoreOlder, loadingMessages, messages, parseMessagesResponse, selectedChatId])
+
+ const handleMessagesScroll = useCallback((e) => {
+  const { scrollTop } = e.currentTarget
+  if (scrollTop < 80) {
+   loadOlderMessages()
+  }
+ }, [loadOlderMessages])
 
 
  useEffect(() => {
@@ -1196,6 +1269,9 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
 
  useEffect(() => {
  loadMessages(selectedChatId)
+ setMessageSearchQuery('')
+ setSearchResults([])
+ setHasMoreSearch(false)
  }, [loadMessages, selectedChatId])
 
  const scrollToBottom = useCallback((behavior = 'auto') => {
@@ -1210,57 +1286,151 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  }
  }, [])
 
- // 📱 WhatsApp-like Auto Scroll to Bottom on chat open / messages load
+ // Auto-scroll to latest only on initial open / refresh — not when loading older
  useEffect(() => {
- if (!loadingMessages && messages.length > 0 && !isSearchOpen) {
- // First paint — scroll immediately after DOM updates
+ if (!loadingMessages && messages.length > 0 && !isSearchOpen && stickToBottomRef.current) {
  const frame = requestAnimationFrame(() => {
  scrollToBottom('auto')
  })
- // Second pass — catches slow renders / image loads
  const timer = setTimeout(() => {
  scrollToBottom('auto')
- }, 120)
- // Third pass — final safety net for large message lists
- const timer2 = setTimeout(() => {
- scrollToBottom('auto')
- }, 350)
+ }, 80)
  return () => {
  cancelAnimationFrame(frame)
  clearTimeout(timer)
- clearTimeout(timer2)
  }
  }
  }, [messages, loadingMessages, selectedChatId, scrollToBottom, isSearchOpen])
 
- // 🎯 Scroll ONLY inside the messages container and flash highlight (WhatsApp Style)
- const handleJumpToMessage = (messageId) => {
- const el = document.getElementById(`msg-${messageId}`)
- const container = messagesContainerRef.current
- if (el && container) {
- // Calculate target position relative to the messages container ONLY
- const containerRect = container.getBoundingClientRect()
- const elRect = el.getBoundingClientRect()
+ // 🔍 Server-side in-chat search — first 20, then scroll for more (covers all matches via pages)
+ useEffect(() => {
+ searchResultsRef.current = searchResults
+ }, [searchResults])
 
- const targetScrollTop = container.scrollTop + (elRect.top - containerRect.top) - (container.clientHeight / 2) + (el.clientHeight / 2)
-
- container.scrollTo({
- top: Math.max(0, targetScrollTop),
- behavior: 'smooth'
- })
-
- setHighlightedMsgId(messageId)
-
- if (highlightTimeoutRef.current) {
- clearTimeout(highlightTimeoutRef.current)
+ useEffect(() => {
+ if (!isSearchOpen || !selectedChatId) return undefined
+ const q = messageSearchQuery.trim()
+ if (!q) {
+  setSearchResults([])
+  setHasMoreSearch(false)
+  setSearchingMessages(false)
+  setLoadingMoreSearch(false)
+  return undefined
  }
 
- highlightTimeoutRef.current = setTimeout(() => {
- setHighlightedMsgId(null)
- }, 2500)
+ if (messageSearchDebounceRef.current) clearTimeout(messageSearchDebounceRef.current)
+ messageSearchDebounceRef.current = setTimeout(() => {
+  if (messageSearchAbortRef.current) messageSearchAbortRef.current.abort()
+  const controller = new AbortController()
+  messageSearchAbortRef.current = controller
+  setSearchingMessages(true)
+  setHasMoreSearch(false)
+  setLoadingMoreSearch(false)
+  loadingMoreSearchRef.current = false
+  scrapedChatsApi
+   .searchMessages(selectedChatId, q, { limit: 20, signal: controller.signal })
+   .then((payload) => {
+    if (controller.signal.aborted) return
+    const raw = payload?.data && !Array.isArray(payload.data) ? payload.data : payload
+    const list = extractList(payload).map(normalizeMessage)
+    setSearchResults(list)
+    setHasMoreSearch(Boolean(raw?.hasMore) || list.length >= 20)
+   })
+   .catch((err) => {
+    if (err?.name === 'AbortError') return
+    setSearchResults([])
+    setHasMoreSearch(false)
+   })
+   .finally(() => {
+    if (!controller.signal.aborted) setSearchingMessages(false)
+   })
+ }, 100)
+
+ return () => {
+  if (messageSearchDebounceRef.current) clearTimeout(messageSearchDebounceRef.current)
  }
+ }, [isSearchOpen, messageSearchQuery, selectedChatId])
+
+ const loadMoreSearchResults = useCallback(async () => {
+  const q = messageSearchQuery.trim()
+  if (!selectedChatId || !q || !hasMoreSearch || loadingMoreSearchRef.current || searchingMessages) return
+  const last = searchResultsRef.current[searchResultsRef.current.length - 1]
+  const beforeId = Number(last?.id)
+  if (!Number.isFinite(beforeId) || beforeId <= 0) return
+
+  loadingMoreSearchRef.current = true
+  setLoadingMoreSearch(true)
+  try {
+   const payload = await scrapedChatsApi.searchMessages(selectedChatId, q, {
+    limit: 20,
+    beforeId,
+   })
+   const raw = payload?.data && !Array.isArray(payload.data) ? payload.data : payload
+   const list = extractList(payload).map(normalizeMessage)
+   if (!list.length) {
+    setHasMoreSearch(false)
+    return
+   }
+   setSearchResults((prev) => {
+    const seen = new Set(prev.map((m) => m.id))
+    const add = list.filter((m) => m.id != null && !seen.has(m.id))
+    return add.length ? [...prev, ...add] : prev
+   })
+   setHasMoreSearch(Boolean(raw?.hasMore) || list.length >= 20)
+  } catch (err) {
+   console.warn('Load more search failed:', err.message)
+  } finally {
+   loadingMoreSearchRef.current = false
+   setLoadingMoreSearch(false)
+  }
+ }, [hasMoreSearch, messageSearchQuery, searchingMessages, selectedChatId])
+
+ const handleSearchResultsScroll = useCallback((e) => {
+  const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
+  if (scrollHeight - scrollTop - clientHeight < 100) {
+   loadMoreSearchResults()
+  }
+ }, [loadMoreSearchResults])
+
+ // Jump to message — load a window around it if not currently in the open page
+ const handleJumpToMessage = async (messageId) => {
+ const id = messageId
+ const ensureVisible = () => {
+  const el = document.getElementById(`msg-${id}`)
+  const container = messagesContainerRef.current
+  if (!el || !container) return false
+  const containerRect = container.getBoundingClientRect()
+  const elRect = el.getBoundingClientRect()
+  const targetScrollTop = container.scrollTop + (elRect.top - containerRect.top) - (container.clientHeight / 2) + (el.clientHeight / 2)
+  container.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' })
+  setHighlightedMsgId(id)
+  if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current)
+  highlightTimeoutRef.current = setTimeout(() => setHighlightedMsgId(null), 2500)
+  return true
  }
 
+ if (ensureVisible()) return
+
+ if (!selectedChatId || !id) return
+ stickToBottomRef.current = false
+ try {
+  const beforeId = Number(id) + 1
+  const payload = await scrapedChatsApi.getMessages(selectedChatId, {
+   limit: 20,
+   beforeId: Number.isFinite(beforeId) ? beforeId : undefined,
+  })
+  const { list, hasMore } = parseMessagesResponse(payload)
+  if (list.length) {
+   setMessages(list)
+   setHasMoreOlder(hasMore)
+   requestAnimationFrame(() => {
+    requestAnimationFrame(() => { ensureVisible() })
+   })
+  }
+ } catch (err) {
+  console.warn('Jump to message failed:', err.message)
+ }
+ }
  // 📱 WhatsApp Web Right-Click Context Menu on Chat Messages Area
  const handleChatAreaContextMenu = (e, message = null) => {
  if (!selectedChat) return
@@ -1616,7 +1786,7 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  }
 
  try {
- const payload = await scrapedChatsApi.getMessages(chat.jid)
+ const payload = await scrapedChatsApi.getMessages(chat.jid, { all: true, limit: 10000 })
  const list = extractList(payload)
  if (list.length === 0) {
  setToast?.({ type: 'info', message: 'No messages to clear in this chat' })
@@ -2582,6 +2752,7 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  <div className="flex-1 flex flex-col min-w-0 h-full relative">
  <div
  ref={messagesContainerRef}
+ onScroll={handleMessagesScroll}
  onContextMenu={(e) => handleChatAreaContextMenu(e, null)}
  className="flex-1 bg-ps-page/45 p-4 overflow-y-auto ps-scroll-fade"
  >
@@ -2607,6 +2778,11 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  <EmptyState title="No messages yet" description="This chat returned an empty message list" />
  ) : (
  <div className="space-y-3">
+ {loadingOlder && (
+ <div className="flex justify-center py-1">
+ <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+ </div>
+ )}
  {messages.map(message => {
  const isMsgSelected = selectedMsgIdSet.has(message.id)
  const isHighlighted = highlightedMsgId === message.id
@@ -2765,6 +2941,8 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  onClick={() => {
  setIsSearchOpen(false)
  setMessageSearchQuery('')
+ setSearchResults([])
+ setHasMoreSearch(false)
  }}
  className="p-1.5 rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
  >
@@ -2789,14 +2967,16 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  type="text"
  value={messageSearchQuery}
  onChange={(e) => setMessageSearchQuery(e.target.value)}
- placeholder="Search in chat..."
- className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-ps-surface text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all"
+ placeholder="Search messages"
+ className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-ps-surface text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all"
  />
- {messageSearchQuery && (
  <button
  type="button"
+ title="Clear"
  onClick={() => {
  setMessageSearchQuery('')
+ setSearchResults([])
+ setHasMoreSearch(false)
  searchInputRef.current?.focus()
  }}
  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
@@ -2805,12 +2985,14 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
  </svg>
  </button>
- )}
  </div>
  </div>
 
  {/* Search Results List */}
- <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+ <div
+ className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"
+ onScroll={handleSearchResultsScroll}
+ >
  {!messageSearchQuery.trim() ? (
  <div className="text-center py-16 px-4">
  <div className="w-12 h-12 rounded-2xl bg-slate-100 /80 mx-auto mb-3 flex items-center justify-center text-slate-400 dark:text-slate-500">
@@ -2820,6 +3002,10 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  </div>
  <p className="text-xs font-bold text-slate-700 dark:text-slate-300">Search messages</p>
  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Search for messages within this chat</p>
+ </div>
+ ) : searchingMessages && searchResults.length === 0 ? (
+ <div className="flex justify-center py-16">
+ <span className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
  </div>
  ) : searchResults.length === 0 ? (
  <div className="text-center py-16 px-4 animate-fadeIn">
@@ -2835,9 +3021,6 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  </div>
  ) : (
  <div>
- <div className="px-4 py-2 bg-slate-50/80 bg-ps-input/30 text-[11px] font-bold text-slate-400 dark:text-slate-500">
- {searchResults.length} message{searchResults.length > 1 ? 's' : ''} found
- </div>
  {searchResults.map((msg) => (
  <div
  key={msg.id}
@@ -2865,6 +3048,15 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  </p>
  </div>
  ))}
+ {(loadingMoreSearch || hasMoreSearch) && (
+ <div className="flex justify-center py-3">
+ {loadingMoreSearch ? (
+ <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+ ) : (
+ <span className="h-1 w-1" aria-hidden />
+ )}
+ </div>
+ )}
  </div>
  )}
  </div>

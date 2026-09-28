@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import { propertyApi, PROPERTY_STATUS_ENUM } from '../../api'
 import CustomDropdown from '../ui/CustomDropdown'
+import LocationSuggestInput from '../ui/LocationSuggestInput'
 import PriceRangeDropdown from '../ui/PriceRangeDropdown'
 import InfoTooltip from '../ui/InfoTooltip'
 
@@ -118,19 +119,14 @@ const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange }) =>
         </div>
         <div className="lg:col-span-3">
           <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Location</label>
-          <div className="relative">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
-            </span>
-            <input
-              type="text"
-              value={filters.location}
-              onChange={(e) => set('location', e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder="Scheme 33, DHA Phase 6..."
-              className={`${inputHeight} w-full rounded-lg border border-ps bg-ps-surface py-2 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100`}
-            />
-          </div>
+          <LocationSuggestInput
+            value={filters.location}
+            onChange={(v) => set('location', v)}
+            onSubmit={handleSearch}
+            filters={filters}
+            placeholder="Scheme 33, DHA Phase 6..."
+            inputClassName={`${inputHeight} w-full rounded-lg border border-ps bg-ps-surface py-2 pl-9 pr-9 text-sm text-slate-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100`}
+          />
         </div>
         <div className="lg:col-span-2">
           <CustomDropdown
