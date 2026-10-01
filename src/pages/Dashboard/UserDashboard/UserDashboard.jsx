@@ -7,6 +7,7 @@ import Header from '../../../components/Header/Header'
 import ScrapedChats from '../../../components/ScrapedChats/ScrapedChats'
 import ResetPassword from '../../../components/ResetPassword/ResetPassword'
 import Complaints from '../../../components/Complaints/Complaints'
+import FavoritesPage from '../../../components/Favorites/FavoritesPage'
 import { qrApi, scrapedChatsApi, isWhatsAppConnected } from '../../../api'
 import propsyncLogo from '../../../assets/propsync-logo.png'
 
@@ -58,7 +59,7 @@ const USER_NAV = [
  { id: 'search', label: 'Search Properties', icon: 'home' },
  { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
  { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
- { id: 'saved', label: 'Saved Listings', icon: 'heart', hidden: true },
+ { id: 'saved', label: 'Favorites', icon: 'heart' },
  { id: 'complaints', label: 'Complaints', icon: 'complain' },
  { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
 ]
@@ -295,7 +296,16 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  }
 
  const handleSearch = (appliedFilters) => {
- navigate('/results', { state: { filters: appliedFilters } })
+ navigate('/results', {
+ state: {
+ filters: {
+ ...DEFAULT_FILTERS,
+ ...appliedFilters,
+ status: appliedFilters?.status || 'ALL',
+ sortBy: appliedFilters?.sortBy || 'Newest First',
+ },
+ },
+ })
  }
 
  return (
@@ -417,13 +427,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <Complaints user={user} setToast={setToast} />
  )}
  {activeTab === 'saved' && (
- <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">
- <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 ">
- <svg className="h-7 w-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
- </div>
- <p className="font-bold text-slate-700 dark:text-slate-200">No saved listings yet</p>
- <p className="mt-1 text-sm text-slate-500">Search properties and save listings to view them here</p>
- </div>
+ <FavoritesPage user={user} setToast={setToast} />
  )}
  </main>
  </div>

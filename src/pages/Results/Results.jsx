@@ -1,12 +1,13 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useState, useEffect, useMemo, useRef, memo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { DEFAULT_FILTERS } from '../../components/PropertyFilters/PropertyFilters'
+import PropertyFilters, { DEFAULT_FILTERS } from '../../components/PropertyFilters/PropertyFilters'
 import { CardSkeleton } from '../../components/Skeleton/Skeleton'
 import Sidebar from '../../components/Sidebar/Sidebar'
+import StatusFeedbackModal from '../../components/StatusFeedbackModal/StatusFeedbackModal'
 import propsyncLogo from '../../assets/propsync-logo.png'
 import CustomDropdown from '../../components/ui/CustomDropdown'
-import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM } from '../../api'
+import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
 
 const ITEMS_PER_PAGE = 20
 
@@ -14,7 +15,7 @@ const USER_NAV = [
  { id: 'search', label: 'Search Properties', icon: 'home' },
  { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
  { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
- { id: 'saved', label: 'Saved Listings', icon: 'heart', hidden: true },
+ { id: 'saved', label: 'Favorites', icon: 'heart' },
  { id: 'complaints', label: 'Complaints', icon: 'complain' },
  { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
 ]
@@ -310,6 +311,8 @@ const normalizeFilterProperty = (item, index) => {
  status: item.propertyStatus || item.property_status || item.status || 'AVAILABLE',
  similarityScore: item.similarity_score,
  seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
+ isFavourite: Boolean(item.isFavourite ?? item.is_favourite),
+ comments: Array.isArray(item.comments) ? item.comments : [],
  }
 }
 
@@ -363,6 +366,8 @@ const normalizeMLResult = (item, index) => {
  status: item.property_status || item.propertyStatus || item.status || item.listing_status || item.listingStatus || 'AVAILABLE',
  similarityScore: item.similarity_score,
  seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
+ isFavourite: Boolean(item.isFavourite ?? item.is_favourite),
+ comments: Array.isArray(item.comments) ? item.comments : [],
  }
 }
 
@@ -399,6 +404,16 @@ const SORT_OPTIONS = [
  'Title: A to Z',
  'Title: Z to A',
 ]
+
+const STATUS_FILTER_OPTIONS = ['ALL', ...PROPERTY_STATUS_ENUM]
+
+const formatStatusFilterLabel = (status) => {
+ if (!status || String(status).toUpperCase() === 'ALL') return 'All'
+ return String(status)
+  .toLowerCase()
+  .replace(/_/g, ' ')
+  .replace(/\b\w/g, (l) => l.toUpperCase())
+}
 
 const sortResults = (list, sortBy) => {
  const items = [...list]
@@ -458,7 +473,7 @@ const PropertyStatusSelect = ({ value, options, disabled, onChange, className = 
 )
 const SOLD_RIBBON_TEXT = 'Sold · Sold · Sold · Sold · Sold · Sold · '
 
-const PropertyCard = memo(({ p, onSelect }) => {
+const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite }) => {
  const status = String(p.status || '').toUpperCase()
  const isSold = status === 'SOLD'
  const isOnHold = status === 'ON_HOLD'
@@ -468,6 +483,24 @@ const PropertyCard = memo(({ p, onSelect }) => {
  onClick={() => onSelect(p)}
  className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-ps bg-ps-surface shadow-sm transition-[border-color,box-shadow] hover:border-emerald-300 hover:shadow-md [content-visibility:auto] [contain-intrinsic-size:auto_320px] dark:border-slate-700 dark:hover:border-emerald-600"
  >
+ <button
+ type="button"
+ aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
+ onClick={(e) => {
+ e.stopPropagation()
+ onToggleFavorite?.(p)
+ }}
+ className={`absolute bottom-3 right-3 z-30 flex h-9 w-9 items-center justify-center rounded-full border shadow-md backdrop-blur-sm transition active:scale-95 ${
+ favorited
+ ? 'border-rose-200 bg-rose-500 text-white shadow-rose-500/30'
+ : 'border-white/80 bg-white/95 text-slate-500 hover:border-rose-200 hover:text-rose-500 dark:border-slate-600 dark:bg-slate-800/95 dark:text-slate-300'
+ }`}
+ >
+ <svg className="h-4 w-4" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+ </svg>
+ </button>
+
  {isSold ? (
  <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl [contain:paint]">
  <div className="absolute left-1/2 top-1/2 w-[165%] -translate-x-1/2 -translate-y-1/2 -rotate-[35deg]">
@@ -519,11 +552,11 @@ const PropertyCard = memo(({ p, onSelect }) => {
  <p className="mb-2 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
  {formatPrice(p.price, p.purpose, p.priceFormatted)}
  </p>
+ {/* Area/Marla pill hidden on closed cards — subtype (Shop etc.) kept when present */}
  <div className="mb-3 flex flex-wrap gap-1">
- {p.area > 0 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">{p.area} {p.areaUnit}</span>}
  {p.subType && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">{p.subType}</span>}
  </div>
- <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2.5 dark:border-slate-700">
+ <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2.5 pr-10 dark:border-slate-700">
  {p.phone ? (
  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{p.phone}</span>
  ) : (
@@ -537,28 +570,26 @@ const PropertyCard = memo(({ p, onSelect }) => {
 })
 PropertyCard.displayName = 'PropertyCard'
 
-const FilterIcon = () => (
- <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-  <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18l-7 8v6l-4 2v-8L3 4Z" />
- </svg>
-)
-
-const FLOAT_PILL = 'rounded-full border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800'
-
 const ResultsToolbar = ({
- committed,
- searchTerm,
- setSearchTerm,
- priceSearchTerm,
- setPriceSearchTerm,
+ draftFilters,
+ setDraftFilters,
+ onSearch,
  onBack,
- sortBy,
- onSortChange,
  onOpenSidebar,
- formatListingStatus,
-}) => (
- <div className="sticky top-0 z-20 border-b border-ps bg-ps-input px-3 pb-3 pt-3 sm:border-b-0 sm:px-5 sm:pt-4">
- {/* Mobile: back · logo · menu */}
+ viewStatus,
+ setViewStatus,
+ viewSortBy,
+ setViewSortBy,
+}) => {
+ const [searchOpen, setSearchOpen] = useState(false)
+
+ const handleSearch = (filters) => {
+ onSearch?.(filters)
+ setSearchOpen(false)
+ }
+
+ return (
+ <div className="sticky top-0 z-20 border-b border-ps bg-ps-input px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
  <div className="mb-2.5 flex items-center sm:hidden">
  <button
  type="button"
@@ -583,77 +614,100 @@ const ResultsToolbar = ({
  </button>
  </div>
 
- {/* Desktop / tablet: unchanged header row */}
- <div className="mb-2.5 hidden items-start gap-2 sm:mb-4 sm:flex">
+ <div className="mb-2 flex flex-wrap items-center gap-2 sm:mb-0">
  <button
  type="button"
  onClick={onOpenSidebar}
- className="-ml-1 shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/60 lg:hidden"
+ className="-ml-1 hidden shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/60 sm:inline-flex lg:hidden"
  aria-label="Open menu"
  >
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
  </button>
- <div className="min-w-0 flex-1">
  <button
  type="button"
  onClick={onBack}
- className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 shadow-sm transition hover:border-emerald-300 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:text-slate-100"
+ className="hidden max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 shadow-sm transition hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:inline-flex"
  >
  <svg className="h-4 w-4 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10 19 3 12m0 0 7-7m-7 7h18" /></svg>
  <span className="truncate">Search Results</span>
  </button>
- {committed.status && (
- <p className="mt-1.5 text-center text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400">
- Status: <span className="text-emerald-600 dark:text-emerald-400">{formatListingStatus(committed.status)}</span>
- </p>
+
+ <div className="ml-auto flex items-center gap-2">
+ {searchOpen ? (
+ <button
+ type="button"
+ onClick={() => setSearchOpen(false)}
+ className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+ >
+ <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
+ Hide search
+ </button>
+ ) : (
+ <button
+ type="button"
+ onClick={() => setSearchOpen(true)}
+ className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 sm:text-sm"
+ >
+ <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
+ Edit search
+ </button>
  )}
  </div>
  </div>
 
- <div className="space-y-2 sm:mx-auto sm:flex sm:max-w-3xl sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 sm:space-y-0">
- <div className={`relative w-full ${FLOAT_PILL} sm:max-w-sm sm:min-w-[220px] sm:flex-1`}>
- <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400 sm:left-4">
- <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
- </span>
- <input
- type="text"
- value={searchTerm}
- onChange={(e) => setSearchTerm(e.target.value)}
- placeholder="Search location, property..."
- className="h-10 w-full rounded-full bg-transparent py-2 pl-9 pr-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-emerald-400/20 sm:h-11 sm:pl-10 sm:pr-4 dark:text-slate-100"
+ <AnimatePresence initial={false}>
+ {searchOpen ? (
+ <motion.div
+ key="edit-search-panel"
+ initial={{ opacity: 0, height: 0 }}
+ animate={{ opacity: 1, height: 'auto' }}
+ exit={{ opacity: 0, height: 0 }}
+ transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }}
+ className="overflow-hidden"
+ >
+ <div className="mx-auto w-full max-w-5xl pt-3">
+ <PropertyFilters
+ variant="results"
+ filters={draftFilters}
+ setFilters={setDraftFilters}
+ onSearch={handleSearch}
  />
  </div>
-
- <div className="grid grid-cols-2 gap-2 sm:contents">
- <div className={`relative w-full ${FLOAT_PILL} sm:w-[148px]`}>
- <input
- type="text"
- value={priceSearchTerm}
- onChange={(e) => setPriceSearchTerm(e.target.value)}
- placeholder="Price..."
- className="h-10 w-full rounded-full bg-transparent px-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-emerald-400/20 sm:h-11 sm:px-4 dark:text-slate-100"
- />
- </div>
-
+ </motion.div>
+ ) : (
+ <motion.div
+ key="quick-filters-bar"
+ initial={{ opacity: 0, y: -6 }}
+ animate={{ opacity: 1, y: 0 }}
+ exit={{ opacity: 0, y: -6 }}
+ transition={{ duration: 0.2 }}
+ className="mx-auto w-full max-w-5xl pt-3"
+ >
+ <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end">
+ <div className="w-full sm:w-48">
  <CustomDropdown
- value={sortBy}
+ label="Sort"
+ value={viewSortBy || 'Newest First'}
  options={SORT_OPTIONS}
- onChange={onSortChange}
- placeholder="Filters"
- leadingIcon={<FilterIcon />}
- minMenuWidth={180}
- className="w-full min-w-0 sm:w-[148px] sm:shrink-0 [&>button]:h-10 [&>button]:w-full [&>button]:rounded-full [&>button]:border-slate-200 [&>button]:bg-white [&>button]:px-3 [&>button]:text-xs [&>button]:font-semibold [&>button]:shadow-sm sm:[&>button]:h-11 sm:[&>button]:px-4 dark:[&>button]:border-slate-700 dark:[&>button]:bg-slate-800"
+ onChange={setViewSortBy}
  />
  </div>
-
- {committed.status && (
- <p className="text-center text-[11px] font-semibold leading-tight text-slate-500 dark:text-slate-400 sm:hidden">
- Status: <span className="text-emerald-600 dark:text-emerald-400">{formatListingStatus(committed.status)}</span>
- </p>
+ <div className="w-full sm:w-44">
+ <CustomDropdown
+ label="Status"
+ value={viewStatus || 'ALL'}
+ options={STATUS_FILTER_OPTIONS}
+ formatOption={formatStatusFilterLabel}
+ onChange={setViewStatus}
+ />
+ </div>
+ </div>
+ </motion.div>
  )}
+ </AnimatePresence>
  </div>
- </div>
-)
+ )
+}
 
 const SEARCH_ANIM_MS = 50
 
@@ -931,7 +985,15 @@ const DetailCard = ({ icon, label, value, accent = false, className = '', size =
 }
 
 // Center modal for property details — wide collage on desktop (no scroll), stacked on mobile
-const PropertyModal = ({ property, onClose, statusOptions, updatingStatusId, onStatusChange }) => {
+const PropertyModal = ({
+ property,
+ onClose,
+ statusOptions,
+ updatingStatusId,
+ onRequestStatusChange,
+ favorited = false,
+ onToggleFavorite,
+}) => {
  const [showFullMessage, setShowFullMessage] = useState(false)
 
  useEffect(() => {
@@ -993,7 +1055,10 @@ const PropertyModal = ({ property, onClose, statusOptions, updatingStatusId, onS
  value={property.status || 'AVAILABLE'}
  options={statusOptions}
  disabled={updatingStatusId === property.id}
- onChange={(nextStatus) => onStatusChange(property.id, nextStatus)}
+ onChange={(nextStatus) => {
+ if (String(nextStatus).toUpperCase() === String(property.status || 'AVAILABLE').toUpperCase()) return
+ onRequestStatusChange?.(property, nextStatus)
+ }}
  />
  </div>
  <h2 className="truncate text-lg font-bold text-slate-900 dark:text-white lg:text-xl" title={property.title}>{property.title}</h2>
@@ -1003,7 +1068,21 @@ const PropertyModal = ({ property, onClose, statusOptions, updatingStatusId, onS
  </p>
  </div>
 
- <div className="flex shrink-0 items-center gap-2">
+ <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+ <button
+ type="button"
+ aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
+ onClick={() => onToggleFavorite?.(property)}
+ className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition active:scale-95 ${
+ favorited
+ ? 'border-rose-200 bg-rose-500 text-white shadow-rose-500/25'
+ : 'border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:text-rose-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
+ }`}
+ >
+ <svg className="h-4 w-4" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+ </svg>
+ </button>
  <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700" aria-label="Close">
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
  </button>
@@ -1229,25 +1308,33 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  const location = useLocation()
  const navigate = useNavigate()
 
- const initialFilters = location.state?.filters || DEFAULT_FILTERS
+ const initialFilters = {
+ ...DEFAULT_FILTERS,
+ ...(location.state?.filters || {}),
+ status: location.state?.filters?.status || 'ALL',
+ sortBy: location.state?.filters?.sortBy || 'Newest First',
+ }
 
  const [committed, setCommitted] = useState(initialFilters)
+ const [draftFilters, setDraftFilters] = useState(initialFilters)
+ // Frontend-only view filters over already-loaded API results (not sent to backend)
+ const [viewStatus, setViewStatus] = useState('ALL')
+ const [viewSortBy, setViewSortBy] = useState('Newest First')
  const [loading, setLoading] = useState(true)
  const [loadingMore, setLoadingMore] = useState(false)
  const [showSearchAnim, setShowSearchAnim] = useState(true)
  const [results, setResults] = useState([])
  const [resultTotal, setResultTotal] = useState(null)
  const [error, setError] = useState('')
- const [searchTerm, setSearchTerm] = useState('')
- const [priceSearchTerm, setPriceSearchTerm] = useState('')
  const [currentPage, setCurrentPage] = useState(1)
  const [selectedProperty, setSelectedProperty] = useState(null)
  const [sidebarOpen, setSidebarOpen] = useState(false)
- const [sortBy, setSortBy] = useState(committed.sortBy || '')
  const scrollRef = useRef(null)
  const [showScrollTop, setShowScrollTop] = useState(false)
  const scrollTopVisibleRef = useRef(false)
  const searchGenRef = useRef(0)
+ const [favoriteTick, setFavoriteTick] = useState(0)
+ const [togglingFavoriteId, setTogglingFavoriteId] = useState(null)
 
  // 🧠 AI Normalization Status (kept for API — not shown prominently in UI)
  const [, setNormalizeStatus] = useState(null)
@@ -1256,6 +1343,7 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  const [, setNormalizationReasons] = useState([])
  const [statusOptions, setStatusOptions] = useState(PROPERTY_STATUS_ENUM)
  const [updatingStatusId, setUpdatingStatusId] = useState(null)
+ const [statusFeedback, setStatusFeedback] = useState(null) // { property, nextStatus }
 
  useEffect(() => {
  let active = true
@@ -1274,10 +1362,61 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  return () => { active = false }
  }, [])
 
- const handlePropertyStatusChange = async (propertyId, nextStatus) => {
- if (!propertyId) return
+ const handleToggleFavorite = useCallback(async (property) => {
+ if (!property?.id || togglingFavoriteId === property.id) return
+ setTogglingFavoriteId(property.id)
+ const previous = Boolean(property.isFavourite)
+ // Optimistic UI
+ setResults((prev) => prev.map((item) => (
+ item.id === property.id ? { ...item, isFavourite: !previous } : item
+ )))
+ setSelectedProperty((prev) => (
+ prev?.id === property.id ? { ...prev, isFavourite: !previous } : prev
+ ))
+ setFavoriteTick((n) => n + 1)
+ try {
+ const res = await favoritesApi.toggle(property.id)
+ const next = Boolean(res?.data?.isFavourite ?? res?.data?.is_favourite ?? !previous)
+ setResults((prev) => prev.map((item) => (
+ item.id === property.id ? { ...item, isFavourite: next } : item
+ )))
+ setSelectedProperty((prev) => (
+ prev?.id === property.id ? { ...prev, isFavourite: next } : prev
+ ))
+ } catch (err) {
+ setResults((prev) => prev.map((item) => (
+ item.id === property.id ? { ...item, isFavourite: previous } : item
+ )))
+ setSelectedProperty((prev) => (
+ prev?.id === property.id ? { ...prev, isFavourite: previous } : prev
+ ))
+ setError(err.message || 'Failed to update favourite')
+ } finally {
+ setTogglingFavoriteId(null)
+ setFavoriteTick((n) => n + 1)
+ }
+ }, [togglingFavoriteId])
 
- const previousStatus = results.find((item) => item.id === propertyId)?.status || 'AVAILABLE'
+ const handleRequestStatusChange = (property, nextStatus) => {
+ setStatusFeedback({ property, nextStatus })
+ }
+
+ const handleCancelStatusFeedback = () => {
+ if (updatingStatusId) return
+ setStatusFeedback(null)
+ }
+
+ const handleSubmitStatusFeedback = async (feedbackText) => {
+ const pending = statusFeedback
+ if (!pending?.property?.id || !pending.nextStatus) return
+
+ const propertyId = pending.property.id
+ const nextStatus = pending.nextStatus
+ const previousStatus = results.find((item) => item.id === propertyId)?.status || pending.property.status || 'AVAILABLE'
+ const previousComments = results.find((item) => item.id === propertyId)?.comments || pending.property.comments || []
+
+ // Close modal immediately so submit always dismisses the dialog
+ setStatusFeedback(null)
  setUpdatingStatusId(propertyId)
  setResults((prev) => prev.map((item) => (
  item.id === propertyId ? { ...item, status: nextStatus } : item
@@ -1287,13 +1426,28 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  ))
 
  try {
- await propertyApi.updateStatus(propertyId, nextStatus)
- } catch (err) {
+ await propertyFeedbackApi.submitStatusFeedback(propertyId, {
+ status: nextStatus,
+ feedback: feedbackText,
+ })
+ if (String(feedbackText || '').trim()) {
+ try {
+ const listed = await propertyCommentsApi.list(propertyId)
+ const comments = listed?.data?.comments || []
  setResults((prev) => prev.map((item) => (
- item.id === propertyId ? { ...item, status: previousStatus } : item
+ item.id === propertyId ? { ...item, comments } : item
  )))
  setSelectedProperty((prev) => (
- prev?.id === propertyId ? { ...prev, status: previousStatus } : prev
+ prev?.id === propertyId ? { ...prev, comments } : prev
+ ))
+ } catch (_) { /* comment saved; list refresh optional */ }
+ }
+ } catch (err) {
+ setResults((prev) => prev.map((item) => (
+ item.id === propertyId ? { ...item, status: previousStatus, comments: previousComments } : item
+ )))
+ setSelectedProperty((prev) => (
+ prev?.id === propertyId ? { ...prev, status: previousStatus, comments: previousComments } : prev
  ))
  setError(err.message || 'Failed to update property status')
  } finally {
@@ -1455,64 +1609,14 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  }
  }, [committed])
 
- // Reset to page 1 on live search change
- useEffect(() => {
- setCurrentPage(1)
- }, [searchTerm, priceSearchTerm])
-
- // 🔍 Client-side refine on already-fetched ML results (search bars only)
+ // Always newest-first for the results list (no client refine / sort UI)
  const filteredResults = useMemo(() => {
- let list = results
-
- if (searchTerm.trim()) {
- const q = searchTerm.trim().toLowerCase()
- list = list.filter(p => {
- return (
- (p.title && p.title.toLowerCase().includes(q)) ||
- (p.location && p.location.toLowerCase().includes(q)) ||
- (p.city && p.city.toLowerCase().includes(q)) ||
- (p.type && p.type.toLowerCase().includes(q)) ||
- (p.subType && p.subType.toLowerCase().includes(q)) ||
- (p.phone && p.phone.toLowerCase().includes(q)) ||
- (p.summary && p.summary.toLowerCase().includes(q)) ||
- (p.intent && p.intent.toLowerCase().includes(q)) ||
- (p.category && p.category.toLowerCase().includes(q)) ||
- (p.description && p.description.toLowerCase().includes(q)) ||
- (p.priceFormatted && p.priceFormatted.toLowerCase().includes(q))
- )
- })
- }
-
- if (priceSearchTerm.trim()) {
- const priceQuery = priceSearchTerm.trim().toLowerCase()
- const parsedPriceSearch = parsePriceSearch(priceQuery)
-
- list = list.filter(p => {
- const textMatch = [
- p.priceFormatted,
- formatPrice(p.price, p.purpose, p.priceFormatted),
- ].filter(Boolean).some(value => String(value).toLowerCase().includes(priceQuery))
-
- if (textMatch) return true
- if (!parsedPriceSearch) return false
-
- const bounds = getPropertyPriceBounds(p)
- if (!bounds) return false
-
- if (parsedPriceSearch.type === 'max') {
- return bounds.min <= parsedPriceSearch.max
- }
-
- if (parsedPriceSearch.type === 'min') {
- return bounds.max >= parsedPriceSearch.min
- }
-
- return bounds.max >= parsedPriceSearch.min && bounds.min <= parsedPriceSearch.max
- })
- }
-
- return sortResults(list, sortBy)
- }, [results, searchTerm, priceSearchTerm, sortBy])
+ const statusKey = String(viewStatus || 'ALL').toUpperCase()
+ const scoped = statusKey === 'ALL'
+  ? results
+  : results.filter((item) => String(item.status || 'AVAILABLE').toUpperCase() === statusKey)
+ return sortResults(scoped, viewSortBy || 'Newest First')
+ }, [results, viewStatus, viewSortBy])
 
  // 📄 Pagination — use loaded results length (backend now returns full match set)
  const displayTotal = filteredResults.length
@@ -1546,6 +1650,23 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  navigate('/dashboard')
  }
 
+ const handleResearch = (nextFilters) => {
+ const normalized = {
+ ...DEFAULT_FILTERS,
+ ...nextFilters,
+ status: nextFilters?.status || 'ALL',
+ sortBy: nextFilters?.sortBy || 'Newest First',
+ }
+ setDraftFilters(normalized)
+ setCommitted(normalized)
+ setViewStatus('ALL')
+ setViewSortBy('Newest First')
+ setCurrentPage(1)
+ try {
+ localStorage.setItem('property_search_filters', JSON.stringify(normalized))
+ } catch (_) {}
+ }
+
  return (
  <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-800 bg-ps-input dark:text-slate-100">
  <Sidebar
@@ -1563,16 +1684,21 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  />
  <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
  <ResultsToolbar
- committed={committed}
- searchTerm={searchTerm}
- setSearchTerm={setSearchTerm}
- priceSearchTerm={priceSearchTerm}
- setPriceSearchTerm={setPriceSearchTerm}
+ draftFilters={draftFilters}
+ setDraftFilters={setDraftFilters}
+ onSearch={handleResearch}
  onBack={() => openDashboardTab('search')}
- sortBy={sortBy}
- onSortChange={setSortBy}
  onOpenSidebar={() => setSidebarOpen(true)}
- formatListingStatus={formatListingStatus}
+ viewStatus={viewStatus}
+ setViewStatus={(v) => {
+ setViewStatus(v)
+ setCurrentPage(1)
+ }}
+ viewSortBy={viewSortBy}
+ setViewSortBy={(v) => {
+ setViewSortBy(v)
+ setCurrentPage(1)
+ }}
  />
 
  <main ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto overscroll-y-contain">
@@ -1608,14 +1734,19 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  >
  <svg className="mx-auto mb-3 h-12 w-12 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
  <p className="font-bold text-slate-800 dark:text-slate-100">No properties found</p>
- <p className="mt-1 text-sm text-slate-500">Try adjusting your filters or search terms</p>
- <button type="button" onClick={() => openDashboardTab('search')} className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500">Edit Search</button>
+ <p className="mt-1 text-sm text-slate-500">Try adjusting your search above</p>
  </motion.div>
  ) : (
  <div key="grid-results">
  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
  {paginatedResults.map((p) => (
- <PropertyCard key={p.id} p={p} onSelect={setSelectedProperty} />
+ <PropertyCard
+ key={`${p.id}-${favoriteTick}`}
+ p={p}
+ onSelect={setSelectedProperty}
+ favorited={Boolean(p.isFavourite)}
+ onToggleFavorite={handleToggleFavorite}
+ />
  ))}
  </div>
  <Pagination
@@ -1652,7 +1783,23 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  </AnimatePresence>
  </div>
 
- <PropertyModal property={selectedProperty} onClose={() => setSelectedProperty(null)} statusOptions={statusOptions} updatingStatusId={updatingStatusId} onStatusChange={handlePropertyStatusChange} />
+ <PropertyModal
+ property={selectedProperty}
+ onClose={() => setSelectedProperty(null)}
+ statusOptions={statusOptions}
+ updatingStatusId={updatingStatusId}
+ onRequestStatusChange={handleRequestStatusChange}
+ favorited={Boolean(selectedProperty?.isFavourite)}
+ onToggleFavorite={handleToggleFavorite}
+ />
+ <StatusFeedbackModal
+ open={Boolean(statusFeedback)}
+ property={statusFeedback?.property}
+ nextStatus={statusFeedback?.nextStatus}
+ submitting={Boolean(updatingStatusId)}
+ onCancel={handleCancelStatusFeedback}
+ onSubmit={handleSubmitStatusFeedback}
+ />
  </div>
  )
 }

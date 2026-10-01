@@ -1,11 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import SignIn from './pages/SignIn/SignIn'
 import Dashboard from './pages/Dashboard/Dashboard'
 import Results from './pages/Results/Results'
 import Toast from './components/Toast/Toast'
 import propsyncLogo from './assets/propsync-logo.png'
-import { authApi } from './api'
+import { authApi, setUnauthorizedHandler, isJwtExpired } from './api'
 
 const BrandSkyline = ({ className }) => (
   <svg viewBox="0 0 640 240" preserveAspectRatio="none" className={className} aria-hidden="true">
@@ -48,6 +48,7 @@ const BrandSkyline = ({ className }) => (
 
 function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, handleSignOut }) {
   const location = useLocation()
+  const navigate = useNavigate()
   const isSignIn = location.pathname === '/signin'
 
   // Sync theme to document element based on route
@@ -63,6 +64,16 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
     }
     localStorage.setItem('theme', theme)
   }, [theme, isSignIn])
+
+  // Any API 401 / expired JWT → clear session and force login
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthUser(null)
+      setToast({ type: 'error', message: 'Session expired. Please sign in again.' })
+      navigate('/signin', { replace: true })
+    })
+    return () => setUnauthorizedHandler(null)
+  }, [navigate, setAuthUser, setToast])
 
   if (isSignIn) {
     return (
@@ -228,8 +239,30 @@ function App() {
       localStorage.removeItem('currentUser')
       return null
     }
+    if (token && isJwtExpired(token)) {
+      localStorage.removeItem('authToken')
+      localStorage.removeItem('currentUser')
+      return null
+    }
     return saved ? JSON.parse(saved) : null
   })
+
+  // If token expires while the tab stays open, kick to login
+  useEffect(() => {
+    const check = () => {
+      const token = localStorage.getItem('authToken')
+      if (!token || !authUser) return
+      if (isJwtExpired(token)) {
+        localStorage.removeItem('authToken')
+        localStorage.removeItem('currentUser')
+        setAuthUser(null)
+        setToast({ type: 'error', message: 'Session expired. Please sign in again.' })
+      }
+    }
+    check()
+    const id = setInterval(check, 30 * 1000)
+    return () => clearInterval(id)
+  }, [authUser])
 
   // Pre-seed demo expired user into LocalStorage
   useEffect(() => {

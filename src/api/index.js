@@ -18,6 +18,7 @@ export const API_ENDPOINTS = {
  scrapedChatsDelete: `${BASE_URL}/api/scraped-chats/delete`,
  scrapedChatsStats: `${BASE_URL}/api/scraped-chats/stats`,
  complaints: `${BASE_URL}/api/complaints`,
+ favourites: `${BASE_URL}/api/favourites`,
  filterProperties: `${BASE_URL}/api/properties/filter`,
  propertyStatuses: `${BASE_URL}/api/properties/statuses`,
  placesSuggest: `${BASE_URL}/api/places/suggest`,
@@ -34,9 +35,68 @@ export const PROPERTY_STATUS_ENUM = [
  'ON_HOLD',
 ]
 
+/** Search "ALL" / empty means do not filter by listing status. */
+const isAllPropertyStatus = (status) => {
+ const v = String(status || '').trim().toUpperCase()
+ return !v || v === 'ALL' || v === 'ANY'
+}
+
 const propertyStatusPatchUrl = (propertyId) => (
  `${BASE_URL}/api/properties/${encodeURIComponent(propertyId)}/status`
 )
+
+const propertyCommentsUrl = (propertyId) => (
+ `${BASE_URL}/api/properties/${encodeURIComponent(propertyId)}/comments`
+)
+
+const favouriteDeleteUrl = (propertyId) => (
+ `${BASE_URL}/api/favourites/${encodeURIComponent(propertyId)}`
+)
+
+/** App registers this to clear auth state + force login when token is invalid/expired. */
+let unauthorizedHandler = null
+export const setUnauthorizedHandler = (handler) => {
+ unauthorizedHandler = typeof handler === 'function' ? handler : null
+}
+
+export const isJwtExpired = (token) => {
+ if (!token || token === 'demo-local-token') return false
+ try {
+ const parts = String(token).split('.')
+ if (parts.length < 2) return true
+ const json = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+ const payload = JSON.parse(atob(json))
+ if (!payload?.exp) return false
+ return Date.now() >= Number(payload.exp) * 1000
+ } catch {
+ return true
+ }
+}
+
+const clearLocalSession = () => {
+ try {
+ localStorage.removeItem('authToken')
+ localStorage.removeItem('currentUser')
+ localStorage.removeItem('admin_active_tab')
+ localStorage.removeItem('user_active_tab')
+ } catch (_) {}
+}
+
+const notifyUnauthorized = (url = '') => {
+ const path = String(url || '')
+ if (
+ path.includes('/api/auth/login') ||
+ path.includes('/api/auth/admin/signup') ||
+ path.includes('/api/auth/logout')
+ ) {
+ return
+ }
+ if (!localStorage.getItem('authToken')) return
+ clearLocalSession()
+ try {
+ unauthorizedHandler?.()
+ } catch (_) {}
+}
 
 const buildHeaders = (tokenOverride = '') => {
  const token = tokenOverride || localStorage.getItem('authToken')
@@ -53,6 +113,14 @@ const buildHeaders = (tokenOverride = '') => {
 }
 
 export const apiRequest = async (url, options = {}) => {
+ const token = localStorage.getItem('authToken')
+ if (token && isJwtExpired(token)) {
+ notifyUnauthorized(url)
+ const err = new Error('Session expired. Please sign in again.')
+ err.status = 401
+ throw err
+ }
+
  const response = await fetch(url, {
  ...options,
  headers: {
@@ -62,6 +130,10 @@ export const apiRequest = async (url, options = {}) => {
  })
 
  const payload = await response.json().catch(() => null)
+
+ if (response.status === 401) {
+ notifyUnauthorized(url)
+ }
 
  if (!response.ok || payload?.error) {
  const err = new Error(payload?.message || payload?.error || `Server error: ${response.status}`)
@@ -750,7 +822,7 @@ export const scrapedChatsApi = {
 const buildPropertyFilterPayload = (filters = {}) => {
  const payload = {}
 
- if (filters.status) {
+ if (!isAllPropertyStatus(filters.status)) {
  payload.status = String(filters.status).toUpperCase()
  }
 
@@ -804,7 +876,7 @@ export const propertyApi = {
   // Mirror active search filters so suggestions only show places with matching inventory
   if (filters.purpose && filters.purpose !== 'All') params.set('purpose', filters.purpose)
   if (filters.city && filters.city !== 'All Cities') params.set('city', filters.city)
-  if (filters.status) params.set('status', String(filters.status).toUpperCase())
+  if (!isAllPropertyStatus(filters.status)) params.set('status', String(filters.status).toUpperCase())
   if (filters.propertyType && filters.propertyType !== 'All') params.set('propertyType', filters.propertyType)
   if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
     params.set('propertySubType', filters.propertySubType)
@@ -822,7 +894,7 @@ export const propertyApi = {
   const body = { locations: list }
   if (filters.purpose && filters.purpose !== 'All') body.purpose = filters.purpose
   if (filters.city && filters.city !== 'All Cities') body.city = filters.city
-  if (filters.status) body.status = String(filters.status).toUpperCase()
+  if (!isAllPropertyStatus(filters.status)) body.status = String(filters.status).toUpperCase()
   if (filters.propertyType && filters.propertyType !== 'All') body.propertyType = filters.propertyType
   if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
     body.propertySubType = filters.propertySubType
@@ -869,6 +941,52 @@ export const propertyApi = {
  },
 };
 
+/**
+ * Favourites — real backend APIs (JWT required).
+ * POST /api/favourites toggles add/remove.
+ */
+export const favoritesApi = {
+ list: (params = {}) => {
+ const q = new URLSearchParams()
+ if (params.limit != null) q.set('limit', String(params.limit))
+ if (params.offset != null) q.set('offset', String(params.offset))
+ const qs = q.toString()
+ return apiRequest(`${API_ENDPOINTS.favourites}${qs ? `?${qs}` : ''}`)
+ },
+ /** Toggle favourite for a property card id (normalized_messages.id). */
+ toggle: (propertyId) =>
+ apiRequest(API_ENDPOINTS.favourites, {
+ method: 'POST',
+ body: JSON.stringify({ propertyId: Number(propertyId) }),
+ }),
+ remove: (propertyId) =>
+ apiRequest(favouriteDeleteUrl(propertyId), { method: 'DELETE' }),
+}
+
+/** Private per-user comments on a property card. */
+export const propertyCommentsApi = {
+ list: (propertyId) => apiRequest(propertyCommentsUrl(propertyId)),
+ add: (propertyId, comment) =>
+ apiRequest(propertyCommentsUrl(propertyId), {
+ method: 'POST',
+ body: JSON.stringify({ comment: String(comment || '').trim() }),
+ }),
+}
+
+/** Status change + optional private comment note. */
+export const propertyFeedbackApi = {
+ submitStatusFeedback: async (propertyId, payload = {}) => {
+ if (payload.status) {
+ await propertyApi.updateStatus(propertyId, payload.status)
+ }
+ const note = String(payload.feedback || payload.comment || '').trim()
+ if (note) {
+ await propertyCommentsApi.add(propertyId, note)
+ }
+ return { data: { ok: true } }
+ },
+}
+
 // ML WhatsApp AI Search — same base as backend (VITE_SCRAPPER_URL)
 const ML_SEARCH_PATH = '/api/dashboard-search'
 const ML_SEARCH_URL = `${BASE_URL.replace(/\/$/, '')}${ML_SEARCH_PATH}`
@@ -876,6 +994,12 @@ const ML_SEARCH_URL = `${BASE_URL.replace(/\/$/, '')}${ML_SEARCH_PATH}`
 export const mlSearchApi = {
  dashboardSearch: (filters = {}) => {
  const userId = getLoggedInUserId()
+ const token = localStorage.getItem('authToken')
+ if (token && isJwtExpired(token)) {
+ notifyUnauthorized(ML_SEARCH_URL)
+ return Promise.reject(Object.assign(new Error('Session expired. Please sign in again.'), { status: 401 }))
+ }
+
  const payload = {}
 
  if (userId) {
@@ -885,8 +1009,8 @@ export const mlSearchApi = {
 
  if (filters.purpose && filters.purpose !== 'All') payload.purpose = filters.purpose
  if (filters.city && filters.city !== 'All Cities') payload.city = filters.city
- if (filters.status) payload.status = String(filters.status).toUpperCase()
- 
+ if (!isAllPropertyStatus(filters.status)) payload.status = String(filters.status).toUpperCase()
+
  // Pass user input to ML AI 'query' field so normalization and typo-tolerance work
  const searchParam = (filters.query || filters.location || '').trim()
  if (searchParam) {
@@ -919,7 +1043,14 @@ export const mlSearchApi = {
  body: JSON.stringify(payload),
  }).then(async (res) => {
  const data = await res.json().catch(() => null)
- if (!res.ok) throw new Error(data?.detail || data?.message || `ML API error: ${res.status}`)
+ if (res.status === 401) {
+ notifyUnauthorized(ML_SEARCH_URL)
+ }
+ if (!res.ok) {
+ const err = new Error(data?.detail || data?.message || `ML API error: ${res.status}`)
+ err.status = res.status
+ throw err
+ }
  return data
  })
  },

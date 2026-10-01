@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
-import { propertyApi, PROPERTY_STATUS_ENUM } from '../../api'
 import CustomDropdown from '../ui/CustomDropdown'
 import LocationSuggestInput from '../ui/LocationSuggestInput'
 import PriceRangeDropdown from '../ui/PriceRangeDropdown'
@@ -17,7 +16,6 @@ const PROPERTY_TYPES = {
 }
 
 const AREA_UNITS = ['All', 'Marla', 'Kanal', 'Sq. Ft.', 'Sq. Yd.']
-const FALLBACK_STATUSES = [...PROPERTY_STATUS_ENUM]
 const PURPOSE_TABS = ['Buy', 'Rent', 'All']
 
 export const formatPriceRangeLabel = (val) => {
@@ -28,64 +26,76 @@ export const formatPriceRangeLabel = (val) => {
   return num.toLocaleString()
 }
 
+/** Default search shows all statuses; sort defaults to newest. */
 export const DEFAULT_FILTERS = {
-  purpose: 'All', city: 'All Cities', status: 'AVAILABLE', location: '', propertyType: 'All', propertySubType: '',
-  priceMin: '', priceMax: '', areaMin: '', areaMax: '', areaUnit: 'All', sortBy: 'Newest First',
+  purpose: 'All',
+  city: 'All Cities',
+  status: 'ALL',
+  location: '',
+  propertyType: 'All',
+  propertySubType: '',
+  priceMin: '',
+  priceMax: '',
+  areaMin: '',
+  areaMax: '',
+  areaUnit: 'All',
+  sortBy: 'Newest First',
 }
-
-const formatStatus = (status) => (
-  String(status).toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
-)
 
 const PURPOSE_SPRING = { type: 'spring', stiffness: 460, damping: 28, mass: 0.55 }
 
-const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange }) => {
+const withSearchDefaults = (filters) => ({
+  ...filters,
+  status: filters?.status || 'ALL',
+  sortBy: filters?.sortBy || 'Newest First',
+})
+
+/**
+ * @param {'hero' | 'results'} variant
+ *  hero = dashboard search landing
+ *  results = compact card on results page (same fields / same API payload)
+ */
+const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange, variant = 'hero' }) => {
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [statusOptions, setStatusOptions] = useState(FALLBACK_STATUSES)
-  const [statusesLoading, setStatusesLoading] = useState(true)
+  const isResults = variant === 'results'
 
   const set = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }))
   const setMany = (values) => setFilters((prev) => ({ ...prev, ...values }))
   const reset = () => setFilters({ ...DEFAULT_FILTERS })
 
   const subTypes = PROPERTY_TYPES[filters.propertyType] || []
+  const showSubType = filters.propertyType !== 'All' && subTypes.length > 0
+
   const activeFilterCount = Object.entries(filters).filter(
-    ([key, value]) => value !== DEFAULT_FILTERS[key] && value !== '' && value !== false
+    ([key, value]) =>
+      key !== 'status' &&
+      key !== 'sortBy' &&
+      value !== DEFAULT_FILTERS[key] &&
+      value !== '' &&
+      value !== false
   ).length
 
-  const toggleAdvanced = () => {
-    setAdvancedOpen((prev) => !prev)
-  }
+  const toggleAdvanced = () => setAdvancedOpen((prev) => !prev)
 
   useEffect(() => {
     onAdvancedChange?.(advancedOpen)
   }, [advancedOpen, onAdvancedChange])
 
-  useEffect(() => {
-    let active = true
-    propertyApi.getStatuses()
-      .then((response) => {
-        const statuses = response?.data?.statuses || response?.statuses
-        if (active && Array.isArray(statuses) && statuses.length > 0) {
-          setStatusOptions([...new Set(statuses.map((s) => String(s).trim().toUpperCase()).filter(Boolean))])
-        }
-      })
-      .catch(() => {})
-      .finally(() => { if (active) setStatusesLoading(false) })
-    return () => { active = false }
-  }, [])
+  const handleSearch = () => onSearch?.(withSearchDefaults(filters))
 
-  const handleSearch = () => onSearch?.(filters)
-
-  const compactMobile = !advancedOpen
+  const compactMobile = !advancedOpen && !isResults
   const fieldGap = compactMobile ? 'gap-1.5 max-lg:gap-1.5' : 'gap-2'
   const inputHeight = compactMobile ? 'h-10 max-lg:h-10 sm:h-11' : 'h-11'
 
+  // Grid: city | location | type | [subtype?] | search — subtype to the right of type when visible
+  const typeSpan = showSubType ? 'lg:col-span-2' : 'lg:col-span-3'
+  const locationSpan = showSubType ? 'lg:col-span-3' : 'lg:col-span-4'
+
   const searchCard = (
-    <div className={`overflow-visible rounded-xl bg-ps-surface shadow-xl dark:bg-slate-800 ${compactMobile ? 'p-3 sm:p-5' : 'p-4 sm:p-5'}`}>
-      <div className={`flex flex-wrap items-center justify-between gap-2 ${compactMobile ? 'mb-2.5 sm:mb-4' : 'mb-4'}`}>
+    <div className={`overflow-visible rounded-xl bg-ps-surface shadow-xl dark:bg-slate-800 ${compactMobile ? 'p-3 sm:p-5' : isResults ? 'p-3 sm:p-4' : 'p-4 sm:p-5'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${compactMobile ? 'mb-2.5 sm:mb-4' : 'mb-3 sm:mb-4'}`}>
         <div className="relative inline-flex rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-slate-600 dark:bg-slate-900/50">
-          <LayoutGroup id="purpose-tabs">
+          <LayoutGroup id={isResults ? 'purpose-tabs-results' : 'purpose-tabs'}>
             {PURPOSE_TABS.map((tab) => {
               const active = filters.purpose === tab
               return (
@@ -97,7 +107,7 @@ const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange }) =>
                 >
                   {active && (
                     <motion.span
-                      layoutId="purpose-pill"
+                      layoutId={isResults ? 'purpose-pill-results' : 'purpose-pill'}
                       className="absolute inset-0 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 shadow-md shadow-emerald-500/25"
                       transition={PURPOSE_SPRING}
                     />
@@ -110,35 +120,27 @@ const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange }) =>
             })}
           </LayoutGroup>
         </div>
-        <InfoTooltip content="Smart search automatically parses Pakistani property prices (Lac & Crore), detects locations, and categorizes listings from WhatsApp messages." />
+        {!isResults && (
+          <InfoTooltip content="Smart search automatically parses Pakistani property prices (Lac & Crore), detects locations, and categorizes listings from WhatsApp messages." />
+        )}
       </div>
 
       <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 lg:gap-2 ${fieldGap}`}>
         <div className="lg:col-span-2">
           <CustomDropdown label="City" value={filters.city} options={CITIES} onChange={(v) => set('city', v)} />
         </div>
-        <div className="lg:col-span-3">
+        <div className={locationSpan}>
           <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Location</label>
           <LocationSuggestInput
             value={filters.location}
             onChange={(v) => set('location', v)}
             onSubmit={handleSearch}
-            filters={filters}
+            filters={withSearchDefaults(filters)}
             placeholder="Scheme 33, DHA Phase 6..."
             inputClassName={`${inputHeight} w-full rounded-lg border border-ps bg-ps-surface py-2 pl-9 pr-9 text-sm text-slate-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100`}
           />
         </div>
-        <div className="lg:col-span-2">
-          <CustomDropdown
-            label="Status"
-            value={filters.status || 'AVAILABLE'}
-            options={statusOptions}
-            onChange={(v) => set('status', v)}
-            formatOption={formatStatus}
-            disabled={statusesLoading}
-          />
-        </div>
-        <div className="lg:col-span-2">
+        <div className={typeSpan}>
           <CustomDropdown
             label="Property Type"
             value={filters.propertyType}
@@ -146,6 +148,16 @@ const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange }) =>
             onChange={(v) => setMany({ propertyType: v, propertySubType: '' })}
           />
         </div>
+        {showSubType && (
+          <div className="lg:col-span-2">
+            <CustomDropdown
+              label="Sub Type"
+              value={filters.propertySubType || 'Any'}
+              options={['Any', ...subTypes]}
+              onChange={(v) => set('propertySubType', v === 'Any' ? '' : v)}
+            />
+          </div>
+        )}
         <div className="lg:col-span-3 flex items-end">
           <button
             type="button"
@@ -187,17 +199,11 @@ const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange }) =>
             transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }}
           >
             <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 dark:border-slate-700">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 <PriceRangeDropdown
                   priceMin={filters.priceMin}
                   priceMax={filters.priceMax}
                   onChange={({ priceMin, priceMax }) => setMany({ priceMin, priceMax })}
-                />
-                <CustomDropdown
-                  label="Sub Type"
-                  value={filters.propertySubType || 'Any'}
-                  options={['Any', ...subTypes]}
-                  onChange={(v) => set('propertySubType', v === 'Any' ? '' : v)}
                 />
                 <CustomDropdown label="Area Unit" value={filters.areaUnit || 'All'} options={AREA_UNITS} onChange={(v) => set('areaUnit', v)} />
                 <div>
@@ -217,6 +223,10 @@ const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange }) =>
       </AnimatePresence>
     </div>
   )
+
+  if (isResults) {
+    return <div className="w-full">{searchCard}</div>
+  }
 
   return (
     <div className={advancedOpen ? undefined : 'max-lg:flex max-lg:h-full max-lg:min-h-0 max-lg:flex-col'}>
