@@ -174,13 +174,23 @@ const FavoritesPage = ({ user, setToast }) => {
         status: nextStatus,
         feedback: feedbackText,
       })
-      if (String(feedbackText || '').trim()) {
+      const note = String(feedbackText || '').trim()
+      if (note) {
+        const previousComments = pending.property.comments || []
+        const optimisticComments = [
+          ...(Array.isArray(previousComments) ? previousComments : []),
+          { comment: note, createdAt: new Date().toISOString() },
+        ]
+        setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments: optimisticComments } : prev))
+        setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments: optimisticComments } : f)))
         try {
           const listed = await propertyCommentsApi.list(propertyId)
-          const comments = listed?.data?.comments || []
-          setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments } : prev))
-          setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments } : f)))
-        } catch (_) { /* optional refresh */ }
+          const comments = listed?.data?.comments
+          if (Array.isArray(comments)) {
+            setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments } : prev))
+            setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments } : f)))
+          }
+        } catch (_) { /* keep optimistic note */ }
       }
       setToast?.({ type: 'success', message: 'Status updated' })
     } catch (err) {
@@ -282,6 +292,21 @@ const FavoritesPage = ({ user, setToast }) => {
                       minMenuWidth={150}
                       className="w-auto min-w-[7.5rem] [&>button]:h-8 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:text-[10px] [&>button]:font-bold"
                     />
+                    {(() => {
+                      const notes = Array.isArray(selected.comments) ? selected.comments : []
+                      const latest = notes.length
+                        ? String(notes[notes.length - 1]?.comment || notes[notes.length - 1]?.text || '').trim()
+                        : ''
+                      if (!latest) return null
+                      return (
+                        <span
+                          className="min-w-0 max-w-[min(100%,16rem)] truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                          title={latest}
+                        >
+                          {latest}
+                        </span>
+                      )
+                    })()}
                     <button
                       type="button"
                       onClick={() => handleToggle(selected)}

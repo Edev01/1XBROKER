@@ -1060,6 +1060,21 @@ const PropertyModal = ({
  onRequestStatusChange?.(property, nextStatus)
  }}
  />
+ {(() => {
+ const notes = Array.isArray(property.comments) ? property.comments : []
+ const latest = notes.length
+  ? String(notes[notes.length - 1]?.comment || notes[notes.length - 1]?.text || '').trim()
+  : ''
+ if (!latest) return null
+ return (
+ <span
+ className="min-w-0 max-w-[min(100%,18rem)] truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+ title={latest}
+ >
+ {latest}
+ </span>
+ )
+ })()}
  </div>
  <h2 className="truncate text-lg font-bold text-slate-900 dark:text-white lg:text-xl" title={property.title}>{property.title}</h2>
  <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -1430,17 +1445,30 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  status: nextStatus,
  feedback: feedbackText,
  })
- if (String(feedbackText || '').trim()) {
+ const note = String(feedbackText || '').trim()
+ if (note) {
+ const optimisticComments = [
+ ...(Array.isArray(previousComments) ? previousComments : []),
+ { comment: note, createdAt: new Date().toISOString() },
+ ]
+ setResults((prev) => prev.map((item) => (
+ item.id === propertyId ? { ...item, comments: optimisticComments } : item
+ )))
+ setSelectedProperty((prev) => (
+ prev?.id === propertyId ? { ...prev, comments: optimisticComments } : prev
+ ))
  try {
  const listed = await propertyCommentsApi.list(propertyId)
- const comments = listed?.data?.comments || []
+ const comments = listed?.data?.comments
+ if (Array.isArray(comments)) {
  setResults((prev) => prev.map((item) => (
  item.id === propertyId ? { ...item, comments } : item
  )))
  setSelectedProperty((prev) => (
  prev?.id === propertyId ? { ...prev, comments } : prev
  ))
- } catch (_) { /* comment saved; list refresh optional */ }
+ }
+ } catch (_) { /* keep optimistic note */ }
  }
  } catch (err) {
  setResults((prev) => prev.map((item) => (
