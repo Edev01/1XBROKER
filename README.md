@@ -1,3 +1,13 @@
+# PropSync Frontend
+
+React + Vite app for PropSync property search.
+
+## Deploy
+
+Production frontend is deployed on Vercel from the `main` branch of this repository.
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
