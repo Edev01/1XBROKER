@@ -50,19 +50,12 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
   const navigate = useNavigate()
   const isSignIn = location.pathname === '/signin'
 
-  // Sync theme to document element based on route
+  // Force light mode everywhere; theme toggle is hidden but plumbing kept.
   useEffect(() => {
-    if (isSignIn) {
-      document.documentElement.classList.remove('dark')
-    } else {
-      if (theme === 'dark') {
-        document.documentElement.classList.add('dark')
-      } else {
-        document.documentElement.classList.remove('dark')
-      }
-    }
-    localStorage.setItem('theme', theme)
-  }, [theme, isSignIn])
+    document.documentElement.classList.remove('dark')
+    localStorage.setItem('theme', 'light')
+    if (theme !== 'light') setTheme('light')
+  }, [theme, setTheme])
 
   // Any API 401 / expired JWT → clear session and force login
   useEffect(() => {
@@ -227,7 +220,9 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
 function App() {
   const [toast, setToast] = useState(null)
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('theme') || 'light'
+    // Always start in light mode (dark toggle is hidden).
+    localStorage.setItem('theme', 'light')
+    return 'light'
   })
 
   // Auth state — read initial value from localStorage on load
