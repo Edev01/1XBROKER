@@ -37,7 +37,7 @@ export const mapApiPropertyCard = (item, index = 0) => {
     price: item.parsedPricePKR ?? item.price_value ?? item.priceValue ?? null,
     priceFormatted: item.price || item.price_formatted || item.priceFormatted || '',
     area: item.parsedAreaInTargetUnit || item.size_value || item.area_size || item.area || 0,
-    areaUnit: item.targetAreaUnit || item.size_unit || item.area_unit || item.areaUnit || 'Marla',
+    areaUnit: item.targetAreaUnit || item.size_unit || item.area_unit || item.areaUnit || 'Sq. Ft.',
     type: propertyType || item.propertyType || 'House',
     subType: item.propertySubType || item.property_sub_type || '',
     purpose,

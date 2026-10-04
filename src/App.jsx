@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from
 import { useState, useEffect } from 'react'
 import SignIn from './pages/SignIn/SignIn'
 import Dashboard from './pages/Dashboard/Dashboard'
-import Results from './pages/Results/Results'
 import Toast from './components/Toast/Toast'
 import propsyncLogo from './assets/propsync-logo.png'
 import { authApi, setUnauthorizedHandler, isJwtExpired } from './api'
@@ -213,7 +212,7 @@ function AppContent({ toast, setToast, theme, setTheme, authUser, setAuthUser, h
             path="/results"
             element={
               authUser
-                ? <Results user={authUser} onSignOut={handleSignOut} theme={theme} setTheme={setTheme} />
+                ? <Navigate to="/dashboard" replace state={location.state || {}} />
                 : <Navigate to="/signin" replace />
             }
           />

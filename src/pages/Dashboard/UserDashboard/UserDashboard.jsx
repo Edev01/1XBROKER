@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import Sidebar from '../../../components/Sidebar/Sidebar'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../../components/PropertyFilters/PropertyFilters'
 import QRConnect from '../../../components/QRConnect/QRConnect'
@@ -8,6 +8,7 @@ import ScrapedChats from '../../../components/ScrapedChats/ScrapedChats'
 import ResetPassword from '../../../components/ResetPassword/ResetPassword'
 import Complaints from '../../../components/Complaints/Complaints'
 import FavoritesPage from '../../../components/Favorites/FavoritesPage'
+import Results from '../../Results/Results'
 import { qrApi, scrapedChatsApi, isWhatsAppConnected } from '../../../api'
 import propsyncLogo from '../../../assets/propsync-logo.png'
 
@@ -163,7 +164,7 @@ const WhatsAppRequiredModal = ({ onConnect, onDismiss }) => (
 )
 
 const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setTheme }) => {
- const navigate = useNavigate()
+ const location = useLocation()
  const [activeTab, setActiveTab] = useState(() => {
  return localStorage.getItem('user_active_tab') || 'scrapedChats'
  })
@@ -187,6 +188,9 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  }
  return DEFAULT_FILTERS
  })
+ // Keep filters + results on the same dashboard search screen
+ const [committedFilters, setCommittedFilters] = useState(null)
+ const hasSearchResults = Boolean(committedFilters)
 
  const getSubInfo = () => {
  if (!user) return { isExpired: false, daysLeft: 180, endDateStr: '' }
@@ -218,12 +222,30 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
 
  useEffect(() => {
  localStorage.setItem('user_active_tab', activeTab)
- if (activeTab !== 'search') setSearchAdvancedOpen(false)
+ if (activeTab !== 'search') {
+  setSearchAdvancedOpen(false)
+  setCommittedFilters(null)
+ }
  }, [activeTab])
 
  useEffect(() => {
  localStorage.setItem('property_search_filters', JSON.stringify(filters))
  }, [filters])
+
+ // Deep-link from old /results route → stay on dashboard search with results
+ useEffect(() => {
+  const incoming = location.state?.filters
+  if (!incoming || typeof incoming !== 'object') return
+  const normalized = {
+   ...DEFAULT_FILTERS,
+   ...incoming,
+   status: incoming?.status || 'ALL',
+   sortBy: incoming?.sortBy || 'Newest First',
+  }
+  setFilters(normalized)
+  setCommittedFilters(normalized)
+  setActiveTab('search')
+ }, [location.state])
 
  useEffect(() => {
  if (isFirstLoginUser(user)) {
@@ -296,17 +318,22 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  }
 
  const handleSearch = (appliedFilters) => {
- navigate('/results', {
- state: {
- filters: {
+ const normalized = {
  ...DEFAULT_FILTERS,
  ...appliedFilters,
  status: appliedFilters?.status || 'ALL',
  sortBy: appliedFilters?.sortBy || 'Newest First',
- },
- },
- })
  }
+ setFilters(normalized)
+ setCommittedFilters(normalized)
+ try {
+  localStorage.setItem('property_search_filters', JSON.stringify(normalized))
+ } catch (_) {}
+ }
+
+ const clearSearchResults = useCallback(() => {
+  setCommittedFilters(null)
+ }, [])
 
  return (
  <div className="flex h-screen w-full bg-ps-page text-slate-800 dark:text-slate-100 overflow-hidden transition-colors">
@@ -389,19 +416,37 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <main
  className={`flex-1 min-h-0 ${
  activeTab === 'search'
- ? searchAdvancedOpen
- ? 'overflow-y-auto bg-transparent'
+ ? hasSearchResults
+ ? 'flex flex-col overflow-hidden bg-transparent'
+ : searchAdvancedOpen
+ ? 'flex flex-col overflow-y-auto bg-transparent'
  : 'flex flex-col overflow-hidden bg-transparent'
  : 'overflow-y-auto'
  }`}
  >
  {activeTab === 'search' && (
+ <>
+ <div className={hasSearchResults ? 'shrink-0' : 'flex min-h-0 flex-1 flex-col'}>
  <PropertyFilters
  filters={filters}
  setFilters={setFilters}
  onSearch={handleSearch}
  onAdvancedChange={handleSearchAdvancedChange}
+ compactHero={hasSearchResults}
  />
+ </div>
+ {hasSearchResults && (
+ <Results
+ embedded
+ seedFilters={committedFilters}
+ onClearResults={clearSearchResults}
+ user={user}
+ onSignOut={onSignOut}
+ theme={theme}
+ setTheme={setTheme}
+ />
+ )}
+ </>
  )}
  {!subInfo.isExpired && (
  <section hidden={activeTab !== 'connect'} aria-label="WhatsApp connection">

@@ -15,7 +15,7 @@ const PROPERTY_TYPES = {
   Commercial: ['Standard', 'Shop', 'Office', 'Warehouse', 'Factory', 'Building'],
 }
 
-const AREA_UNITS = ['All', 'Marla', 'Kanal', 'Sq. Ft.', 'Sq. Yd.']
+const AREA_UNITS = ['All', 'Sq. Ft.', 'Sq. Yd.', 'Kanal']
 const PURPOSE_TABS = ['Buy', 'Rent', 'All']
 
 export const formatPriceRangeLabel = (val) => {
@@ -54,8 +54,16 @@ const withSearchDefaults = (filters) => ({
  * @param {'hero' | 'results'} variant
  *  hero = dashboard search landing
  *  results = compact card on results page (same fields / same API payload)
+ * @param {boolean} compactHero — filters + results on one screen (shrink hero)
  */
-const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange, variant = 'hero' }) => {
+const PropertyFilters = ({
+  filters,
+  setFilters,
+  onSearch,
+  onAdvancedChange,
+  variant = 'hero',
+  compactHero = false,
+}) => {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const isResults = variant === 'results'
 
@@ -226,6 +234,22 @@ const PropertyFilters = ({ filters, setFilters, onSearch, onAdvancedChange, vari
 
   if (isResults) {
     return <div className="w-full">{searchCard}</div>
+  }
+
+  // One-screen search: keep filters card, shrink hero so results fit below
+  if (compactHero) {
+    return (
+      <div className="relative shrink-0">
+        <div className="search-hero-bg" aria-hidden="true" />
+        <div className="search-hero-overlay" aria-hidden="true" />
+        <div className="relative mx-auto w-full max-w-5xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
+          <h2 className="mb-3 text-center text-base font-bold text-white sm:mb-4 sm:text-xl">
+            Find Property Listings from Your WhatsApp Groups
+          </h2>
+          <div className="w-full">{searchCard}</div>
+        </div>
+      </div>
+    )
   }
 
   return (

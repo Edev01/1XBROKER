@@ -69,8 +69,8 @@ const analyzeNormalizationReasons = (rawResults = [], filters = {}, normStatus =
  category: 'Property Type & Size Standardization',
  icon: '📐',
  badge: `${sizeItems.length} standardized`,
- description: 'Normalized colloquial Pakistani unit standards (Marla, Kanal, Sq Ft, Sq Yards) and standardized property sub-types.',
- examples: ['"5 Marla House" → 5 Marla (Residential)', '"1 Kanal Plot" → 1 Kanal (Plot/Land)'],
+ description: 'Normalized Pakistani unit standards (Sq Ft, Sq Yards, Kanal) and standardized property sub-types.',
+ examples: ['"1200 Sq Ft Flat" → 1200 Sq. Ft. (Residential)', '"1 Kanal Plot" → 1 Kanal (Plot/Land)'],
  })
  }
 
@@ -291,7 +291,7 @@ const normalizeFilterProperty = (item, index) => {
  price: parsedPrice ?? item.parsedPricePKR ?? null,
  priceFormatted: item.price || item.price_formatted || item.priceFormatted || '',
  area: item.parsedAreaInTargetUnit || item.size_value || item.area_size || item.area || 0,
- areaUnit: item.targetAreaUnit || item.size_unit || item.area_unit || item.areaUnit || 'Marla',
+ areaUnit: item.targetAreaUnit || item.size_unit || item.area_unit || item.areaUnit || 'Sq. Ft.',
  type: propertyType || item.propertyType || 'House',
  subType: item.propertySubType || item.property_sub_type || '',
  purpose,
@@ -346,7 +346,7 @@ const normalizeMLResult = (item, index) => {
  price: parsedPrice,
  priceFormatted: item.price || '',
  area: item.size_value || 0,
- areaUnit: item.size_unit || 'Marla',
+ areaUnit: item.size_unit || 'Sq. Ft.',
  type: propertyType || 'House',
  subType: item.property_sub_type || '',
  purpose,
@@ -552,7 +552,7 @@ const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite })
  <p className="mb-2 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
  {formatPrice(p.price, p.purpose, p.priceFormatted)}
  </p>
- {/* Area/Marla pill hidden on closed cards — subtype (Shop etc.) kept when present */}
+ {/* Area pill hidden on closed cards — subtype (Shop etc.) kept when present */}
  <div className="mb-3 flex flex-wrap gap-1">
  {p.subType && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">{p.subType}</span>}
  </div>
@@ -1318,16 +1318,25 @@ const matchesSubType = (property, subType) => {
  return keywords.some(kw => textToSearch.includes(kw))
 }
 
-// 🏠 Main Results Page
-const Results = ({ user, onSignOut, theme, setTheme }) => {
+// 🏠 Main Results Page (also embeddable under dashboard search)
+const Results = ({
+ user,
+ onSignOut,
+ theme,
+ setTheme,
+ embedded = false,
+ seedFilters = null,
+ onClearResults = null,
+}) => {
  const location = useLocation()
  const navigate = useNavigate()
 
+ const sourceFilters = seedFilters || location.state?.filters || {}
  const initialFilters = {
  ...DEFAULT_FILTERS,
- ...(location.state?.filters || {}),
- status: location.state?.filters?.status || 'ALL',
- sortBy: location.state?.filters?.sortBy || 'Newest First',
+ ...sourceFilters,
+ status: sourceFilters?.status || 'ALL',
+ sortBy: sourceFilters?.sortBy || 'Newest First',
  }
 
  const [committed, setCommitted] = useState(initialFilters)
@@ -1336,6 +1345,22 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  const [viewStatus, setViewStatus] = useState('ALL')
  const [viewSortBy, setViewSortBy] = useState('Newest First')
  const [loading, setLoading] = useState(true)
+
+ // When embedded under dashboard, re-run when parent commits a new search
+ useEffect(() => {
+  if (!embedded || !seedFilters) return
+  const next = {
+   ...DEFAULT_FILTERS,
+   ...seedFilters,
+   status: seedFilters?.status || 'ALL',
+   sortBy: seedFilters?.sortBy || 'Newest First',
+  }
+  setCommitted(next)
+  setDraftFilters(next)
+  setViewStatus('ALL')
+  setViewSortBy('Newest First')
+  setCurrentPage(1)
+ }, [embedded, seedFilters])
  const [loadingMore, setLoadingMore] = useState(false)
  const [showSearchAnim, setShowSearchAnim] = useState(true)
  const [results, setResults] = useState([])
@@ -1675,6 +1700,10 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
 
  const openDashboardTab = (tab = 'search') => {
  localStorage.setItem('user_active_tab', tab)
+ if (embedded && typeof onClearResults === 'function') {
+  onClearResults()
+  return
+ }
  navigate('/dashboard')
  }
 
@@ -1695,42 +1724,13 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  } catch (_) {}
  }
 
- return (
- <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-800 bg-ps-input dark:text-slate-100">
- <Sidebar
- user={user}
- activeTab="search"
- setActiveTab={openDashboardTab}
- onSignOut={onSignOut}
- navItems={USER_NAV}
- isAdmin={false}
- isOpen={sidebarOpen}
- onClose={() => setSidebarOpen(false)}
- mobileDrawerFrom="right"
- theme={theme}
- setTheme={setTheme}
- />
- <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
- <ResultsToolbar
- draftFilters={draftFilters}
- setDraftFilters={setDraftFilters}
- onSearch={handleResearch}
- onBack={() => openDashboardTab('search')}
- onOpenSidebar={() => setSidebarOpen(true)}
- viewStatus={viewStatus}
- setViewStatus={(v) => {
- setViewStatus(v)
- setCurrentPage(1)
- }}
- viewSortBy={viewSortBy}
- setViewSortBy={(v) => {
- setViewSortBy(v)
- setCurrentPage(1)
- }}
- />
-
- <main ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto overscroll-y-contain">
- <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-5">
+ const resultsMain = (
+ <main
+ ref={scrollRef}
+ onScroll={handleScroll}
+ className={embedded ? 'min-h-0 flex-1 overflow-y-auto overscroll-y-contain' : 'flex-1 overflow-y-auto overscroll-y-contain'}
+ >
+ <div className={`mx-auto w-full max-w-[1600px] ${embedded ? 'px-4 pb-8 pt-2 sm:px-5' : 'p-4 sm:p-5'}`}>
  {error && (
  <div className="mb-4 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
  <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>
@@ -1790,6 +1790,112 @@ const Results = ({ user, onSignOut, theme, setTheme }) => {
  </AnimatePresence>
  </div>
  </main>
+ )
+
+ if (embedded) {
+ return (
+ <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-slate-200/80 bg-ps-page/95 dark:border-slate-700 dark:bg-slate-900/90">
+ <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 px-4 py-2.5 dark:border-slate-700">
+ <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+ {loading || showSearchAnim
+ ? 'Searching…'
+ : `${displayTotal.toLocaleString()} result${displayTotal === 1 ? '' : 's'}`}
+ </p>
+ <div className="flex items-center gap-2">
+ <select
+ className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ value={viewStatus}
+ onChange={(e) => {
+ setViewStatus(e.target.value)
+ setCurrentPage(1)
+ }}
+ >
+ <option value="ALL">All statuses</option>
+ {statusOptions.map((s) => (
+ <option key={s} value={s}>{s}</option>
+ ))}
+ </select>
+ <select
+ className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ value={viewSortBy}
+ onChange={(e) => {
+ setViewSortBy(e.target.value)
+ setCurrentPage(1)
+ }}
+ >
+ <option value="Newest First">Newest First</option>
+ <option value="Oldest First">Oldest First</option>
+ <option value="Price: Low to High">Price: Low to High</option>
+ <option value="Price: High to Low">Price: High to Low</option>
+ </select>
+ {typeof onClearResults === 'function' && (
+ <button
+ type="button"
+ onClick={onClearResults}
+ className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+ >
+ Clear
+ </button>
+ )}
+ </div>
+ </div>
+ {resultsMain}
+ <PropertyModal
+ property={selectedProperty}
+ onClose={() => setSelectedProperty(null)}
+ statusOptions={statusOptions}
+ updatingStatusId={updatingStatusId}
+ onRequestStatusChange={handleRequestStatusChange}
+ favorited={Boolean(selectedProperty?.isFavourite)}
+ onToggleFavorite={handleToggleFavorite}
+ />
+ <StatusFeedbackModal
+ open={Boolean(statusFeedback)}
+ property={statusFeedback?.property}
+ nextStatus={statusFeedback?.nextStatus}
+ submitting={Boolean(updatingStatusId)}
+ onCancel={handleCancelStatusFeedback}
+ onSubmit={handleSubmitStatusFeedback}
+ />
+ </div>
+ )
+ }
+
+ return (
+ <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-800 bg-ps-input dark:text-slate-100">
+ <Sidebar
+ user={user}
+ activeTab="search"
+ setActiveTab={openDashboardTab}
+ onSignOut={onSignOut}
+ navItems={USER_NAV}
+ isAdmin={false}
+ isOpen={sidebarOpen}
+ onClose={() => setSidebarOpen(false)}
+ mobileDrawerFrom="right"
+ theme={theme}
+ setTheme={setTheme}
+ />
+ <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+ <ResultsToolbar
+ draftFilters={draftFilters}
+ setDraftFilters={setDraftFilters}
+ onSearch={handleResearch}
+ onBack={() => openDashboardTab('search')}
+ onOpenSidebar={() => setSidebarOpen(true)}
+ viewStatus={viewStatus}
+ setViewStatus={(v) => {
+ setViewStatus(v)
+ setCurrentPage(1)
+ }}
+ viewSortBy={viewSortBy}
+ setViewSortBy={(v) => {
+ setViewSortBy(v)
+ setCurrentPage(1)
+ }}
+ />
+
+ {resultsMain}
 
  <AnimatePresence>
  {showScrollTop && (
