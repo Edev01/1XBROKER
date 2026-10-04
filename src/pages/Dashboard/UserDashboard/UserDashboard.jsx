@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import Sidebar from '../../../components/Sidebar/Sidebar'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../../components/PropertyFilters/PropertyFilters'
@@ -194,6 +194,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  // Keep filters + results on the same dashboard search screen
  const [committedFilters, setCommittedFilters] = useState(null)
  const hasSearchResults = Boolean(committedFilters)
+ const searchScrollRef = useRef(null)
 
  const getSubInfo = () => {
  if (!user) return { isExpired: false, daysLeft: 180, endDateStr: '' }
@@ -354,7 +355,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  theme={theme}
  setTheme={setTheme}
  />
- <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-colors ${activeTab === 'search' ? 'bg-transparent' : 'bg-ps-page'}`}>
+ <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-colors ${activeTab === 'search' && !hasSearchResults ? 'bg-transparent' : 'bg-ps-page'}`}>
  {activeTab !== 'search' && activeTab !== 'connect' && activeTab !== 'scrapedChats' && activeTab !== 'resetPassword' && activeTab !== 'saved' && activeTab !== 'complaints' && (
  <Header 
  title={USER_NAV.find(n => n.id === activeTab)?.label}
@@ -399,7 +400,13 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  </header>
  )}
  {activeTab === 'search' && (
- <div className="sticky top-0 z-30 flex items-center px-4 py-2.5 lg:hidden">
+ <div
+ className={`z-30 flex items-center px-4 py-2.5 lg:hidden ${
+ hasSearchResults
+ ? 'border-b border-slate-200 bg-ps-surface dark:border-slate-700'
+ : ''
+ }`}
+ >
  <div className="w-9 shrink-0" aria-hidden="true" />
  <div className="flex flex-1 justify-center">
  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm">
@@ -409,7 +416,11 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <button
  type="button"
  onClick={() => setSidebarOpen(true)}
- className="shrink-0 rounded-lg p-2 text-white/90 hover:bg-ps-surface/10"
+ className={`shrink-0 rounded-lg p-2 ${
+ hasSearchResults
+ ? 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
+ : 'text-white/90 hover:bg-ps-surface/10'
+ }`}
  aria-label="Open menu"
  >
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
@@ -417,10 +428,11 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  </div>
  )}
  <main
+ ref={activeTab === 'search' ? searchScrollRef : undefined}
  className={`flex-1 min-h-0 ${
  activeTab === 'search'
  ? hasSearchResults
- ? 'flex flex-col overflow-hidden bg-transparent'
+ ? 'overflow-y-auto overscroll-y-contain bg-ps-page'
  : searchAdvancedOpen
  ? 'flex flex-col overflow-y-auto bg-transparent'
  : 'flex flex-col overflow-hidden bg-transparent'
@@ -429,7 +441,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  >
  {activeTab === 'search' && (
  <>
- <div className={hasSearchResults ? 'shrink-0' : 'flex min-h-0 flex-1 flex-col'}>
+ <div className={hasSearchResults ? 'w-full' : 'flex min-h-0 flex-1 flex-col'}>
  <PropertyFilters
  filters={filters}
  setFilters={setFilters}
@@ -443,6 +455,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  embedded
  seedFilters={committedFilters}
  onClearResults={clearSearchResults}
+ scrollParentRef={searchScrollRef}
  user={user}
  onSignOut={onSignOut}
  theme={theme}

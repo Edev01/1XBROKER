@@ -63,7 +63,8 @@ const CustomDropdown = ({
             <button
               key={option}
               type="button"
-              onClick={() => {
+              onMouseDown={(e) => {
+                e.preventDefault()
                 onChange(option)
                 setOpen(false)
               }}

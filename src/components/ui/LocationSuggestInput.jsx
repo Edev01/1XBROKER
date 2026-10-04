@@ -12,6 +12,7 @@ const KIND_LABEL = {
 
 /**
  * Fast place-name autocomplete — names only (no hit counts).
+ * Suggest API runs only while the input is focused / being edited.
  */
 const LocationSuggestInput = ({
   value,
@@ -26,20 +27,12 @@ const LocationSuggestInput = ({
   const [loading, setLoading] = useState(false)
   const [suggestions, setSuggestions] = useState([])
   const [activeIndex, setActiveIndex] = useState(-1)
+  const [focused, setFocused] = useState(false)
   const wrapRef = useRef(null)
   const abortRef = useRef(null)
   const debounceRef = useRef(null)
-  const skipFetchRef = useRef(false)
-
-  useEffect(() => {
-    const onDoc = (e) => {
-      if (wrapRef.current?.contains(e.target)) return
-      setOpen(false)
-      setActiveIndex(-1)
-    }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [])
+  /** After a suggestion is picked, stay closed until the user edits again. */
+  const suppressUntilEditRef = useRef(false)
 
   const filterKey = [
     filters?.purpose,
@@ -49,22 +42,42 @@ const LocationSuggestInput = ({
     filters?.propertySubType,
   ].join('|')
 
+  const cancelPending = () => {
+    if (abortRef.current) abortRef.current.abort()
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    setLoading(false)
+  }
+
   useEffect(() => {
-    if (skipFetchRef.current) {
-      skipFetchRef.current = false
+    const onDoc = (e) => {
+      if (wrapRef.current?.contains(e.target)) return
+      setOpen(false)
+      setActiveIndex(-1)
+      setFocused(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [])
+
+  // Suggest API only while the field is active (focused) and not locked after a pick
+  useEffect(() => {
+    if (!focused || suppressUntilEditRef.current) {
+      cancelPending()
+      setOpen(false)
       return undefined
     }
 
     const q = String(value || '').trim()
     if (!q) {
+      cancelPending()
       setSuggestions([])
       setOpen(false)
-      setLoading(false)
       return undefined
     }
 
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
+      if (!focused || suppressUntilEditRef.current) return
       if (abortRef.current) abortRef.current.abort()
       const controller = new AbortController()
       abortRef.current = controller
@@ -73,7 +86,7 @@ const LocationSuggestInput = ({
       propertyApi
         .suggestPlaces(q, { limit: 18, signal: controller.signal, filters: filters || {} })
         .then((res) => {
-          if (controller.signal.aborted) return
+          if (controller.signal.aborted || suppressUntilEditRef.current || !focused) return
           const list = res?.data?.suggestions || res?.suggestions || []
           setSuggestions(Array.isArray(list) ? list : [])
           setOpen(true)
@@ -91,20 +104,27 @@ const LocationSuggestInput = ({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
-  }, [value, filterKey, filters])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterKey covers filter fields; focused gates API
+  }, [focused, value, filterKey])
 
   useEffect(() => () => {
-    if (abortRef.current) abortRef.current.abort()
-    if (debounceRef.current) clearTimeout(debounceRef.current)
+    cancelPending()
   }, [])
 
   const pick = (item) => {
     const label = item?.label || ''
-    skipFetchRef.current = true
+    suppressUntilEditRef.current = true
+    cancelPending()
     onChange(label)
     setSuggestions([])
     setOpen(false)
     setActiveIndex(-1)
+    setFocused(false)
+  }
+
+  const handleInputChange = (e) => {
+    suppressUntilEditRef.current = false
+    onChange(e.target.value)
   }
 
   const onKeyDown = (e) => {
@@ -114,7 +134,10 @@ const LocationSuggestInput = ({
         pick(suggestions[activeIndex])
         return
       }
+      suppressUntilEditRef.current = true
+      cancelPending()
       setOpen(false)
+      setFocused(false)
       onSubmit?.()
       return
     }
@@ -133,7 +156,7 @@ const LocationSuggestInput = ({
     }
   }
 
-  const showMenu = open && (loading || suggestions.length > 0)
+  const showMenu = focused && open && !suppressUntilEditRef.current && (loading || suggestions.length > 0)
 
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
@@ -145,9 +168,21 @@ const LocationSuggestInput = ({
       <input
         type="text"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={handleInputChange}
         onFocus={() => {
-          if (suggestions.length > 0 || String(value || '').trim()) setOpen(true)
+          setFocused(true)
+          // Fresh focus on an already-picked value stays closed until user edits
+        }}
+        onBlur={() => {
+          // Delay so option mousedown/click can run first
+          window.setTimeout(() => {
+            if (!wrapRef.current?.contains(document.activeElement)) {
+              setFocused(false)
+              setOpen(false)
+              setActiveIndex(-1)
+              cancelPending()
+            }
+          }, 0)
         }}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
@@ -157,7 +192,7 @@ const LocationSuggestInput = ({
         aria-autocomplete="list"
         className={inputClassName}
       />
-      {loading && (
+      {loading && focused && !suppressUntilEditRef.current && (
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
         </span>

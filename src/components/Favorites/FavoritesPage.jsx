@@ -99,6 +99,10 @@ const FavoritesPage = ({ user, setToast }) => {
   const [updatingStatusId, setUpdatingStatusId] = useState(null)
   const [statusFeedback, setStatusFeedback] = useState(null)
   const [togglingId, setTogglingId] = useState(null)
+  const [noteDraft, setNoteDraft] = useState('')
+  const [editingNote, setEditingNote] = useState(false)
+  const [savingNote, setSavingNote] = useState(false)
+  const [deletingNote, setDeletingNote] = useState(false)
 
   const loadFavorites = useCallback(async () => {
     setLoading(true)
@@ -134,6 +138,79 @@ const FavoritesPage = ({ user, setToast }) => {
       .catch(() => {})
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    setNoteDraft('')
+    setEditingNote(false)
+    if (!selected?.id) return
+    let active = true
+    propertyCommentsApi.list(selected.id)
+      .then((listed) => {
+        if (!active) return
+        const comments = listed?.data?.comments
+        if (!Array.isArray(comments)) return
+        const one = comments.slice(0, 1)
+        setSelected((prev) => (prev?.id === selected.id ? { ...prev, comments: one } : prev))
+        setFavorites((prev) => prev.map((f) => (f.id === selected.id ? { ...f, comments: one } : f)))
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [selected?.id])
+
+  const primaryComment = (() => {
+    const list = Array.isArray(selected?.comments) ? selected.comments : []
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const text = String(list[i]?.comment || list[i]?.text || '').trim()
+      if (text) return { ...list[i], comment: text }
+    }
+    return null
+  })()
+
+  const handleSaveComment = useCallback(async () => {
+    const propertyId = selected?.id
+    const note = String(noteDraft || '').trim()
+    if (!propertyId || !note || savingNote) return
+    setSavingNote(true)
+    try {
+      const existing = Array.isArray(selected?.comments) ? selected.comments[0] : null
+      if (existing?.id) {
+        await propertyCommentsApi.update(propertyId, existing.id, note)
+      } else {
+        await propertyCommentsApi.add(propertyId, note)
+      }
+      const listed = await propertyCommentsApi.list(propertyId)
+      const comments = listed?.data?.comments
+      const one = Array.isArray(comments) && comments.length
+        ? comments.slice(0, 1)
+        : [{ id: existing?.id, comment: note }]
+      setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments: one } : prev))
+      setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments: one } : f)))
+      setNoteDraft('')
+      setEditingNote(false)
+    } catch (err) {
+      setToast?.({ type: 'error', message: err.message || 'Failed to save note' })
+    } finally {
+      setSavingNote(false)
+    }
+  }, [selected?.id, selected?.comments, noteDraft, savingNote, setToast])
+
+  const handleDeleteComment = useCallback(async () => {
+    const propertyId = selected?.id
+    const existing = Array.isArray(selected?.comments) ? selected.comments[0] : null
+    if (!propertyId || !existing?.id || deletingNote) return
+    setDeletingNote(true)
+    try {
+      await propertyCommentsApi.remove(propertyId, existing.id)
+      setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments: [] } : prev))
+      setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments: [] } : f)))
+      setNoteDraft('')
+      setEditingNote(false)
+    } catch (err) {
+      setToast?.({ type: 'error', message: err.message || 'Failed to delete note' })
+    } finally {
+      setDeletingNote(false)
+    }
+  }, [selected?.id, selected?.comments, deletingNote, setToast])
 
   const handleToggle = useCallback(async (property) => {
     if (!property?.id || togglingId === property.id) return
@@ -176,19 +253,16 @@ const FavoritesPage = ({ user, setToast }) => {
       })
       const note = String(feedbackText || '').trim()
       if (note) {
-        const previousComments = pending.property.comments || []
-        const optimisticComments = [
-          ...(Array.isArray(previousComments) ? previousComments : []),
-          { comment: note, createdAt: new Date().toISOString() },
-        ]
+        const optimisticComments = [{ comment: note, createdAt: new Date().toISOString() }]
         setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments: optimisticComments } : prev))
         setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments: optimisticComments } : f)))
         try {
           const listed = await propertyCommentsApi.list(propertyId)
           const comments = listed?.data?.comments
-          if (Array.isArray(comments)) {
-            setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments } : prev))
-            setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments } : f)))
+          if (Array.isArray(comments) && comments.length) {
+            const one = comments.slice(0, 1)
+            setSelected((prev) => (prev?.id === propertyId ? { ...prev, comments: one } : prev))
+            setFavorites((prev) => prev.map((f) => (f.id === propertyId ? { ...f, comments: one } : f)))
           }
         } catch (_) { /* keep optimistic note */ }
       }
@@ -292,21 +366,90 @@ const FavoritesPage = ({ user, setToast }) => {
                       minMenuWidth={150}
                       className="w-auto min-w-[7.5rem] [&>button]:h-8 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:text-[10px] [&>button]:font-bold"
                     />
-                    {(() => {
-                      const notes = Array.isArray(selected.comments) ? selected.comments : []
-                      const latest = notes.length
-                        ? String(notes[notes.length - 1]?.comment || notes[notes.length - 1]?.text || '').trim()
-                        : ''
-                      if (!latest) return null
-                      return (
+                    {primaryComment && !editingNote ? (
+                      <div className="flex min-w-0 flex-1 basis-[10rem] items-center gap-1.5 sm:max-w-xs">
                         <span
-                          className="min-w-0 max-w-[min(100%,16rem)] truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                          title={latest}
+                          className="h-8 min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                          title={primaryComment.comment}
                         >
-                          {latest}
+                          {primaryComment.comment}
                         </span>
-                      )
-                    })()}
+                        <button
+                          type="button"
+                          aria-label="Edit note"
+                          disabled={deletingNote}
+                          onClick={() => {
+                            setNoteDraft(primaryComment.comment)
+                            setEditingNote(true)
+                          }}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 7.125L16.875 4.5" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Delete note"
+                          disabled={deletingNote}
+                          onClick={handleDeleteComment}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 hover:text-rose-700 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-400"
+                        >
+                          {deletingNote ? (
+                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-rose-500 border-t-transparent" />
+                          ) : (
+                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0V4.477c0-.75-.607-1.378-1.38-1.497a51.964 51.964 0 00-3.32 0c-.773.119-1.38.747-1.38 1.497V5.25m7.5 0a48.667 48.667 0 00-7.5 0" />
+                            </svg>
+                          )}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex min-w-0 flex-1 basis-[10rem] items-center gap-1.5 sm:max-w-xs">
+                        <input
+                          type="text"
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          placeholder="Private note…"
+                          disabled={savingNote}
+                          className="h-8 min-w-0 flex-1 rounded-lg border border-ps bg-ps-input px-2.5 text-xs text-slate-700 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape' && editingNote) {
+                              e.preventDefault()
+                              setEditingNote(false)
+                              setNoteDraft('')
+                              return
+                            }
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              handleSaveComment()
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={savingNote || !noteDraft.trim()}
+                          onClick={handleSaveComment}
+                          className="h-8 shrink-0 rounded-lg bg-emerald-600 px-2.5 text-[10px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          {savingNote ? '…' : (primaryComment ? 'Save' : 'Add')}
+                        </button>
+                        {editingNote && (
+                          <button
+                            type="button"
+                            disabled={savingNote}
+                            onClick={() => {
+                              setEditingNote(false)
+                              setNoteDraft('')
+                            }}
+                            className="h-8 shrink-0 rounded-lg px-2 text-[10px] font-bold text-slate-500 hover:text-slate-800"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleToggle(selected)}
@@ -331,16 +474,6 @@ const FavoritesPage = ({ user, setToast }) => {
               </div>
               <p className="text-xl font-extrabold text-emerald-600">{formatPrice(selected.price, selected.purpose, selected.priceFormatted)}</p>
               {selected.phone && <p className="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">{selected.phone}</p>}
-              {(selected.comments || []).length > 0 && (
-                <div className="mt-4 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Your notes</p>
-                  {selected.comments.map((c) => (
-                    <p key={c.id || c.comment} className="rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      {c.comment}
-                    </p>
-                  ))}
-                </div>
-              )}
             </motion.div>
           </div>
         )}

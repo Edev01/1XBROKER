@@ -236,20 +236,11 @@ const PropertyFilters = ({
     return <div className="w-full">{searchCard}</div>
   }
 
-  // One-screen search: keep filters card, shrink hero so results fit below
+  // After search: search card only on page background (no hero image)
   if (compactHero) {
     return (
-      <div className="relative shrink-0 overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1920&q=80')" }}
-          aria-hidden="true"
-        />
-        <div className="absolute inset-0 bg-slate-900/60" aria-hidden="true" />
-        <div className="relative z-10 mx-auto w-full max-w-5xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
-          <h2 className="mb-3 text-center text-base font-bold text-white sm:mb-4 sm:text-xl">
-            Find Property Listings from Your WhatsApp Groups
-          </h2>
+      <div className="relative w-full bg-ps-page">
+        <div className="mx-auto w-full max-w-5xl px-3 pb-2 pt-3 sm:px-5 sm:pb-3 sm:pt-4">
           <div className="w-full">{searchCard}</div>
         </div>
       </div>

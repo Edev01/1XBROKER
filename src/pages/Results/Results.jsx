@@ -589,7 +589,7 @@ const ResultsToolbar = ({
  }
 
  return (
- <div className="sticky top-0 z-20 border-b border-ps bg-ps-input px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
+ <div className="border-b border-ps bg-ps-input px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
  <div className="mb-2.5 flex items-center sm:hidden">
  <button
  type="button"
@@ -985,6 +985,15 @@ const DetailCard = ({ icon, label, value, accent = false, className = '', size =
 }
 
 // Center modal for property details — wide collage on desktop (no scroll), stacked on mobile
+const getPrimaryComment = (comments) => {
+ const list = Array.isArray(comments) ? comments : []
+ for (let i = list.length - 1; i >= 0; i -= 1) {
+ const text = String(list[i]?.comment || list[i]?.text || '').trim()
+ if (text) return { ...list[i], comment: text }
+ }
+ return null
+}
+
 const PropertyModal = ({
  property,
  onClose,
@@ -993,11 +1002,24 @@ const PropertyModal = ({
  onRequestStatusChange,
  favorited = false,
  onToggleFavorite,
+ onSaveComment,
+ onDeleteComment,
+ onRefreshComments,
 }) => {
  const [showFullMessage, setShowFullMessage] = useState(false)
+ const [noteDraft, setNoteDraft] = useState('')
+ const [editingNote, setEditingNote] = useState(false)
+ const [savingNote, setSavingNote] = useState(false)
+ const [deletingNote, setDeletingNote] = useState(false)
+ const primaryComment = getPrimaryComment(property?.comments)
 
  useEffect(() => {
  setShowFullMessage(false)
+ setNoteDraft('')
+ setEditingNote(false)
+ if (property?.id) onRefreshComments?.(property.id)
+ // Refresh once per opened property; avoid depending on callback identity
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [property?.id])
 
  useEffect(() => {
@@ -1060,21 +1082,116 @@ const PropertyModal = ({
  onRequestStatusChange?.(property, nextStatus)
  }}
  />
- {(() => {
- const notes = Array.isArray(property.comments) ? property.comments : []
- const latest = notes.length
-  ? String(notes[notes.length - 1]?.comment || notes[notes.length - 1]?.text || '').trim()
-  : ''
- if (!latest) return null
- return (
+ {primaryComment && !editingNote ? (
+ <div className="flex min-w-0 flex-1 basis-[11rem] items-center gap-1.5 sm:max-w-xs">
  <span
- className="min-w-0 max-w-[min(100%,18rem)] truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
- title={latest}
+ className="h-8 min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ title={primaryComment.comment}
  >
- {latest}
+ {primaryComment.comment}
  </span>
- )
- })()}
+ <button
+ type="button"
+ aria-label="Edit note"
+ disabled={!onSaveComment || deletingNote}
+ onClick={() => {
+ setNoteDraft(primaryComment.comment)
+ setEditingNote(true)
+ }}
+ className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ >
+ <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+ <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 7.125L16.875 4.5" />
+ </svg>
+ </button>
+ <button
+ type="button"
+ aria-label="Delete note"
+ disabled={!onDeleteComment || deletingNote}
+ onClick={async () => {
+ if (!onDeleteComment || !primaryComment) return
+ setDeletingNote(true)
+ try {
+ await onDeleteComment(primaryComment)
+ setEditingNote(false)
+ setNoteDraft('')
+ } finally {
+ setDeletingNote(false)
+ }
+ }}
+ className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 hover:text-rose-700 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-400"
+ >
+ {deletingNote ? (
+ <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-rose-500 border-t-transparent" />
+ ) : (
+ <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0V4.477c0-.75-.607-1.378-1.38-1.497a51.964 51.964 0 00-3.32 0c-.773.119-1.38.747-1.38 1.497V5.25m7.5 0a48.667 48.667 0 00-7.5 0" />
+ </svg>
+ )}
+ </button>
+ </div>
+ ) : (
+ <div className="flex min-w-0 flex-1 basis-[11rem] items-center gap-1.5 sm:max-w-xs">
+ <input
+ type="text"
+ value={noteDraft}
+ onChange={(e) => setNoteDraft(e.target.value)}
+ placeholder="Private note…"
+ disabled={savingNote || !onSaveComment}
+ className="h-8 min-w-0 flex-1 rounded-lg border border-ps bg-ps-input px-2.5 text-xs text-slate-700 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+ onKeyDown={async (e) => {
+ if (e.key === 'Escape' && editingNote) {
+ e.preventDefault()
+ setEditingNote(false)
+ setNoteDraft('')
+ return
+ }
+ if (e.key !== 'Enter' || savingNote || !noteDraft.trim() || !onSaveComment) return
+ e.preventDefault()
+ setSavingNote(true)
+ try {
+ await onSaveComment(noteDraft.trim(), primaryComment)
+ setNoteDraft('')
+ setEditingNote(false)
+ } finally {
+ setSavingNote(false)
+ }
+ }}
+ />
+ <button
+ type="button"
+ disabled={savingNote || !noteDraft.trim() || !onSaveComment}
+ onClick={async () => {
+ if (!onSaveComment || !noteDraft.trim()) return
+ setSavingNote(true)
+ try {
+ await onSaveComment(noteDraft.trim(), primaryComment)
+ setNoteDraft('')
+ setEditingNote(false)
+ } finally {
+ setSavingNote(false)
+ }
+ }}
+ className="h-8 shrink-0 rounded-lg bg-emerald-600 px-2.5 text-[10px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+ >
+ {savingNote ? '…' : (primaryComment ? 'Save' : 'Add')}
+ </button>
+ {editingNote && (
+ <button
+ type="button"
+ disabled={savingNote}
+ onClick={() => {
+ setEditingNote(false)
+ setNoteDraft('')
+ }}
+ className="h-8 shrink-0 rounded-lg px-2 text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400"
+ >
+ Cancel
+ </button>
+ )}
+ </div>
+ )}
  </div>
  <h2 className="truncate text-lg font-bold text-slate-900 dark:text-white lg:text-xl" title={property.title}>{property.title}</h2>
  <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -1327,6 +1444,7 @@ const Results = ({
  embedded = false,
  seedFilters = null,
  onClearResults = null,
+ scrollParentRef = null,
 }) => {
  const location = useLocation()
  const navigate = useNavigate()
@@ -1437,6 +1555,57 @@ const Results = ({
  }
  }, [togglingFavoriteId])
 
+ const applyCommentsToProperty = useCallback((propertyId, comments) => {
+ setResults((prev) => prev.map((item) => (
+ item.id === propertyId ? { ...item, comments } : item
+ )))
+ setSelectedProperty((prev) => (
+ prev?.id === propertyId ? { ...prev, comments } : prev
+ ))
+ }, [])
+
+ const handleRefreshComments = useCallback(async (propertyId) => {
+ if (!propertyId) return
+ try {
+ const listed = await propertyCommentsApi.list(propertyId)
+ const comments = listed?.data?.comments
+ if (Array.isArray(comments)) applyCommentsToProperty(propertyId, comments.slice(0, 1))
+ } catch (_) { /* optional — property may still open */ }
+ }, [applyCommentsToProperty])
+
+ const handleSaveComment = useCallback(async (text, existingComment = null) => {
+ const propertyId = selectedProperty?.id
+ const note = String(text || '').trim()
+ if (!propertyId || !note) return
+ const commentId = existingComment?.id
+ if (commentId) {
+ await propertyCommentsApi.update(propertyId, commentId, note)
+ } else {
+ await propertyCommentsApi.add(propertyId, note)
+ }
+ try {
+ const listed = await propertyCommentsApi.list(propertyId)
+ const comments = listed?.data?.comments
+ if (Array.isArray(comments) && comments.length) {
+ applyCommentsToProperty(propertyId, comments.slice(0, 1))
+ return
+ }
+ } catch (_) { /* fall through */ }
+ applyCommentsToProperty(propertyId, [{
+ id: commentId || undefined,
+ comment: note,
+ createdAt: existingComment?.createdAt || new Date().toISOString(),
+ }])
+ }, [selectedProperty?.id, applyCommentsToProperty])
+
+ const handleDeleteComment = useCallback(async (existingComment = null) => {
+ const propertyId = selectedProperty?.id
+ const commentId = existingComment?.id
+ if (!propertyId || !commentId) return
+ await propertyCommentsApi.remove(propertyId, commentId)
+ applyCommentsToProperty(propertyId, [])
+ }, [selectedProperty?.id, applyCommentsToProperty])
+
  const handleRequestStatusChange = (property, nextStatus) => {
  setStatusFeedback({ property, nextStatus })
  }
@@ -1472,10 +1641,7 @@ const Results = ({
  })
  const note = String(feedbackText || '').trim()
  if (note) {
- const optimisticComments = [
- ...(Array.isArray(previousComments) ? previousComments : []),
- { comment: note, createdAt: new Date().toISOString() },
- ]
+ const optimisticComments = [{ comment: note, createdAt: new Date().toISOString() }]
  setResults((prev) => prev.map((item) => (
  item.id === propertyId ? { ...item, comments: optimisticComments } : item
  )))
@@ -1485,13 +1651,8 @@ const Results = ({
  try {
  const listed = await propertyCommentsApi.list(propertyId)
  const comments = listed?.data?.comments
- if (Array.isArray(comments)) {
- setResults((prev) => prev.map((item) => (
- item.id === propertyId ? { ...item, comments } : item
- )))
- setSelectedProperty((prev) => (
- prev?.id === propertyId ? { ...prev, comments } : prev
- ))
+ if (Array.isArray(comments) && comments.length) {
+ applyCommentsToProperty(propertyId, comments.slice(0, 1))
  }
  } catch (_) { /* keep optimistic note */ }
  }
@@ -1682,7 +1843,8 @@ const Results = ({
  const handlePageChange = (newPage) => {
  if (newPage >= 1 && newPage <= totalPages) {
  setCurrentPage(newPage)
- scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+ const scroller = embedded ? scrollParentRef?.current : scrollRef.current
+ scroller?.scrollTo({ top: 0, behavior: 'smooth' })
  }
  }
 
@@ -1724,13 +1886,8 @@ const Results = ({
  } catch (_) {}
  }
 
- const resultsMain = (
- <main
- ref={scrollRef}
- onScroll={handleScroll}
- className={embedded ? 'min-h-0 flex-1 overflow-y-auto overscroll-y-contain' : 'flex-1 overflow-y-auto overscroll-y-contain'}
- >
- <div className={`mx-auto w-full max-w-[1600px] ${embedded ? 'px-4 pb-8 pt-2 sm:px-5' : 'p-4 sm:p-5'}`}>
+ const resultsBody = (
+ <div className={`mx-auto w-full max-w-[1600px] ${embedded ? 'px-3 pb-8 pt-3 sm:px-5 sm:pt-4' : 'p-4 sm:p-5'}`}>
  {error && (
  <div className="mb-4 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
  <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>
@@ -1789,21 +1946,30 @@ const Results = ({
  )}
  </AnimatePresence>
  </div>
+ )
+
+ const resultsMain = (
+ <main
+ ref={scrollRef}
+ onScroll={handleScroll}
+ className="flex-1 overflow-y-auto overscroll-y-contain"
+ >
+ {resultsBody}
  </main>
  )
 
  if (embedded) {
  return (
- <div className="relative z-10 flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-ps-page dark:border-slate-700">
- <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 px-4 py-2.5 dark:border-slate-700">
+ <div className="relative z-10 w-full bg-ps-page">
+ <div className="flex flex-wrap items-center justify-between gap-2 border-y border-slate-200/70 px-3 py-2.5 sm:px-5 dark:border-slate-700">
  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
  {loading || showSearchAnim
  ? 'Searching…'
  : `${displayTotal.toLocaleString()} result${displayTotal === 1 ? '' : 's'}`}
  </p>
- <div className="flex items-center gap-2">
+ <div className="flex flex-wrap items-center gap-2">
  <select
- className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ className="max-w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
  value={viewStatus}
  onChange={(e) => {
  setViewStatus(e.target.value)
@@ -1816,7 +1982,7 @@ const Results = ({
  ))}
  </select>
  <select
- className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ className="max-w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
  value={viewSortBy}
  onChange={(e) => {
  setViewSortBy(e.target.value)
@@ -1839,7 +2005,7 @@ const Results = ({
  )}
  </div>
  </div>
- {resultsMain}
+ {resultsBody}
  <PropertyModal
  property={selectedProperty}
  onClose={() => setSelectedProperty(null)}
@@ -1848,6 +2014,9 @@ const Results = ({
  onRequestStatusChange={handleRequestStatusChange}
  favorited={Boolean(selectedProperty?.isFavourite)}
  onToggleFavorite={handleToggleFavorite}
+ onSaveComment={handleSaveComment}
+ onDeleteComment={handleDeleteComment}
+ onRefreshComments={handleRefreshComments}
  />
  <StatusFeedbackModal
  open={Boolean(statusFeedback)}
@@ -1925,6 +2094,9 @@ const Results = ({
  onRequestStatusChange={handleRequestStatusChange}
  favorited={Boolean(selectedProperty?.isFavourite)}
  onToggleFavorite={handleToggleFavorite}
+ onSaveComment={handleSaveComment}
+ onDeleteComment={handleDeleteComment}
+ onRefreshComments={handleRefreshComments}
  />
  <StatusFeedbackModal
  open={Boolean(statusFeedback)}

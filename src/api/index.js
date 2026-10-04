@@ -966,13 +966,23 @@ export const favoritesApi = {
  apiRequest(favouriteDeleteUrl(propertyId), { method: 'DELETE' }),
 }
 
-/** Private per-user comments on a property card. */
+/** Private per-user note on a property card (one note per user/property). */
 export const propertyCommentsApi = {
  list: (propertyId) => apiRequest(propertyCommentsUrl(propertyId)),
+ /** Create or replace the single private note. */
  add: (propertyId, comment) =>
  apiRequest(propertyCommentsUrl(propertyId), {
  method: 'POST',
  body: JSON.stringify({ comment: String(comment || '').trim() }),
+ }),
+ update: (propertyId, commentId, comment) =>
+ apiRequest(`${propertyCommentsUrl(propertyId)}/${encodeURIComponent(commentId)}`, {
+ method: 'PATCH',
+ body: JSON.stringify({ comment: String(comment || '').trim() }),
+ }),
+ remove: (propertyId, commentId) =>
+ apiRequest(`${propertyCommentsUrl(propertyId)}/${encodeURIComponent(commentId)}`, {
+ method: 'DELETE',
  }),
 }
 
