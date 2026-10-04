@@ -228,7 +228,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  localStorage.setItem('user_active_tab', activeTab)
  if (activeTab !== 'search') {
   setSearchAdvancedOpen(false)
-  setCommittedFilters(null)
+  // Keep committedFilters so Search ↔ Favorites stay synced (status / heart).
  }
  }, [activeTab])
 
@@ -439,8 +439,9 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  : 'overflow-y-auto'
  }`}
  >
+ {(activeTab === 'search' || hasSearchResults) && (
+ <div hidden={activeTab !== 'search'} className={activeTab === 'search' ? undefined : 'hidden'}>
  {activeTab === 'search' && (
- <>
  <div className={hasSearchResults ? 'w-full' : 'flex min-h-0 flex-1 flex-col'}>
  <PropertyFilters
  filters={filters}
@@ -450,6 +451,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  compactHero={hasSearchResults}
  />
  </div>
+ )}
  {hasSearchResults && (
  <Results
  embedded
@@ -462,7 +464,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  setTheme={setTheme}
  />
  )}
- </>
+ </div>
  )}
  {!subInfo.isExpired && (
  <section hidden={activeTab !== 'connect'} aria-label="WhatsApp connection">
@@ -487,9 +489,9 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  {activeTab === 'complaints' && (
  <Complaints user={user} setToast={setToast} />
  )}
- {activeTab === 'saved' && (
+ <section hidden={activeTab !== 'saved'} aria-label="Favorites" className={activeTab === 'saved' ? undefined : 'hidden'}>
  <FavoritesPage user={user} setToast={setToast} />
- )}
+ </section>
  </main>
  </div>
  {showFirstLoginPrompt && (

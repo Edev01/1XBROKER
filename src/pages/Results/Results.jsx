@@ -4,11 +4,11 @@ import { motion, AnimatePresence } from 'framer-motion'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../components/PropertyFilters/PropertyFilters'
 import { CardSkeleton } from '../../components/Skeleton/Skeleton'
 import Sidebar from '../../components/Sidebar/Sidebar'
-import StatusFeedbackModal from '../../components/StatusFeedbackModal/StatusFeedbackModal'
 import PropertyModal from '../../components/PropertyModal/PropertyModal'
 import propsyncLogo from '../../assets/propsync-logo.png'
 import CustomDropdown from '../../components/ui/CustomDropdown'
 import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
+import { publishPropertyPatch, subscribePropertySync, syncPropertiesFromApi } from '../../utils/propertySync'
 
 const ITEMS_PER_PAGE = 20
 
@@ -1109,7 +1109,6 @@ const Results = ({
  const [, setNormalizationReasons] = useState([])
  const [statusOptions, setStatusOptions] = useState(PROPERTY_STATUS_ENUM)
  const [updatingStatusId, setUpdatingStatusId] = useState(null)
- const [statusFeedback, setStatusFeedback] = useState(null) // { property, nextStatus }
 
  useEffect(() => {
  let active = true
@@ -1128,34 +1127,69 @@ const Results = ({
  return () => { active = false }
  }, [])
 
+ // Keep search cards in sync with Favorites (status + heart)
+ useEffect(() => {
+  return subscribePropertySync((patch) => {
+   if (!patch?.propertyId) return
+   setResults((prev) => prev.map((item) => {
+    if (String(item.id) !== String(patch.propertyId)) return item
+    let next = item
+    if (patch.status != null) next = { ...next, status: patch.status }
+    if (typeof patch.isFavourite === 'boolean') next = { ...next, isFavourite: patch.isFavourite }
+    return next
+   }))
+   setSelectedProperty((prev) => {
+    if (!prev || String(prev.id) !== String(patch.propertyId)) return prev
+    let next = prev
+    if (patch.status != null) next = { ...next, status: patch.status }
+    if (typeof patch.isFavourite === 'boolean') next = { ...next, isFavourite: patch.isFavourite }
+    return next
+   })
+   if (typeof patch.isFavourite === 'boolean') setFavoriteTick((n) => n + 1)
+  })
+ }, [])
+
  const handleToggleFavorite = useCallback(async (property) => {
  if (!property?.id || togglingFavoriteId === property.id) return
  setTogglingFavoriteId(property.id)
  const previous = Boolean(property.isFavourite)
- // Optimistic UI
+ const optimistic = !previous
+ // Optimistic UI + cross-page sync
  setResults((prev) => prev.map((item) => (
- item.id === property.id ? { ...item, isFavourite: !previous } : item
+ String(item.id) === String(property.id) ? { ...item, isFavourite: optimistic } : item
  )))
  setSelectedProperty((prev) => (
- prev?.id === property.id ? { ...prev, isFavourite: !previous } : prev
+ prev && String(prev.id) === String(property.id) ? { ...prev, isFavourite: optimistic } : prev
  ))
+ publishPropertyPatch(property.id, {
+ isFavourite: optimistic,
+ property: optimistic ? { ...property, isFavourite: true } : undefined,
+ })
  setFavoriteTick((n) => n + 1)
  try {
  const res = await favoritesApi.toggle(property.id)
- const next = Boolean(res?.data?.isFavourite ?? res?.data?.is_favourite ?? !previous)
+ const next = Boolean(res?.data?.isFavourite ?? res?.data?.is_favourite ?? optimistic)
  setResults((prev) => prev.map((item) => (
- item.id === property.id ? { ...item, isFavourite: next } : item
+ String(item.id) === String(property.id) ? { ...item, isFavourite: next } : item
  )))
  setSelectedProperty((prev) => (
- prev?.id === property.id ? { ...prev, isFavourite: next } : prev
+ prev && String(prev.id) === String(property.id) ? { ...prev, isFavourite: next } : prev
  ))
+ publishPropertyPatch(property.id, {
+ isFavourite: next,
+ property: next ? { ...property, isFavourite: true } : undefined,
+ })
  } catch (err) {
  setResults((prev) => prev.map((item) => (
- item.id === property.id ? { ...item, isFavourite: previous } : item
+ String(item.id) === String(property.id) ? { ...item, isFavourite: previous } : item
  )))
  setSelectedProperty((prev) => (
- prev?.id === property.id ? { ...prev, isFavourite: previous } : prev
+ prev && String(prev.id) === String(property.id) ? { ...prev, isFavourite: previous } : prev
  ))
+ publishPropertyPatch(property.id, {
+ isFavourite: previous,
+ property: previous ? { ...property, isFavourite: true } : undefined,
+ })
  setError(err.message || 'Failed to update favourite')
  } finally {
  setTogglingFavoriteId(null)
@@ -1214,63 +1248,35 @@ const Results = ({
  applyCommentsToProperty(propertyId, [])
  }, [selectedProperty?.id, applyCommentsToProperty])
 
- const handleRequestStatusChange = (property, nextStatus) => {
- setStatusFeedback({ property, nextStatus })
- }
+ const handleRequestStatusChange = async (property, nextStatus) => {
+ if (!property?.id || !nextStatus || updatingStatusId === property.id) return
+ if (String(property.status || '').toUpperCase() === String(nextStatus).toUpperCase()) return
 
- const handleCancelStatusFeedback = () => {
- if (updatingStatusId) return
- setStatusFeedback(null)
- }
+ const propertyId = property.id
+ const previousStatus = results.find((item) => String(item.id) === String(propertyId))?.status || property.status || 'AVAILABLE'
 
- const handleSubmitStatusFeedback = async (feedbackText) => {
- const pending = statusFeedback
- if (!pending?.property?.id || !pending.nextStatus) return
-
- const propertyId = pending.property.id
- const nextStatus = pending.nextStatus
- const previousStatus = results.find((item) => item.id === propertyId)?.status || pending.property.status || 'AVAILABLE'
- const previousComments = results.find((item) => item.id === propertyId)?.comments || pending.property.comments || []
-
- // Close modal immediately so submit always dismisses the dialog
- setStatusFeedback(null)
  setUpdatingStatusId(propertyId)
  setResults((prev) => prev.map((item) => (
- item.id === propertyId ? { ...item, status: nextStatus } : item
+ String(item.id) === String(propertyId) ? { ...item, status: nextStatus } : item
  )))
  setSelectedProperty((prev) => (
- prev?.id === propertyId ? { ...prev, status: nextStatus } : prev
+ prev && String(prev.id) === String(propertyId) ? { ...prev, status: nextStatus } : prev
  ))
+ publishPropertyPatch(propertyId, { status: nextStatus })
 
  try {
  await propertyFeedbackApi.submitStatusFeedback(propertyId, {
  status: nextStatus,
- feedback: feedbackText,
+ feedback: '',
  })
- const note = String(feedbackText || '').trim()
- if (note) {
- const optimisticComments = [{ comment: note, createdAt: new Date().toISOString() }]
- setResults((prev) => prev.map((item) => (
- item.id === propertyId ? { ...item, comments: optimisticComments } : item
- )))
- setSelectedProperty((prev) => (
- prev?.id === propertyId ? { ...prev, comments: optimisticComments } : prev
- ))
- try {
- const listed = await propertyCommentsApi.list(propertyId)
- const comments = listed?.data?.comments
- if (Array.isArray(comments) && comments.length) {
- applyCommentsToProperty(propertyId, comments.slice(0, 1))
- }
- } catch (_) { /* keep optimistic note */ }
- }
  } catch (err) {
  setResults((prev) => prev.map((item) => (
- item.id === propertyId ? { ...item, status: previousStatus, comments: previousComments } : item
+ String(item.id) === String(propertyId) ? { ...item, status: previousStatus } : item
  )))
  setSelectedProperty((prev) => (
- prev?.id === propertyId ? { ...prev, status: previousStatus, comments: previousComments } : prev
+ prev && String(prev.id) === String(propertyId) ? { ...prev, status: previousStatus } : prev
  ))
+ publishPropertyPatch(propertyId, { status: previousStatus })
  setError(err.message || 'Failed to update property status')
  } finally {
  setUpdatingStatusId(null)
@@ -1361,9 +1367,10 @@ const Results = ({
 
  const parsePage = (res) => {
   const rawList = parseMLSearchResults(res)
-  if (rawList.length) return rawList.map(normalizeMLResult)
-  const properties = res?.data?.properties || res?.properties || []
-  return properties.map(normalizeFilterProperty)
+  const mapped = rawList.length
+   ? rawList.map(normalizeMLResult)
+   : (res?.data?.properties || res?.properties || []).map(normalizeFilterProperty)
+  return syncPropertiesFromApi(mapped)
  }
 
  const runSearch = async () => {
@@ -1626,14 +1633,6 @@ const Results = ({
  onDeleteComment={handleDeleteComment}
  onRefreshComments={handleRefreshComments}
  />
- <StatusFeedbackModal
- open={Boolean(statusFeedback)}
- property={statusFeedback?.property}
- nextStatus={statusFeedback?.nextStatus}
- submitting={Boolean(updatingStatusId)}
- onCancel={handleCancelStatusFeedback}
- onSubmit={handleSubmitStatusFeedback}
- />
  </div>
  )
  }
@@ -1705,14 +1704,6 @@ const Results = ({
  onSaveComment={handleSaveComment}
  onDeleteComment={handleDeleteComment}
  onRefreshComments={handleRefreshComments}
- />
- <StatusFeedbackModal
- open={Boolean(statusFeedback)}
- property={statusFeedback?.property}
- nextStatus={statusFeedback?.nextStatus}
- submitting={Boolean(updatingStatusId)}
- onCancel={handleCancelStatusFeedback}
- onSubmit={handleSubmitStatusFeedback}
  />
  </div>
  )

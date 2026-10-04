@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const formatStatus = (status) =>
@@ -8,8 +8,7 @@ const formatStatus = (status) =>
     .replace(/\b\w/g, (l) => l.toUpperCase())
 
 /**
- * Opens when listing status changes — collect feedback, then submit.
- * statusApi / feedbackApi wiring stays in the parent (room for real endpoints).
+ * Confirm listing status change only. Private notes live in PropertyModal.
  */
 const StatusFeedbackModal = ({
   open,
@@ -19,12 +18,6 @@ const StatusFeedbackModal = ({
   onCancel,
   onSubmit,
 }) => {
-  const [feedback, setFeedback] = useState('')
-
-  useEffect(() => {
-    if (open) setFeedback('')
-  }, [open, nextStatus, property?.id])
-
   useEffect(() => {
     if (!open) return undefined
     const onKey = (e) => {
@@ -40,7 +33,7 @@ const StatusFeedbackModal = ({
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    onSubmit?.(String(feedback || '').trim())
+    onSubmit?.()
   }
 
   return (
@@ -76,23 +69,7 @@ const StatusFeedbackModal = ({
               </p>
             </div>
 
-            <div className="space-y-3 px-5 py-4">
-              <div>
-                <label htmlFor="status-private-note" className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Private note
-                </label>
-                <textarea
-                  id="status-private-note"
-                  value={feedback}
-                  onChange={(e) => setFeedback(e.target.value)}
-                  rows={4}
-                  placeholder="Add a private note (only you can see this)…"
-                  className="w-full resize-none rounded-xl border border-ps bg-ps-input px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end dark:border-slate-700">
+            <div className="flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 disabled={submitting}
@@ -106,7 +83,7 @@ const StatusFeedbackModal = ({
                 disabled={submitting}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 disabled:opacity-60"
               >
-                {submitting ? 'Saving…' : 'Submit'}
+                {submitting ? 'Saving…' : 'Confirm'}
               </button>
             </div>
           </motion.form>
