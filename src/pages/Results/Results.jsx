@@ -8,7 +8,13 @@ import PropertyModal from '../../components/PropertyModal/PropertyModal'
 import propsyncLogo from '../../assets/propsync-logo.png'
 import CustomDropdown from '../../components/ui/CustomDropdown'
 import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
-import { publishPropertyPatch, subscribePropertySync, syncPropertiesFromApi } from '../../utils/propertySync'
+import { mapApiPropertyCard } from '../../utils/favorites'
+import {
+  mergeFavouritesIntoResults,
+  publishPropertyPatch,
+  subscribePropertySync,
+  syncPropertiesFromApi,
+} from '../../utils/propertySync'
 
 const ITEMS_PER_PAGE = 20
 
@@ -1373,13 +1379,35 @@ const Results = ({
   return syncPropertiesFromApi(mapped)
  }
 
+ const loadFavouriteCards = async () => {
+  try {
+   const res = await favoritesApi.list({ limit: 1000, offset: 0 })
+   const rows = res?.data?.favourites || res?.data?.favorites || []
+   return rows
+    .map((row, i) => mapApiPropertyCard({ ...row, isFavourite: true }, i))
+    .filter(Boolean)
+    .map((p) => ({ ...p, isFavourite: true }))
+  } catch (_) {
+   return null
+  }
+ }
+
  const runSearch = async () => {
   try {
+   // Server favourites are source of truth after login (not in-memory sync)
+   const favouriteCardsPromise = loadFavouriteCards()
+
    const firstLimit = chunkSizeFor(0)
    const firstRes = await fetchPage(0, firstLimit, { skipCount: false })
    if (searchGenRef.current !== gen) return
 
-   const firstBatch = parsePage(firstRes)
+   let firstBatch = parsePage(firstRes)
+   const favouriteCards = await favouriteCardsPromise
+   if (searchGenRef.current !== gen) return
+   if (Array.isArray(favouriteCards)) {
+    firstBatch = mergeFavouritesIntoResults(firstBatch, favouriteCards)
+   }
+
    const total =
     Number(
      firstRes?.totalMatched ??
@@ -1407,7 +1435,10 @@ const Results = ({
     const limit = chunkSizeFor(batchIndex)
     const moreRes = await fetchPage(loaded, limit, { skipCount: true })
     if (searchGenRef.current !== gen) return
-    const batch = parsePage(moreRes)
+    let batch = parsePage(moreRes)
+    if (Array.isArray(favouriteCards)) {
+     batch = mergeFavouritesIntoResults(batch, favouriteCards)
+    }
     if (!batch.length) break
 
     setResults((prev) => appendUnique(prev, batch))

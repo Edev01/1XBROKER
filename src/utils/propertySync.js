@@ -1,6 +1,6 @@
 /**
  * Cross-page sync for property status + favourite flags.
- * Search and Favorites both read/write here so UI stays aligned in-session.
+ * Live patches keep Search ↔ Favorites aligned; server/API remains source of truth on fetch.
  */
 
 const listeners = new Set()
@@ -10,6 +10,11 @@ const favouriteById = new Map()
 const toKey = (id) => {
   if (id == null || id === '') return null
   return String(id)
+}
+
+export function clearPropertySync() {
+  statusById.clear()
+  favouriteById.clear()
 }
 
 export function subscribePropertySync(listener) {
@@ -26,14 +31,14 @@ function emit(patch) {
   })
 }
 
-/** Seed sync maps from API only when no live patch exists yet. */
-export function rememberPropertyState(property) {
+/** Force-write server/API truth into sync maps (overwrites live patches). */
+export function hydratePropertyState(property) {
   const key = toKey(property?.id)
   if (!key) return
-  if (property.status != null && property.status !== '' && !statusById.has(key)) {
+  if (property.status != null && property.status !== '') {
     statusById.set(key, String(property.status).toUpperCase())
   }
-  if (typeof property.isFavourite === 'boolean' && !favouriteById.has(key)) {
+  if (typeof property.isFavourite === 'boolean') {
     favouriteById.set(key, property.isFavourite)
   }
 }
@@ -52,12 +57,46 @@ export function applyPropertySync(property) {
   return next
 }
 
-/** Remember + overlay for a list from API. */
+/** Hydrate maps from API list, then overlay (server wins). */
 export function syncPropertiesFromApi(list) {
   if (!Array.isArray(list)) return []
   return list.map((item) => {
-    rememberPropertyState(item)
+    hydratePropertyState(item)
     return applyPropertySync(item)
+  })
+}
+
+/**
+ * Merge GET /api/favourites into search cards so hearts + status survive
+ * even when dashboard-search omits private meta.
+ */
+export function mergeFavouritesIntoResults(results, favouriteCards) {
+  const list = Array.isArray(results) ? results : []
+  const favs = Array.isArray(favouriteCards) ? favouriteCards : []
+  const byId = new Map()
+  favs.forEach((card) => {
+    const key = toKey(card?.id)
+    if (!key) return
+    const normalized = { ...card, isFavourite: true }
+    byId.set(key, normalized)
+    hydratePropertyState(normalized)
+  })
+  // Any id not in favourites list is not favourited (server truth for this reconcile)
+  list.forEach((item) => {
+    const key = toKey(item?.id)
+    if (!key) return
+    if (!byId.has(key)) hydratePropertyState({ id: key, isFavourite: false })
+  })
+  return list.map((item) => {
+    const key = toKey(item?.id)
+    const fav = key ? byId.get(key) : null
+    if (!fav) return applyPropertySync({ ...item, isFavourite: false })
+    return applyPropertySync({
+      ...item,
+      isFavourite: true,
+      status: fav.status || item.status,
+      comments: Array.isArray(fav.comments) && fav.comments.length ? fav.comments : item.comments,
+    })
   })
 }
 
