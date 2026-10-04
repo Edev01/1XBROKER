@@ -1794,7 +1794,7 @@ const Results = ({
 
  if (embedded) {
  return (
- <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-slate-200/80 bg-ps-page/95 dark:border-slate-700 dark:bg-slate-900/90">
+ <div className="relative z-10 flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-ps-page dark:border-slate-700">
  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 px-4 py-2.5 dark:border-slate-700">
  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
  {loading || showSearchAnim

@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://scrapper-node-app.onrender.com';
+const BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://united-south-identifying-renewal.trycloudflare.com';
 
 export const API_ENDPOINTS = {
  adminSignup: `${BASE_URL}/api/auth/admin/signup`,
@@ -847,15 +847,18 @@ const buildPropertyFilterPayload = (filters = {}) => {
  payload.propertySubType = filters.propertySubType
  }
 
- if (filters.priceMin) payload.priceMin = String(filters.priceMin)
- if (filters.priceMax) payload.priceMax = String(filters.priceMax)
+ if (filters.priceMin !== '' && filters.priceMin != null) payload.priceMin = String(filters.priceMin)
+ if (filters.priceMax !== '' && filters.priceMax != null) payload.priceMax = String(filters.priceMax)
 
- if (filters.areaUnit && filters.areaUnit !== 'All') {
- payload.areaUnit = filters.areaUnit
+ const hasAreaMin = filters.areaMin !== '' && filters.areaMin != null
+ const hasAreaMax = filters.areaMax !== '' && filters.areaMax != null
+ if (hasAreaMin || hasAreaMax) {
+  // Always send a concrete unit so BE can convert; default Sq. Ft.
+  payload.areaUnit =
+   filters.areaUnit && filters.areaUnit !== 'All' ? filters.areaUnit : 'Sq. Ft.'
+  if (hasAreaMin) payload.areaMin = String(filters.areaMin)
+  if (hasAreaMax) payload.areaMax = String(filters.areaMax)
  }
-
- if (filters.areaMin) payload.areaMin = String(filters.areaMin)
- if (filters.areaMax) payload.areaMax = String(filters.areaMax)
 
  if (filters.sortBy) payload.sortBy = filters.sortBy
 
@@ -1022,13 +1025,16 @@ export const mlSearchApi = {
  payload.propertySubType = filters.propertySubType
  }
 
- if (filters.priceMin) payload.priceMin = parseFloat(filters.priceMin)
- if (filters.priceMax) payload.priceMax = parseFloat(filters.priceMax)
+ if (filters.priceMin !== '' && filters.priceMin != null) payload.priceMin = parseFloat(filters.priceMin)
+ if (filters.priceMax !== '' && filters.priceMax != null) payload.priceMax = parseFloat(filters.priceMax)
 
- if (filters.areaMin || filters.areaMax) {
- if (filters.areaUnit && filters.areaUnit !== 'All') payload.areaUnit = filters.areaUnit
- if (filters.areaMin) payload.areaMin = parseFloat(filters.areaMin)
- if (filters.areaMax) payload.areaMax = parseFloat(filters.areaMax)
+ const hasAreaMin = filters.areaMin !== '' && filters.areaMin != null
+ const hasAreaMax = filters.areaMax !== '' && filters.areaMax != null
+ if (hasAreaMin || hasAreaMax) {
+  payload.areaUnit =
+   filters.areaUnit && filters.areaUnit !== 'All' ? filters.areaUnit : 'Sq. Ft.'
+  if (hasAreaMin) payload.areaMin = parseFloat(filters.areaMin)
+  if (hasAreaMax) payload.areaMax = parseFloat(filters.areaMax)
  }
  if (filters.sortBy) payload.sortBy = filters.sortBy
 

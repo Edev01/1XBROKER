@@ -181,7 +181,10 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  if (saved) {
  try {
  const parsed = JSON.parse(saved)
- return { ...DEFAULT_FILTERS, ...parsed }
+ const merged = { ...DEFAULT_FILTERS, ...parsed }
+ // Migrate old "All" area unit → Sq. Ft. (area range needs a concrete unit)
+ if (!merged.areaUnit || merged.areaUnit === 'All') merged.areaUnit = 'Sq. Ft.'
+ return merged
  } catch {
  return DEFAULT_FILTERS
  }

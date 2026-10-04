@@ -9,7 +9,7 @@ const LIQUID_SPRING = { type: 'spring', stiffness: 480, damping: 26, mass: 0.55 
 const LABEL_SPRING = { type: 'spring', stiffness: 420, damping: 30, mass: 0.6 }
 const ICON_SLOT = 'flex w-[52px] shrink-0 items-center justify-center'
 // Theme toggle is hidden for now; set to true to bring the button back.
-const SHOW_THEME_TOGGLE = false
+const SHOW_THEME_TOGGLE = true
 
 const IconMap = {
   grid: (active) => active ? (

@@ -15,7 +15,7 @@ const PROPERTY_TYPES = {
   Commercial: ['Standard', 'Shop', 'Office', 'Warehouse', 'Factory', 'Building'],
 }
 
-const AREA_UNITS = ['All', 'Sq. Ft.', 'Sq. Yd.', 'Kanal']
+const AREA_UNITS = ['Sq. Ft.', 'Sq. Yd.', 'Kanal']
 const PURPOSE_TABS = ['Buy', 'Rent', 'All']
 
 export const formatPriceRangeLabel = (val) => {
@@ -38,7 +38,7 @@ export const DEFAULT_FILTERS = {
   priceMax: '',
   areaMin: '',
   areaMax: '',
-  areaUnit: 'All',
+  areaUnit: 'Sq. Ft.',
   sortBy: 'Newest First',
 }
 
@@ -213,12 +213,12 @@ const PropertyFilters = ({
                   priceMax={filters.priceMax}
                   onChange={({ priceMin, priceMax }) => setMany({ priceMin, priceMax })}
                 />
-                <CustomDropdown label="Area Unit" value={filters.areaUnit || 'All'} options={AREA_UNITS} onChange={(v) => set('areaUnit', v)} />
+                <CustomDropdown label="Area Unit" value={filters.areaUnit || 'Sq. Ft.'} options={AREA_UNITS} onChange={(v) => set('areaUnit', v)} />
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Area Range</label>
                   <div className="grid grid-cols-2 gap-2">
-                    <input type="number" min="0" value={filters.areaMin} onChange={(e) => set('areaMin', e.target.value)} placeholder="Min" className="h-11 w-full rounded-lg border border-ps bg-ps-surface px-3 text-sm outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
-                    <input type="number" min="0" value={filters.areaMax} onChange={(e) => set('areaMax', e.target.value)} placeholder="Max" className="h-11 w-full rounded-lg border border-ps bg-ps-surface px-3 text-sm outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
+                    <input type="number" min="0" step="any" value={filters.areaMin} onChange={(e) => set('areaMin', e.target.value)} placeholder="Min" className="h-11 w-full rounded-lg border border-ps bg-ps-surface px-3 text-sm outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
+                    <input type="number" min="0" step="any" value={filters.areaMax} onChange={(e) => set('areaMax', e.target.value)} placeholder="Max" className="h-11 w-full rounded-lg border border-ps bg-ps-surface px-3 text-sm outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
                   </div>
                 </div>
               </div>
@@ -239,10 +239,14 @@ const PropertyFilters = ({
   // One-screen search: keep filters card, shrink hero so results fit below
   if (compactHero) {
     return (
-      <div className="relative shrink-0">
-        <div className="search-hero-bg" aria-hidden="true" />
-        <div className="search-hero-overlay" aria-hidden="true" />
-        <div className="relative mx-auto w-full max-w-5xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
+      <div className="relative shrink-0 overflow-hidden">
+        <div
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1920&q=80')" }}
+          aria-hidden="true"
+        />
+        <div className="absolute inset-0 bg-slate-900/60" aria-hidden="true" />
+        <div className="relative z-10 mx-auto w-full max-w-5xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
           <h2 className="mb-3 text-center text-base font-bold text-white sm:mb-4 sm:text-xl">
             Find Property Listings from Your WhatsApp Groups
           </h2>
