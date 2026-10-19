@@ -1,7 +1,17 @@
-/**
+  /**
  * Map favourites / search API cards into the UI property shape.
  * Favourites are stored on the backend (per-user) — no localStorage.
  */
+
+function placeTagLabel(item) {
+  const tags = item.place_tags || item.placeTags
+  if (Array.isArray(tags)) {
+    const tag = tags.find((t) => String(t || '').trim())
+    if (tag) return String(tag).trim()
+  }
+  if (item.phase != null && String(item.phase).trim() !== '') return `Phase ${item.phase}`
+  return ''
+}
 
 export const mapApiPropertyCard = (item, index = 0) => {
   if (!item || typeof item !== 'object') return null
@@ -42,7 +52,7 @@ export const mapApiPropertyCard = (item, index = 0) => {
     subType: item.propertySubType || item.property_sub_type || '',
     purpose,
     city: item.city || '',
-    location: item.location || location || item.city || 'Unknown',
+    location: item.location || location || item.city || placeTagLabel(item) || 'Unknown',
     areaName: item.area || item.area_name || '',
     vicinity: item.vicinity || '',
     currency: 'PKR',
@@ -56,6 +66,7 @@ export const mapApiPropertyCard = (item, index = 0) => {
     category: item.category || '',
     status: item.propertyStatus || item.property_status || item.status || 'AVAILABLE',
     seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
+    whatsappMessageId: item.whatsappMessageId || item.whatsapp_message_id || item.message_id || item.messageId || null,
     isFavourite: Boolean(item.isFavourite ?? item.is_favourite),
     comments,
     favouriteId: item.favouriteId ?? item.favourite_id ?? null,

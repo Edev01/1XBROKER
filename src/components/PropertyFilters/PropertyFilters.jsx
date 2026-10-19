@@ -13,7 +13,10 @@ const PROPERTY_TYPES = {
   Flat: ['Standard', 'Studio', '1 Bed', '2 Bed', '3 Bed', 'Penthouse', 'Lower Portion', 'Upper Portion'],
   Plot: ['Standard', 'Residential Plot', 'Commercial Plot', 'Agricultural Land', 'Industrial Land'],
   Commercial: ['Standard', 'Shop', 'Office', 'Warehouse', 'Factory', 'Building'],
+  Requirement: [],
 }
+
+const LISTING_KINDS = ['All', 'Offers', 'Requirements']
 
 const AREA_UNITS = ['Sq. Ft.', 'Sq. Yd.', 'Kanal']
 const PURPOSE_TABS = ['Buy', 'Rent', 'All']
@@ -34,6 +37,8 @@ export const DEFAULT_FILTERS = {
   location: '',
   propertyType: 'All',
   propertySubType: '',
+  listingKind: 'All',
+  priceFlagged: false,
   priceMin: '',
   priceMax: '',
   areaMin: '',
@@ -144,7 +149,7 @@ const PropertyFilters = ({
             onChange={(v) => set('location', v)}
             onSubmit={handleSearch}
             filters={withSearchDefaults(filters)}
-            placeholder="Scheme 33, DHA Phase 6..."
+            placeholder="DHA Phase 6, or message ID…"
             inputClassName={`${inputHeight} w-full rounded-lg border border-ps bg-ps-surface py-2 pl-9 pr-9 text-sm text-slate-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100`}
           />
         </div>
@@ -208,6 +213,12 @@ const PropertyFilters = ({
           >
             <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 dark:border-slate-700">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <CustomDropdown
+                  label="Listing Kind"
+                  value={filters.listingKind || 'All'}
+                  options={LISTING_KINDS}
+                  onChange={(v) => set('listingKind', v)}
+                />
                 <PriceRangeDropdown
                   priceMin={filters.priceMin}
                   priceMax={filters.priceMax}

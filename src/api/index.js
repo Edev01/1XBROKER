@@ -839,9 +839,15 @@ const buildPropertyFilterPayload = (filters = {}) => {
  payload.location = location
  }
 
- if (filters.propertyType && filters.propertyType !== 'All') {
+ if (filters.propertyType && filters.propertyType !== 'All' && filters.propertyType !== 'Requirement') {
  payload.propertyType = filters.propertyType
  }
+ if (filters.propertyType === 'Requirement' || filters.listingKind === 'Requirements') {
+  payload.listingKind = 'REQUIREMENT'
+ } else if (filters.listingKind === 'Offers') {
+  payload.listingKind = 'OFFER'
+ }
+ if (filters.priceFlagged === true) payload.priceFlagged = true
 
  if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
  payload.propertySubType = filters.propertySubType
@@ -1030,10 +1036,16 @@ export const mlSearchApi = {
  payload.query = searchParam
  }
 
- if (filters.propertyType && filters.propertyType !== 'All') payload.propertyType = filters.propertyType
+ if (filters.propertyType && filters.propertyType !== 'All' && filters.propertyType !== 'Requirement') payload.propertyType = filters.propertyType
  if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
  payload.propertySubType = filters.propertySubType
  }
+ if (filters.propertyType === 'Requirement' || filters.listingKind === 'Requirements') {
+  payload.listingKind = 'REQUIREMENT'
+ } else if (filters.listingKind === 'Offers') {
+  payload.listingKind = 'OFFER'
+ }
+ if (filters.priceFlagged === true) payload.priceFlagged = true
 
  if (filters.priceMin !== '' && filters.priceMin != null) payload.priceMin = parseFloat(filters.priceMin)
  if (filters.priceMax !== '' && filters.priceMax != null) payload.priceMax = parseFloat(filters.priceMax)

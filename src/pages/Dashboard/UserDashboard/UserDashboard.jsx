@@ -61,6 +61,7 @@ const USER_NAV = [
  { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
  { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
  { id: 'saved', label: 'Favorites', icon: 'heart' },
+ { id: 'flaggedPrices', label: 'Flagged Prices', icon: 'flag' },
  { id: 'complaints', label: 'Complaints', icon: 'complain' },
  { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
 ]
@@ -350,8 +351,8 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  isAdmin={false}
  isOpen={sidebarOpen}
  onClose={() => setSidebarOpen(false)}
- mobileDrawerFrom={activeTab === 'search' || activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'complaints' ? 'right' : 'left'}
- overlayExpand={activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'complaints'}
+ mobileDrawerFrom={activeTab === 'search' || activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'flaggedPrices' || activeTab === 'complaints' ? 'right' : 'left'}
+ overlayExpand={activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'flaggedPrices' || activeTab === 'complaints'}
  theme={theme}
  setTheme={setTheme}
  />
@@ -492,6 +493,16 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <section hidden={activeTab !== 'saved'} aria-label="Favorites" className={activeTab === 'saved' ? undefined : 'hidden'}>
  <FavoritesPage user={user} setToast={setToast} />
  </section>
+ {activeTab === 'flaggedPrices' && (
+ <Results
+  embedded
+  seedFilters={{ ...DEFAULT_FILTERS, priceFlagged: true, status: 'ALL', sortBy: 'Newest First' }}
+  user={user}
+  onSignOut={onSignOut}
+  theme={theme}
+  setTheme={setTheme}
+ />
+ )}
  </main>
  </div>
  {showFirstLoginPrompt && (

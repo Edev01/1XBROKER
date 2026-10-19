@@ -23,6 +23,7 @@ const USER_NAV = [
  { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
  { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
  { id: 'saved', label: 'Favorites', icon: 'heart' },
+ { id: 'flaggedPrices', label: 'Flagged Prices', icon: 'flag' },
  { id: 'complaints', label: 'Complaints', icon: 'complain' },
  { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
 ]
@@ -267,6 +268,16 @@ const getPropertyPriceBounds = (property) => {
  return parsed ? { min: parsed, max: parsed } : null
 }
 
+function placeTagLabel(item) {
+  const tags = item.place_tags || item.placeTags
+  if (Array.isArray(tags)) {
+    const tag = tags.find((t) => String(t || '').trim())
+    if (tag) return String(tag).trim()
+  }
+  if (item.phase != null && String(item.phase).trim() !== '') return `Phase ${item.phase}`
+  return ''
+}
+
 // 🔄 Map backend property filter response to normalized property object
 const normalizeFilterProperty = (item, index) => {
  const purposeMap = { SALE: 'Buy', RENT: 'Rent', BUY: 'Buy' }
@@ -303,7 +314,7 @@ const normalizeFilterProperty = (item, index) => {
  subType: item.propertySubType || item.property_sub_type || '',
  purpose,
  city: item.city || '',
- location: item.location || location || item.city || 'Unknown',
+ location: item.location || location || item.city || placeTagLabel(item) || 'Unknown',
  areaName: item.area || item.area_name || '',
  vicinity: item.vicinity || '',
  currency: 'PKR',
@@ -316,8 +327,11 @@ const normalizeFilterProperty = (item, index) => {
  intent: item.intent || '',
  category: item.category || '',
  status: item.propertyStatus || item.property_status || item.status || 'AVAILABLE',
+ listingKind: item.listing_kind || item.listingKind || '',
+ priceFlagged: Boolean(item.price_flagged),
  similarityScore: item.similarity_score,
  seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
+ whatsappMessageId: item.whatsappMessageId || item.whatsapp_message_id || item.message_id || item.messageId || null,
  isFavourite: Boolean(item.isFavourite ?? item.is_favourite),
  comments: Array.isArray(item.comments) ? item.comments : [],
  }
@@ -358,7 +372,7 @@ const normalizeMLResult = (item, index) => {
  subType: item.property_sub_type || '',
  purpose,
  city: item.city || '',
- location: location || item.city || 'Unknown',
+ location: location || item.city || placeTagLabel(item) || 'Unknown',
  areaName: item.area || '',
  vicinity: item.vicinity || '',
  currency: 'PKR',
@@ -371,8 +385,11 @@ const normalizeMLResult = (item, index) => {
  intent: item.intent || '',
  category: item.category || '',
  status: item.property_status || item.propertyStatus || item.status || item.listing_status || item.listingStatus || 'AVAILABLE',
+ listingKind: item.listing_kind || item.listingKind || '',
+ priceFlagged: Boolean(item.price_flagged),
  similarityScore: item.similarity_score,
  seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
+ whatsappMessageId: item.whatsappMessageId || item.whatsapp_message_id || item.message_id || item.messageId || null,
  isFavourite: Boolean(item.isFavourite ?? item.is_favourite),
  comments: Array.isArray(item.comments) ? item.comments : [],
  }
@@ -535,8 +552,13 @@ const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite })
  )}
 
  <div className="flex h-24 flex-col items-center justify-center bg-slate-100 dark:bg-slate-800/50">
+ {(p.whatsappMessageId !== null && p.whatsappMessageId !== undefined && p.whatsappMessageId !== '') && (
+ <span className="absolute left-2 top-2 z-10 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white dark:bg-black/70" title="Scraped message ID">
+ ID {p.whatsappMessageId}
+ </span>
+ )}
  {(p.seqInChat !== null && p.seqInChat !== undefined && p.seqInChat !== '') && (
- <span className="absolute left-2 top-2 z-10 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white dark:bg-black/70">
+ <span className="absolute right-2 top-2 z-10 rounded-md bg-slate-700/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white dark:bg-black/70" title="Chat sequence">
  #{p.seqInChat}
  </span>
  )}
@@ -1097,6 +1119,7 @@ const Results = ({
  const [showSearchAnim, setShowSearchAnim] = useState(true)
  const [results, setResults] = useState([])
  const [resultTotal, setResultTotal] = useState(null)
+ const [phaseAreas, setPhaseAreas] = useState([])
  const [error, setError] = useState('')
  const [currentPage, setCurrentPage] = useState(1)
  const [selectedProperty, setSelectedProperty] = useState(null)
@@ -1333,6 +1356,7 @@ const Results = ({
  setLoading(true)
  setLoadingMore(false)
  setError('')
+ setPhaseAreas([])
  setCurrentPage(1)
  setShowSearchAnim(true)
  const animTimer = setTimeout(() => setShowSearchAnim(false), SEARCH_ANIM_MS)
@@ -1417,6 +1441,8 @@ const Results = ({
       firstBatch.length
     ) || firstBatch.length
 
+   const areas = firstRes?.phaseAreas || firstRes?.data?.phaseAreas || []
+   setPhaseAreas(Array.isArray(areas) ? areas.filter((name) => String(name || '').trim()) : [])
    setResults(firstBatch)
    setResultTotal(total)
    setLoading(false)
@@ -1608,11 +1634,35 @@ const Results = ({
  return (
  <div className="relative z-10 w-full bg-ps-page">
  <div className="flex flex-wrap items-center justify-between gap-2 border-y border-slate-200/70 px-3 py-2.5 sm:px-5 dark:border-slate-700">
+ <div className="min-w-0 flex-1">
  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
  {loading || showSearchAnim
  ? 'Searching…'
  : `${displayTotal.toLocaleString()} result${displayTotal === 1 ? '' : 's'}`}
  </p>
+ {phaseAreas.length > 0 && !loading && !showSearchAnim && (
+ <div className="mt-1.5 flex flex-wrap gap-1.5">
+ {phaseAreas.map((area) => {
+  const active = String(committed.location || '').toLowerCase() === String(area).toLowerCase()
+  return (
+   <button
+    key={area}
+    type="button"
+    title={`Show ${area} only`}
+    onClick={() => handleResearch({ ...committed, location: area })}
+    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+     active
+      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+      : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
+    }`}
+   >
+    {area}
+   </button>
+  )
+ })}
+ </div>
+ )}
+ </div>
  <div className="flex flex-wrap items-center gap-2">
  <select
  className="max-w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
@@ -1701,6 +1751,28 @@ const Results = ({
  setCurrentPage(1)
  }}
  />
+ {phaseAreas.length > 0 && (
+ <div className="flex flex-wrap gap-1.5 border-b border-slate-200/70 px-3 py-2 sm:px-5 dark:border-slate-700">
+ {phaseAreas.map((area) => {
+  const active = String(committed.location || '').toLowerCase() === String(area).toLowerCase()
+  return (
+   <button
+    key={area}
+    type="button"
+    title={`Show ${area} only`}
+    onClick={() => handleResearch({ ...committed, location: area })}
+    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+     active
+      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+      : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
+    }`}
+   >
+    {area}
+   </button>
+  )
+ })}
+ </div>
+ )}
 
  {resultsMain}
 

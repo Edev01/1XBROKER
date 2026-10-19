@@ -55,6 +55,11 @@ const IconMap = {
   ) : (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.169.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" /></svg>
   ),
+  flag: (active) => active ? (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M5.25 3.75A.75.75 0 016 3h12.75a.75.75 0 01.6 1.2L16.5 8.25l2.85 4.05a.75.75 0 01-.6 1.2H6.75v6.75a.75.75 0 01-1.5 0V3.75z" /></svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4.5h14.25a.75.75 0 01.6 1.2L15 9.75l2.85 4.05a.75.75 0 01-.6 1.2H4.5v6" /></svg>
+  ),
   complain: (active) => active ? (
     <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.5 5.25A2.25 2.25 0 016.75 3h10.5a2.25 2.25 0 012.25 2.25v9A2.25 2.25 0 0117.25 16.5H9.75L5.25 20.25V5.25z" /></svg>
   ) : (

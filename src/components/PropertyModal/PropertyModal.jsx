@@ -344,7 +344,7 @@ const PropertyModal = ({
 
  {/* Meta */}
  <div className="col-span-2 flex flex-col justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50/80 px-3.5 py-3 dark:border-slate-700 lg:col-span-12">
- <div className="grid gap-2 sm:grid-cols-3 sm:gap-4">
+ <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
  <div className="flex min-w-0 items-center justify-between gap-2 text-sm sm:block">
  <span className="text-[11px] text-slate-500">Phone</span>
  <button type="button" onClick={() => copyText(property.phone)} className="flex max-w-full min-w-0 items-center gap-1.5 font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -355,6 +355,10 @@ const PropertyModal = ({
  <div className="flex items-center justify-between gap-2 text-sm sm:block">
  <span className="text-[11px] text-slate-500">Scraped At</span>
  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{formatDate(property.scrapedAt)}</p>
+ </div>
+ <div className="flex items-center justify-between gap-2 text-sm sm:block">
+ <span className="text-[11px] text-slate-500">Scraped ID</span>
+ <p className="text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{property.whatsappMessageId || '—'}</p>
  </div>
  <div className="flex items-center justify-between gap-2 text-sm sm:block">
  <span className="text-[11px] text-slate-500">Source</span>

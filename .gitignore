@@ -39,3 +39,5 @@ scripts/test-ml-dashboard-search.mjs
 .env.test.local.production
 .env.test.local.development.production
 .env.test.local.production.development
+.vercel
+.env*

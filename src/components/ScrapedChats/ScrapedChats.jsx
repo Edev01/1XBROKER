@@ -2841,6 +2841,9 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  {message.fromMe ? 'You' : message.senderName}
  </p>
  <div className="flex items-center gap-1.5">
+ <p className={`text-[10px] shrink-0 tabular-nums ${message.fromMe ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'}`} title="Scraped message ID">
+ ID {message.id}
+ </p>
  <p className={`text-[10px] shrink-0 ${message.fromMe ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'}`}>
  {formatDateTime(message.createdAt)}
  </p>
@@ -3039,8 +3042,8 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
  {msg.fromMe ? 'You' : msg.senderName}
  </span>
- <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
- {formatTimeOnly(msg.createdAt) || formatDateTime(msg.createdAt)}
+ <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium tabular-nums">
+ ID {msg.id} · {formatTimeOnly(msg.createdAt) || formatDateTime(msg.createdAt)}
  </span>
  </div>
  <p className="text-xs text-slate-700 dark:text-slate-200 line-clamp-2 leading-relaxed">
