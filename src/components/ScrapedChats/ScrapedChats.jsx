@@ -5,7 +5,7 @@ import propsyncLogo from '../../assets/propsync-logo.png'
 
 const CHAT_SYNC_INTERVALS_MS = [30000, 90000, 150000]
 const CHAT_SYNC_SAME_HITS = 3
-const SOCKET_BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://united-south-identifying-renewal.trycloudflare.com'
+const SOCKET_BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://mostly-absolute-shareware-constitution.trycloudflare.com'
 
 const extractList = (payload) => {
  if (Array.isArray(payload)) return payload
