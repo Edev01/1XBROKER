@@ -282,6 +282,8 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  const highlightTimeoutRef = useRef(null)
  const stickToBottomRef = useRef(true)
  const loadingOlderRef = useRef(false)
+ const olderSentinelRef = useRef(null)
+ const messagesRef = useRef([])
  const messageSearchAbortRef = useRef(null)
  const messageSearchDebounceRef = useRef(null)
  const loadingMoreSearchRef = useRef(false)
@@ -303,6 +305,7 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  initialMonitoredMeta.data.map(chat => ({ ...normalizeChat(chat), isMonitored: true }))
  ))
  const [messages, setMessages] = useState([])
+ messagesRef.current = messages
  const [scrapeHealthDetails, setScrapeHealthDetails] = useState(null)
  const [selectedChatId, setSelectedChatId] = useState(() => {
  if (initialMonitoredMeta.data[0]?.jid) return initialMonitoredMeta.data[0].jid
@@ -622,11 +625,12 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  ), [])
 
  const parseMessagesResponse = useCallback((payload) => {
-  const raw = payload?.data && !Array.isArray(payload.data) ? payload.data : payload
+  const wrapped = payload?.data && !Array.isArray(payload.data) ? payload.data : null
   const list = extractList(payload).map(normalizeMessage)
+  const hasMore = payload?.hasMore === true || wrapped?.hasMore === true
   return {
    list: sortMessagesAsc(list),
-   hasMore: Boolean(raw?.hasMore),
+   hasMore,
   }
  }, [sortMessagesAsc])
 
@@ -1060,7 +1064,7 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
 
  const loadOlderMessages = useCallback(async () => {
  if (!selectedChatId || loadingOlderRef.current || loadingMessages || !hasMoreOlder) return
- const oldest = messages[0]
+ const oldest = messagesRef.current[0]
  const beforeId = Number(oldest?.id)
  if (!Number.isFinite(beforeId) || beforeId <= 0) return
 
@@ -1078,17 +1082,19 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
    beforeId,
   })
   const { list, hasMore } = parseMessagesResponse(payload)
-  if (!list.length) {
+  const seen = new Set((messagesRef.current || []).map((m) => String(m.id)))
+  const older = list.filter((m) => m.id != null && !seen.has(String(m.id)))
+  if (!older.length) {
    setHasMoreOlder(false)
    return
   }
 
   setMessages((prev) => {
-   const seen = new Set(prev.map((m) => m.id))
-   const older = list.filter((m) => m.id != null && !seen.has(m.id))
-   return older.length ? [...older, ...prev] : prev
+   const have = new Set(prev.map((m) => String(m.id)))
+   const add = older.filter((m) => !have.has(String(m.id)))
+   return add.length ? [...add, ...prev] : prev
   })
-  setHasMoreOlder(hasMore)
+  setHasMoreOlder(hasMore || older.length >= MSG_PAGE_SIZE)
 
   requestAnimationFrame(() => {
    const el = messagesContainerRef.current
@@ -1102,14 +1108,25 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
   loadingOlderRef.current = false
   setLoadingOlder(false)
  }
- }, [hasMoreOlder, loadingMessages, messages, parseMessagesResponse, selectedChatId])
+ }, [hasMoreOlder, loadingMessages, parseMessagesResponse, selectedChatId])
 
  const handleMessagesScroll = useCallback((e) => {
   const { scrollTop } = e.currentTarget
-  if (scrollTop < 80) {
+  if (scrollTop < 120) {
    loadOlderMessages()
   }
  }, [loadOlderMessages])
+
+ useEffect(() => {
+  const root = messagesContainerRef.current
+  const target = olderSentinelRef.current
+  if (!root || !target || !hasMoreOlder || loadingMessages) return undefined
+  const io = new IntersectionObserver((entries) => {
+   if (entries.some((entry) => entry.isIntersecting)) loadOlderMessages()
+  }, { root, rootMargin: '120px 0px 0px 0px', threshold: 0 })
+  io.observe(target)
+  return () => io.disconnect()
+ }, [hasMoreOlder, loadingMessages, loadOlderMessages, selectedChatId, messages.length])
 
 
  useEffect(() => {
@@ -1334,7 +1351,7 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
     const raw = payload?.data && !Array.isArray(payload.data) ? payload.data : payload
     const list = extractList(payload).map(normalizeMessage)
     setSearchResults(list)
-    setHasMoreSearch(Boolean(raw?.hasMore) || list.length >= 20)
+    setHasMoreSearch(Boolean(payload?.hasMore) || Boolean(raw?.hasMore) || list.length >= 20)
    })
    .catch((err) => {
     if (err?.name === 'AbortError') return
@@ -1371,12 +1388,18 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
     setHasMoreSearch(false)
     return
    }
+   const seen = new Set((searchResultsRef.current || []).map((m) => String(m.id)))
+   const add = list.filter((m) => m.id != null && !seen.has(String(m.id)))
+   if (!add.length) {
+    setHasMoreSearch(false)
+    return
+   }
    setSearchResults((prev) => {
-    const seen = new Set(prev.map((m) => m.id))
-    const add = list.filter((m) => m.id != null && !seen.has(m.id))
-    return add.length ? [...prev, ...add] : prev
+    const have = new Set(prev.map((m) => String(m.id)))
+    const extra = add.filter((m) => !have.has(String(m.id)))
+    return extra.length ? [...prev, ...extra] : prev
    })
-   setHasMoreSearch(Boolean(raw?.hasMore) || list.length >= 20)
+   setHasMoreSearch(Boolean(payload?.hasMore) || Boolean(raw?.hasMore) || add.length >= 20)
   } catch (err) {
    console.warn('Load more search failed:', err.message)
   } finally {
@@ -2778,9 +2801,20 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  <EmptyState title="No messages yet" description="This chat returned an empty message list" />
  ) : (
  <div className="space-y-3">
- {loadingOlder && (
+ <div ref={olderSentinelRef} className="h-px w-full" />
+ {(loadingOlder || hasMoreOlder) && (
  <div className="flex justify-center py-1">
+ {loadingOlder ? (
  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+ ) : (
+ <button
+ type="button"
+ onClick={() => loadOlderMessages()}
+ className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 cursor-pointer"
+ >
+ Load older messages
+ </button>
+ )}
  </div>
  )}
  {messages.map(message => {

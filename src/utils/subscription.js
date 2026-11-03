@@ -1,28 +1,40 @@
 export const getSubscriptionInfo = (user) => {
- if (!user) return { isExpired: false, daysLeft: 0, planLabel: '', isAdmin: false }
+  if (!user) return { isExpired: false, daysLeft: 0, planLabel: '', isAdmin: false, paywall: false }
 
- if (user.role === 'admin') {
- return { isExpired: false, daysLeft: null, planLabel: 'Admin', isAdmin: true }
- }
+  if (user.role === 'admin') {
+    return { isExpired: false, daysLeft: null, planLabel: 'Admin', isAdmin: true, paywall: false, canPay: false, status: 'complimentary' }
+  }
 
- const localUsers = JSON.parse(localStorage.getItem('local_users') || '[]')
- const localUser = localUsers.find((u) => u.email?.toLowerCase() === user.email?.toLowerCase())
- const subEndDateStr = localUser?.subscriptionEndDate || user?.subscriptionEndDate
+  const billing = user.billing || {}
+  const status = billing.status || user.subscriptionStatus || 'unpaid'
+  const paywall = status !== 'complimentary' && (billing.paywall === true || billing.allowed === false)
+  const end = billing.graceUntil || billing.currentPeriodEnd || user.subscriptionEndDate
+  const endDate = end ? new Date(end) : null
+  const diffDays = endDate && !Number.isNaN(endDate.getTime())
+    ? Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+    : null
 
- let endDate = subEndDateStr ? new Date(subEndDateStr) : null
- if (!endDate || isNaN(endDate.getTime())) {
- const joined = (localUser?.joinedAt || user?.joinedAt) ? new Date(localUser?.joinedAt || user?.joinedAt) : new Date()
- endDate = new Date(joined)
- endDate.setMonth(endDate.getMonth() + 6)
- }
+  const labels = {
+    complimentary: 'Complimentary',
+    active: 'PKR 7,000 / month',
+    past_due: 'Past due',
+    unpaid: 'Unpaid',
+    canceled: 'Canceled',
+  }
 
- const diffDays = Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+  const canPay = !['complimentary', 'active'].includes(status)
 
- return {
- isExpired: diffDays <= 0,
- daysLeft: diffDays > 0 ? diffDays : 0,
- planLabel: '6 Mo Plan',
- isAdmin: false,
- endDateStr: endDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }),
- }
+  return {
+    isExpired: paywall,
+    paywall,
+    canPay,
+    status,
+    daysLeft: status === 'complimentary' ? null : (diffDays != null && diffDays > 0 ? diffDays : 0),
+    planLabel: labels[status] || 'PKR 7,000 / month',
+    isAdmin: false,
+    endDateStr: endDate && !Number.isNaN(endDate.getTime())
+      ? endDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+      : '',
+    amountPkr: billing.amountPkr || 7000,
+  }
 }

@@ -9,10 +9,25 @@ import ResetPassword from '../../../components/ResetPassword/ResetPassword'
 import Complaints from '../../../components/Complaints/Complaints'
 import FavoritesPage from '../../../components/Favorites/FavoritesPage'
 import Results from '../../Results/Results'
-import { qrApi, scrapedChatsApi, isWhatsAppConnected } from '../../../api'
+import { qrApi, scrapedChatsApi, isWhatsAppConnected, billingApi } from '../../../api'
+import { getSubscriptionInfo } from '../../../utils/subscription'
 import propsyncLogo from '../../../assets/propsync-logo.png'
 
-const ExpiredSubscriptionOverlay = ({ user, subInfo }) => (
+const ExpiredSubscriptionOverlay = ({ user, subInfo, setToast }) => {
+ const [paying, setPaying] = useState(false)
+ const pay = async () => {
+  setPaying(true)
+  try {
+   const payload = await billingApi.checkout()
+   const url = payload?.data?.url || payload?.url
+   if (!url) throw new Error(payload?.message || 'Checkout is not ready yet')
+   window.location.href = url
+  } catch (err) {
+   setToast?.({ type: 'error', message: err.message || 'Could not start payment' })
+   setPaying(false)
+  }
+ }
+ return (
  <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
  <div className="w-20 h-20 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mb-6 shadow-inner text-rose-500">
  <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -21,12 +36,13 @@ const ExpiredSubscriptionOverlay = ({ user, subInfo }) => (
  </div>
 
  <h2 className="text-2xl font-black text-slate-900 dark:text-slate-100 mb-2">
- 6-Month Subscription Expired
+ Payment required
  </h2>
 
  <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mb-6 leading-relaxed">
- Your 6-Month WhatsApp Scraping access ended on <strong className="text-slate-700 dark:text-slate-200">{subInfo.endDateStr}</strong>.
- To continue scanning WhatsApp QR codes and scraping chat listings, please contact your Administrator to renew your subscription.
+ Your PropSync account is signed in, but search, WhatsApp, and chats stay locked until this month is paid
+ {subInfo.endDateStr ? <> (grace ended {subInfo.endDateStr})</> : null}.
+ Monthly plan is <strong className="text-slate-700 dark:text-slate-200">PKR 7,000</strong>.
  </p>
 
  <div className="bg-ps-surface border border-slate-200 dark:border-slate-700 rounded-2xl p-5 max-w-sm w-full mb-6 text-left space-y-2.5 text-xs shadow-sm">
@@ -36,25 +52,24 @@ const ExpiredSubscriptionOverlay = ({ user, subInfo }) => (
  </div>
  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
  <span>Plan Name:</span>
- <span className="font-bold text-slate-800 dark:text-slate-200">6 Months Scraping Plan</span>
+ <span className="font-bold text-slate-800 dark:text-slate-200">PKR 7,000 / month</span>
  </div>
  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
  <span>Access Status:</span>
- <span className="font-bold text-rose-500 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-900/50">Expired</span>
+ <span className="font-bold text-rose-500 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-900/50">{subInfo.status || 'Unpaid'}</span>
  </div>
  </div>
 
  <button
- onClick={() => setToast({ type: 'info', message: 'Please contact your system Administrator to extend or renew your subscription.' })}
- className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-xs hover:shadow-lg hover:shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer shadow-md flex items-center gap-2"
+ onClick={pay}
+ disabled={paying}
+ className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-xs hover:shadow-lg hover:shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer shadow-md flex items-center gap-2 disabled:opacity-60"
  >
- <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
- </svg>
- Contact Administrator for Renewal
+ {paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}
  </button>
  </div>
-)
+ )
+}
 
 const USER_NAV = [
  { id: 'search', label: 'Search Properties', icon: 'home' },
@@ -197,33 +212,20 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  const hasSearchResults = Boolean(committedFilters)
  const searchScrollRef = useRef(null)
 
- const getSubInfo = () => {
- if (!user) return { isExpired: false, daysLeft: 180, endDateStr: '' }
- if (user.role === 'admin') return { isExpired: false, daysLeft: 9999, endDateStr: 'Lifetime' }
-
- const localUsers = JSON.parse(localStorage.getItem('local_users') || '[]')
- const localUser = localUsers.find(u => u.email?.toLowerCase() === user.email?.toLowerCase())
-
- const subEndDateStr = localUser?.subscriptionEndDate || user?.subscriptionEndDate
-
- let endDate = subEndDateStr ? new Date(subEndDateStr) : null
- if (!endDate || isNaN(endDate.getTime())) {
- const joined = (localUser?.joinedAt || user?.joinedAt) ? new Date(localUser?.joinedAt || user?.joinedAt) : new Date()
- endDate = new Date(joined)
- endDate.setMonth(endDate.getMonth() + 6)
+ const subInfo = getSubscriptionInfo(user)
+ const [paying, setPaying] = useState(false)
+ const startPay = async () => {
+  setPaying(true)
+  try {
+   const payload = await billingApi.checkout()
+   const url = payload?.data?.url || payload?.url
+   if (!url) throw new Error(payload?.message || 'Checkout is not ready yet')
+   window.location.href = url
+  } catch (err) {
+   setToast?.({ type: 'error', message: err.message || 'Could not start payment' })
+   setPaying(false)
+  }
  }
-
- const diffDays = Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
- const isExpired = diffDays <= 0
-
- return {
- isExpired,
- daysLeft: diffDays > 0 ? diffDays : 0,
- endDateStr: endDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
- }
- }
-
- const subInfo = getSubInfo()
 
  useEffect(() => {
  localStorage.setItem('user_active_tab', activeTab)
@@ -257,6 +259,26 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  setShowFirstLoginPrompt(true)
  }
  }, [user])
+
+ useEffect(() => {
+  const applyBilling = (billing) => {
+   if (!billing) return
+   onUserUpdate?.((current) => current ? { ...current, billing } : current)
+  }
+  const onEvent = (event) => applyBilling(event.detail)
+  window.addEventListener('propsync-billing', onEvent)
+  billingApi.me().then((payload) => applyBilling(payload?.data || payload)).catch(() => {})
+  const params = new URLSearchParams(location.search || '')
+  if (params.get('billing') === 'success') {
+   billingApi.confirm({
+    tracker: params.get('tracker') || params.get('token') || '',
+    reference: params.get('order_id') || params.get('reference') || '',
+   }).then((payload) => applyBilling(payload?.data || payload))
+    .catch(() => billingApi.me().then((payload) => applyBilling(payload?.data || payload)))
+    .catch(() => {})
+  }
+  return () => window.removeEventListener('propsync-billing', onEvent)
+ }, [onUserUpdate, location.search])
 
  useEffect(() => {
  if (!user?.id || user?.role === 'admin' || subInfo.isExpired) return
@@ -347,6 +369,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  activeTab={activeTab}
  setActiveTab={setActiveTab}
  onSignOut={onSignOut}
+ onPay={subInfo.canPay ? startPay : undefined}
  navItems={USER_NAV}
  isAdmin={false}
  isOpen={sidebarOpen}
@@ -428,6 +451,21 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  </button>
  </div>
  )}
+ {subInfo.canPay && !subInfo.isExpired ? (
+ <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/40">
+  <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+   Unpaid account — {subInfo.daysLeft > 0 ? `${subInfo.daysLeft} day${subInfo.daysLeft === 1 ? '' : 's'} left to pay PKR 7,000` : 'Pay PKR 7,000 to keep access after the grace window'}.
+  </p>
+  <button
+   type="button"
+   onClick={startPay}
+   disabled={paying}
+   className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
+  >
+   {paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}
+  </button>
+ </div>
+ ) : null}
  <main
  ref={activeTab === 'search' ? searchScrollRef : undefined}
  className={`flex-1 min-h-0 ${
@@ -440,7 +478,10 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  : 'overflow-y-auto'
  }`}
  >
- {(activeTab === 'search' || hasSearchResults) && (
+ {subInfo.isExpired && activeTab !== 'resetPassword' ? (
+ <ExpiredSubscriptionOverlay user={user} subInfo={subInfo} setToast={setToast} />
+ ) : null}
+ {(activeTab === 'search' || hasSearchResults) && !subInfo.isExpired && (
  <div hidden={activeTab !== 'search'} className={activeTab === 'search' ? undefined : 'hidden'}>
  {activeTab === 'search' && (
  <div className={hasSearchResults ? 'w-full' : 'flex min-h-0 flex-1 flex-col'}>
@@ -472,13 +513,8 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <QRConnect onConnectionChange={setWhatsappConnected} />
  </section>
  )}
- {activeTab === 'connect' && subInfo.isExpired && (
- <ExpiredSubscriptionOverlay user={user} subInfo={subInfo} />
- )}
- {activeTab === 'scrapedChats' && (
- subInfo.isExpired
- ? <ExpiredSubscriptionOverlay user={user} subInfo={subInfo} />
- : <ScrapedChats setToast={setToast} onGoToConnect={() => setActiveTab('connect')} />
+ {activeTab === 'scrapedChats' && !subInfo.isExpired && (
+ <ScrapedChats setToast={setToast} onGoToConnect={() => setActiveTab('connect')} />
  )}
  {activeTab === 'resetPassword' && (
  <ResetPassword
@@ -487,13 +523,13 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  onPasswordChanged={handlePasswordChanged}
  />
  )}
- {activeTab === 'complaints' && (
+ {activeTab === 'complaints' && !subInfo.isExpired && (
  <Complaints user={user} setToast={setToast} />
  )}
- <section hidden={activeTab !== 'saved'} aria-label="Favorites" className={activeTab === 'saved' ? undefined : 'hidden'}>
+ <section hidden={activeTab !== 'saved' || subInfo.isExpired} aria-label="Favorites" className={activeTab === 'saved' && !subInfo.isExpired ? undefined : 'hidden'}>
  <FavoritesPage user={user} setToast={setToast} />
  </section>
- {activeTab === 'flaggedPrices' && (
+ {activeTab === 'flaggedPrices' && !subInfo.isExpired && (
  <Results
   embedded
   seedFilters={{ ...DEFAULT_FILTERS, priceFlagged: true, status: 'ALL', sortBy: 'Newest First' }}

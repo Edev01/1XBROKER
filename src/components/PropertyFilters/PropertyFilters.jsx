@@ -16,8 +16,6 @@ const PROPERTY_TYPES = {
   Requirement: [],
 }
 
-const LISTING_KINDS = ['All', 'Offers', 'Requirements']
-
 const AREA_UNITS = ['Sq. Ft.', 'Sq. Yd.', 'Kanal']
 const PURPOSE_TABS = ['Buy', 'Rent', 'All']
 
@@ -37,7 +35,6 @@ export const DEFAULT_FILTERS = {
   location: '',
   propertyType: 'All',
   propertySubType: '',
-  listingKind: 'All',
   priceFlagged: false,
   priceMin: '',
   priceMax: '',
@@ -213,12 +210,6 @@ const PropertyFilters = ({
           >
             <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 dark:border-slate-700">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <CustomDropdown
-                  label="Listing Kind"
-                  value={filters.listingKind || 'All'}
-                  options={LISTING_KINDS}
-                  onChange={(v) => set('listingKind', v)}
-                />
                 <PriceRangeDropdown
                   priceMin={filters.priceMin}
                   priceMax={filters.priceMax}

@@ -2,15 +2,30 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import CustomDropdown from '../ui/CustomDropdown'
 
-const formatPrice = (price, purpose, priceFormatted) => {
- if (priceFormatted && priceFormatted.trim()) return priceFormatted.trim()
- if (price === null || price === undefined || isNaN(price) || price <= 0) {
- return 'Price on Call'
+const formatPrice = (price, purpose, priceFormatted, asBudget = false) => {
+ let label = ''
+ if (priceFormatted && String(priceFormatted).trim()) {
+  label = String(priceFormatted).trim()
+ } else if (price === null || price === undefined || isNaN(price) || price <= 0) {
+  label = 'Price on Call'
+ } else if (purpose === 'Rent') {
+  label = `PKR ${price.toLocaleString()}/mo`
+ } else if (price >= 10000000) {
+  label = `PKR ${(price / 10000000).toFixed(2).replace(/\.?0+$/, '')} Cr`
+ } else if (price >= 100000) {
+  label = `PKR ${(price / 100000).toFixed(0)} Lac`
+ } else {
+  label = `PKR ${price.toLocaleString()}`
  }
- if (purpose === 'Rent') return `PKR ${price.toLocaleString()}/mo`
- if (price >= 10000000) return `PKR ${(price / 10000000).toFixed(2).replace(/\.?0+$/, '')} Cr`
- if (price >= 100000) return `PKR ${(price / 100000).toFixed(0)} Lac`
- return `PKR ${price.toLocaleString()}`
+ label = label.replace(/^@\s*/, '').trim()
+ if (!asBudget) return label
+ if (!label || /on\s+call/i.test(label)) return 'Budget on Call'
+ const amount = label
+  .replace(/^(budget|demand|price|pkr)\s+/i, '')
+  .replace(/^@\s*/, '')
+  .trim()
+ if (!amount) return 'Budget on Call'
+ return `Budget ${amount}`
 }
 
 const formatDate = iso => {
@@ -105,6 +120,7 @@ const PropertyModal = ({
  onSaveComment,
  onDeleteComment,
  onRefreshComments,
+ asBudget = false,
 }) => {
  const [showFullMessage, setShowFullMessage] = useState(false)
  const [noteDraft, setNoteDraft] = useState('')
@@ -327,12 +343,12 @@ const PropertyModal = ({
  <div className="grid grid-cols-2 gap-2 lg:grid-cols-12 lg:gap-2.5">
  {/* Compact price + top facts grid (sector sits in the right grid) */}
  <div className="col-span-2 flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl bg-emerald-600 px-4 py-3.5 text-white lg:col-span-3 lg:row-span-2 lg:min-h-0 lg:py-4">
- <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-100">Demand Price</p>
+ <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-100">{asBudget ? 'Budget' : 'Demand Price'}</p>
  <p
  className="mt-2 break-words text-xl font-extrabold leading-snug tracking-tight lg:mt-3 lg:text-2xl"
- title={formatPrice(property.price, property.purpose, property.priceFormatted)}
+ title={formatPrice(property.price, property.purpose, property.priceFormatted, asBudget)}
  >
- {formatPrice(property.price, property.purpose, property.priceFormatted)}
+ {formatPrice(property.price, property.purpose, property.priceFormatted, asBudget)}
  </p>
  </div>
 

@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useState, useEffect, useMemo, useRef, memo, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../components/PropertyFilters/PropertyFilters'
 import { CardSkeleton } from '../../components/Skeleton/Skeleton'
@@ -327,7 +327,9 @@ const normalizeFilterProperty = (item, index) => {
  intent: item.intent || '',
  category: item.category || '',
  status: item.propertyStatus || item.property_status || item.status || 'AVAILABLE',
+ placeTags: Array.isArray(item.place_tags || item.placeTags) ? (item.place_tags || item.placeTags) : [],
  listingKind: item.listing_kind || item.listingKind || '',
+ listingExcerpt: item.listing_excerpt || item.listingExcerpt || '',
  priceFlagged: Boolean(item.price_flagged),
  similarityScore: item.similarity_score,
  seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
@@ -385,7 +387,9 @@ const normalizeMLResult = (item, index) => {
  intent: item.intent || '',
  category: item.category || '',
  status: item.property_status || item.propertyStatus || item.status || item.listing_status || item.listingStatus || 'AVAILABLE',
+ placeTags: Array.isArray(item.place_tags || item.placeTags) ? (item.place_tags || item.placeTags) : [],
  listingKind: item.listing_kind || item.listingKind || '',
+ listingExcerpt: item.listing_excerpt || item.listingExcerpt || '',
  priceFlagged: Boolean(item.price_flagged),
  similarityScore: item.similarity_score,
  seqInChat: item.seqInChat ?? item.seq_in_chat ?? null,
@@ -395,15 +399,30 @@ const normalizeMLResult = (item, index) => {
  }
 }
 
-const formatPrice = (price, purpose, priceFormatted) => {
- if (priceFormatted && priceFormatted.trim()) return priceFormatted.trim()
- if (price === null || price === undefined || isNaN(price) || price <= 0) {
- return 'Price on Call'
+const formatPrice = (price, purpose, priceFormatted, asBudget = false) => {
+ let label = ''
+ if (priceFormatted && String(priceFormatted).trim()) {
+  label = String(priceFormatted).trim()
+ } else if (price === null || price === undefined || isNaN(price) || price <= 0) {
+  label = 'Price on Call'
+ } else if (purpose === 'Rent') {
+  label = `PKR ${price.toLocaleString()}/mo`
+ } else if (price >= 10000000) {
+  label = `PKR ${(price / 10000000).toFixed(2).replace(/\.?0+$/, '')} Cr`
+ } else if (price >= 100000) {
+  label = `PKR ${(price / 100000).toFixed(0)} Lac`
+ } else {
+  label = `PKR ${price.toLocaleString()}`
  }
- if (purpose === 'Rent') return `PKR ${price.toLocaleString()}/mo`
- if (price >= 10000000) return `PKR ${(price / 10000000).toFixed(2).replace(/\.?0+$/, '')} Cr`
- if (price >= 100000) return `PKR ${(price / 100000).toFixed(0)} Lac`
- return `PKR ${price.toLocaleString()}`
+ label = label.replace(/^@\s*/, '').trim()
+ if (!asBudget) return label
+ if (!label || /on\s+call/i.test(label)) return 'Budget on Call'
+ const amount = label
+  .replace(/^(budget|demand|price|pkr)\s+/i, '')
+  .replace(/^@\s*/, '')
+  .trim()
+ if (!amount) return 'Budget on Call'
+ return `Budget ${amount}`
 }
 
 const formatDate = iso => {
@@ -497,7 +516,7 @@ const PropertyStatusSelect = ({ value, options, disabled, onChange, className = 
 )
 const SOLD_RIBBON_TEXT = 'Sold · Sold · Sold · Sold · Sold · Sold · '
 
-const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite }) => {
+const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, asBudget = false }) => {
  const status = String(p.status || '').toUpperCase()
  const isSold = status === 'SOLD'
  const isOnHold = status === 'ON_HOLD'
@@ -579,7 +598,7 @@ const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite })
  {p.location}{p.city ? `, ${p.city}` : ''}
  </p>
  <p className="mb-2 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
- {formatPrice(p.price, p.purpose, p.priceFormatted)}
+ {formatPrice(p.price, p.purpose, p.priceFormatted, asBudget)}
  </p>
  {/* Area pill hidden on closed cards — subtype (Shop etc.) kept when present */}
  <div className="mb-3 flex flex-wrap gap-1">
@@ -1071,6 +1090,120 @@ const matchesSubType = (property, subType) => {
  return keywords.some(kw => textToSearch.includes(kw))
 }
 
+function areaNameMatches(a, b) {
+ return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
+}
+
+function maskNonInventoryRequired(text) {
+ return String(text || '')
+  .replace(/\btenant\s+profile\s+required\b/gi, ' ')
+  .replace(/\b(?:buyer|client|customer)?\s*profile\s+required\b/gi, ' ')
+  .replace(/\b(?:confirm\s+|close\s+)?offers?\s+(?:is\s+)?(?:required|reqs?)\b/gi, ' ')
+  .replace(/\bcomm[a-z]*\s+(?:is\s+)?required\b/gi, ' ')
+  .replace(/\b(?:percentage|percent|covering|renovation|renovations)\s+(?:is\s+)?required\b/gi, ' ')
+  .replace(/\brequired\s+(?:comm[a-z]*|percentage|percent|covering|renovation|renovations|profile|offer|quote)\b/gi, ' ')
+  .replace(/\brequired\s+well\s+m\w*/gi, ' ')
+  .replace(/\bwell\s+m[ae]nt\w*\s+required\b/gi, ' ')
+  .replace(/\brequired\s+to\s+(?:build|construct)\b/gi, ' ')
+  .replace(/\bstreet\s+required\b/gi, ' ')
+  .replace(/\bquote\s+required\b/gi, ' ')
+  .replace(/\brequired\s+\d+(?:\.\d+)?\s*%?\s*(?:white|black)\s*money\b/gi, ' ')
+  .replace(/\b\d+(?:\.\d+)?\s*%\s*(?:white|black)?\s*(?:money\s+)?required\b/gi, ' ')
+  .replace(/\b(?:white|black)\s*money\s+required\b/gi, ' ')
+  .replace(/\bpercentage\s*%?\s*required\b/gi, ' ')
+  .replace(/%\s*required\b/gi, ' ')
+}
+
+function isRequirementCard(item) {
+ const raw = String(item.listingExcerpt || '').trim() || String(item.summary || '').trim()
+ const text = maskNonInventoryRequired(raw)
+ if (/\b(?:buyers?|clients?|investors?|tenants?|customers?)\s+(?:required|wanted|needed)\b|\b(?:looking\s+for|need)\s+(?:serious\s+)?(?:buyers?|clients?|investors?|tenants?)\b/i.test(text)) {
+  return false
+ }
+ return /\b(?:reqs?|req\.|required|requirements?|chahiye|want(?:s|ed)?\s+to\s+(?:buy|purchase|rent)|looking\s+to\s+(?:buy|purchase|rent))\b/i.test(text)
+}
+
+function listingMatchesGoogleArea(item, area) {
+ const needle = String(area || '')
+  .toLowerCase()
+  .replace(/[–—]/g, '-')
+  .replace(/\s+/g, ' ')
+  .trim()
+ if (!needle) return true
+ const hay = [
+  item.location,
+  item.areaName,
+  item.vicinity,
+  item.city,
+  item.title,
+  item.summary,
+  item.description,
+  ...(Array.isArray(item.placeTags) ? item.placeTags : []),
+ ]
+  .filter(Boolean)
+  .join(' ')
+  .toLowerCase()
+  .replace(/[–—]/g, '-')
+ if (hay.includes(needle)) return true
+ const compact = needle.replace(/\s+(area|commercial|society|block)$/i, '').trim()
+ return compact.length >= 4 && hay.includes(compact)
+}
+
+function PhaseAreaChips({ areas, selected, onSelect, className = '' }) {
+ const wrapRef = useRef(null)
+ const [expanded, setExpanded] = useState(false)
+ const [overflows, setOverflows] = useState(false)
+
+ useLayoutEffect(() => {
+  const el = wrapRef.current
+  if (!el) return
+  if (expanded) return
+  setOverflows(el.scrollHeight > el.clientHeight + 2)
+ }, [areas, expanded])
+
+ useEffect(() => {
+  setExpanded(false)
+ }, [areas])
+
+ if (!Array.isArray(areas) || areas.length === 0) return null
+ return (
+  <div>
+   <div
+    ref={wrapRef}
+    className={`${className} ${expanded ? '' : 'max-h-[3.4rem] overflow-hidden'}`}
+   >
+    {areas.map((area) => {
+     const active = areaNameMatches(selected, area)
+     return (
+      <button
+       key={area}
+       type="button"
+       title={active ? `Clear ${area} filter` : `Show ${area} only`}
+       onClick={() => onSelect(area)}
+       className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+        active
+         ? 'border-blue-600 bg-blue-600 text-white shadow-sm dark:border-blue-500 dark:bg-blue-500'
+         : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-blue-400 dark:hover:text-blue-300'
+       }`}
+      >
+       {area}
+      </button>
+     )
+    })}
+   </div>
+   {overflows && (
+    <button
+     type="button"
+     onClick={() => setExpanded((open) => !open)}
+     className="mt-1 text-[11px] font-bold text-blue-600 hover:underline dark:text-blue-400"
+    >
+     {expanded ? 'See less' : 'See more'}
+    </button>
+   )}
+  </div>
+ )
+}
+
 // 🏠 Main Results Page (also embeddable under dashboard search)
 const Results = ({
  user,
@@ -1094,6 +1227,7 @@ const Results = ({
  }
 
  const [committed, setCommitted] = useState(initialFilters)
+ const requirementOnly = String(committed.propertyType || '') === 'Requirement'
  const [draftFilters, setDraftFilters] = useState(initialFilters)
  // Frontend-only view filters over already-loaded API results (not sent to backend)
  const [viewStatus, setViewStatus] = useState('ALL')
@@ -1120,6 +1254,7 @@ const Results = ({
  const [results, setResults] = useState([])
  const [resultTotal, setResultTotal] = useState(null)
  const [phaseAreas, setPhaseAreas] = useState([])
+ const [selectedPhaseArea, setSelectedPhaseArea] = useState('')
  const [error, setError] = useState('')
  const [currentPage, setCurrentPage] = useState(1)
  const [selectedProperty, setSelectedProperty] = useState(null)
@@ -1356,7 +1491,7 @@ const Results = ({
  setLoading(true)
  setLoadingMore(false)
  setError('')
- setPhaseAreas([])
+ setSelectedPhaseArea('')
  setCurrentPage(1)
  setShowSearchAnim(true)
  const animTimer = setTimeout(() => setShowSearchAnim(false), SEARCH_ANIM_MS)
@@ -1441,8 +1576,9 @@ const Results = ({
       firstBatch.length
     ) || firstBatch.length
 
-   const areas = firstRes?.phaseAreas || firstRes?.data?.phaseAreas || []
-   setPhaseAreas(Array.isArray(areas) ? areas.filter((name) => String(name || '').trim()) : [])
+   const areas = (firstRes?.phaseAreas || firstRes?.data?.phaseAreas || [])
+    .filter((name) => String(name || '').trim())
+   setPhaseAreas(areas)
    setResults(firstBatch)
    setResultTotal(total)
    setLoading(false)
@@ -1497,12 +1633,19 @@ const Results = ({
 
  // Always newest-first for the results list (no client refine / sort UI)
  const filteredResults = useMemo(() => {
+ const list = Array.isArray(results) ? results : []
  const statusKey = String(viewStatus || 'ALL').toUpperCase()
- const scoped = statusKey === 'ALL'
-  ? results
-  : results.filter((item) => String(item.status || 'AVAILABLE').toUpperCase() === statusKey)
+ const statusScoped = statusKey === 'ALL'
+  ? list
+  : list.filter((item) => item && String(item.status || 'AVAILABLE').toUpperCase() === statusKey)
+ const kindScoped = requirementOnly
+  ? statusScoped.filter((item) => item && isRequirementCard(item))
+  : statusScoped
+ const scoped = selectedPhaseArea
+  ? kindScoped.filter((item) => listingMatchesGoogleArea(item, selectedPhaseArea))
+  : kindScoped
  return sortResults(scoped, viewSortBy || 'Newest First')
- }, [results, viewStatus, viewSortBy])
+ }, [results, viewStatus, viewSortBy, selectedPhaseArea, requirementOnly])
 
  // 📄 Pagination — use loaded results length (backend now returns full match set)
  const displayTotal = filteredResults.length
@@ -1558,6 +1701,11 @@ const Results = ({
  } catch (_) {}
  }
 
+ const handlePhaseAreaClick = (area) => {
+  setSelectedPhaseArea((prev) => (areaNameMatches(prev, area) ? '' : area))
+  setCurrentPage(1)
+ }
+
  const resultsBody = (
  <div className={`mx-auto w-full max-w-[1600px] ${embedded ? 'px-3 pb-8 pt-3 sm:px-5 sm:pt-4' : 'p-4 sm:p-5'}`}>
  {error && (
@@ -1603,6 +1751,7 @@ const Results = ({
  onSelect={setSelectedProperty}
  favorited={Boolean(p.isFavourite)}
  onToggleFavorite={handleToggleFavorite}
+ asBudget={requirementOnly}
  />
  ))}
  </div>
@@ -1640,28 +1789,12 @@ const Results = ({
  ? 'Searching…'
  : `${displayTotal.toLocaleString()} result${displayTotal === 1 ? '' : 's'}`}
  </p>
- {phaseAreas.length > 0 && !loading && !showSearchAnim && (
- <div className="mt-1.5 flex flex-wrap gap-1.5">
- {phaseAreas.map((area) => {
-  const active = String(committed.location || '').toLowerCase() === String(area).toLowerCase()
-  return (
-   <button
-    key={area}
-    type="button"
-    title={`Show ${area} only`}
-    onClick={() => handleResearch({ ...committed, location: area })}
-    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
-     active
-      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-      : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
-    }`}
-   >
-    {area}
-   </button>
-  )
- })}
- </div>
- )}
+ <PhaseAreaChips
+  areas={phaseAreas}
+  selected={selectedPhaseArea}
+  onSelect={handlePhaseAreaClick}
+  className="mt-1.5 flex flex-wrap gap-1.5"
+ />
  </div>
  <div className="flex flex-wrap items-center gap-2">
  <select
@@ -1713,6 +1846,7 @@ const Results = ({
  onSaveComment={handleSaveComment}
  onDeleteComment={handleDeleteComment}
  onRefreshComments={handleRefreshComments}
+ asBudget={requirementOnly}
  />
  </div>
  )
@@ -1751,28 +1885,12 @@ const Results = ({
  setCurrentPage(1)
  }}
  />
- {phaseAreas.length > 0 && (
- <div className="flex flex-wrap gap-1.5 border-b border-slate-200/70 px-3 py-2 sm:px-5 dark:border-slate-700">
- {phaseAreas.map((area) => {
-  const active = String(committed.location || '').toLowerCase() === String(area).toLowerCase()
-  return (
-   <button
-    key={area}
-    type="button"
-    title={`Show ${area} only`}
-    onClick={() => handleResearch({ ...committed, location: area })}
-    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
-     active
-      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-      : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
-    }`}
-   >
-    {area}
-   </button>
-  )
- })}
- </div>
- )}
+ <PhaseAreaChips
+  areas={phaseAreas}
+  selected={selectedPhaseArea}
+  onSelect={handlePhaseAreaClick}
+  className="flex flex-wrap gap-1.5 border-b border-slate-200/70 px-3 py-2 sm:px-5 dark:border-slate-700"
+ />
 
  {resultsMain}
 
@@ -1807,6 +1925,7 @@ const Results = ({
  onSaveComment={handleSaveComment}
  onDeleteComment={handleDeleteComment}
  onRefreshComments={handleRefreshComments}
+ asBudget={requirementOnly}
  />
  </div>
  )

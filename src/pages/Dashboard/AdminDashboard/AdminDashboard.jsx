@@ -4,8 +4,11 @@ import QRConnect from '../../../components/QRConnect/QRConnect'
 import SkeletonLoading from '../../../components/SkeletonLoading/SkeletonLoading'
 import CustomDropdown from '../../../components/ui/CustomDropdown'
 import Complaints from '../../../components/Complaints/Complaints'
-import { API_ENDPOINTS } from '../../../api'
+import { API_ENDPOINTS, adminApi } from '../../../api'
 import propsyncLogo from '../../../assets/propsync-logo.png'
+import AdminUserDetail from './AdminUserDetail'
+import ApiHitsRangeBar from '../../../components/ApiHitsRangeBar/ApiHitsRangeBar'
+import { monthStartYmd, pktYmd, usageOptsFromRange } from '../../../utils/apiHitsRange'
 
 const ADMIN_PAGE_WRAP = 'mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32'
 const ADMIN_CARD = 'bg-ps-surface rounded-2xl border border-ps shadow-sm dark:border-slate-700'
@@ -14,6 +17,7 @@ const ADMIN_CARD = 'bg-ps-surface rounded-2xl border border-ps shadow-sm dark:bo
 const ADMIN_NAV = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'users', label: 'Users', icon: 'users' },
+  { id: 'apiHits', label: 'API Hits', icon: 'flag' },
   { id: 'createUser', label: 'Create User', icon: 'userPlus' },
   { id: 'complaints', label: 'Complaints', icon: 'complain' },
 ]
@@ -316,8 +320,11 @@ const UsersOnboardingChart = ({ users = [], theme }) => {
   )
 }
 
-const AdminOverview = ({ users = [], theme, setActiveTab }) => {
+const AdminOverview = ({ users = [], theme, setActiveTab, usage }) => {
   const totalUsers = users.length
+  const totalMessages = users.reduce((sum, u) => sum + Number(u.messageCount || 0), 0)
+  const totalNormalized = users.reduce((sum, u) => sum + Number(u.normalizedCount || 0), 0)
+  const totalHits = users.reduce((sum, u) => sum + Number(u.apiHits || 0), 0)
 
   return (
     <div className={ADMIN_PAGE_WRAP}>
@@ -325,15 +332,33 @@ const AdminOverview = ({ users = [], theme, setActiveTab }) => {
         <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">Admin Overview</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Platform statistics and management</p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-        <StatCard 
-          label="Total Users" 
-          value={totalUsers} 
-          sub="Registered users" 
-          color="text-blue-600" 
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard
+          label="Total Users"
+          value={totalUsers}
+          sub="Registered users"
+          color="text-blue-600"
           onClick={() => setActiveTab && setActiveTab('users')}
         />
-        <StatCard label="WhatsApp Groups" value="12" sub="All connected" color="text-amber-600" />
+        <StatCard
+          label="Messages"
+          value={totalMessages.toLocaleString('en-US')}
+          sub="All scraped rows"
+          color="text-purple-600"
+        />
+        <StatCard
+          label="Normalized"
+          value={totalNormalized.toLocaleString('en-US')}
+          sub="Messages with extract rows"
+          color="text-emerald-600"
+        />
+        <StatCard
+          label="OpenAI hits"
+          value={(usage?.allTime ?? totalHits).toLocaleString('en-US')}
+          sub={`${(usage?.currentMonth || 0).toLocaleString('en-US')} this month (${usage?.currentMonthLabel || 'PKT'})`}
+          color="text-amber-600"
+          onClick={() => setActiveTab && setActiveTab('apiHits')}
+        />
       </div>
 
       {/* Users Onboarding Chart */}
@@ -343,14 +368,113 @@ const AdminOverview = ({ users = [], theme, setActiveTab }) => {
     </div>
   )
 }
-const AdminUsersPanel = ({ users = [], setActiveTab, onRenewSubscription }) => {
+
+const HitsTable = ({ rows, empty, firstCol = 'Month' }) => (
+  <div className={`${ADMIN_CARD} overflow-hidden`}>
+    <div className="overflow-x-auto">
+      <table className="w-full text-left">
+        <thead>
+          <tr className="bg-slate-50 dark:bg-slate-700/40 border-b border-slate-200 dark:border-slate-700">
+            <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">{firstCol}</th>
+            <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 text-right">Hits</th>
+            <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 text-right">Successful</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
+          {(rows || []).map((row) => (
+            <tr key={row.key || `${row.year}-${row.month}` || row.label}>
+              <td className="px-6 py-3 text-sm font-semibold text-slate-800 dark:text-slate-200">{row.label}</td>
+              <td className="px-6 py-3 text-sm font-bold text-right">{Number(row.hits || 0).toLocaleString('en-US')}</td>
+              <td className="px-6 py-3 text-sm text-right text-slate-500">{Number(row.ok || 0).toLocaleString('en-US')}</td>
+            </tr>
+          ))}
+          {!(rows || []).length ? (
+            <tr>
+              <td colSpan={3} className="px-6 py-8 text-center text-sm text-slate-400">{empty}</td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  </div>
+)
+
+const AdminApiHitsPanel = ({ users = [] }) => {
+  const [preset, setPreset] = useState('month')
+  const [from, setFrom] = useState(monthStartYmd())
+  const [to, setTo] = useState(pktYmd())
+  const [userId, setUserId] = useState('all')
+  const [usage, setUsage] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      setLoading(true)
+      setError('')
+      try {
+        const payload = await adminApi.getUsage(usageOptsFromRange({ preset, from, to, userId }))
+        if (!cancelled) setUsage(payload?.data || payload)
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'Failed to load API hits')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [preset, from, to, userId])
+
+  const rangeRows = usage?.byPeriod || []
+  const showRangeTable = usage?.custom || usage?.grain === 'day'
+
+  return (
+    <div className={`${ADMIN_PAGE_WRAP} space-y-6`}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">API Hits</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">OpenAI normalization calls overall or for one user (PKT)</p>
+        </div>
+        <ApiHitsRangeBar
+          preset={preset}
+          onPreset={setPreset}
+          from={from}
+          to={to}
+          onFrom={setFrom}
+          onTo={setTo}
+          userId={userId}
+          onUserId={setUserId}
+          users={users}
+        />
+      </div>
+      {error ? <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div> : null}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard label="Selected range" value={loading ? '…' : Number(usage?.hits || 0).toLocaleString('en-US')} sub={usage?.rangeLabel || usage?.monthLabel || '—'} color="text-emerald-600" />
+        <StatCard label="Current month" value={loading ? '…' : Number(usage?.currentMonth || 0).toLocaleString('en-US')} sub={usage?.currentMonthLabel || 'PKT'} color="text-blue-600" />
+        <StatCard label="All time" value={loading ? '…' : Number(usage?.allTime || 0).toLocaleString('en-US')} sub="Every recorded OpenAI hit" color="text-amber-600" />
+      </div>
+      {showRangeTable ? (
+        <div>
+          <h2 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">In this range</h2>
+          <HitsTable rows={loading ? [] : rangeRows} empty="No API hits in this range." firstCol={usage?.grain === 'day' ? 'Day' : 'Month'} />
+        </div>
+      ) : null}
+      <div>
+        <h2 className="mb-2 text-sm font-extrabold text-slate-900 dark:text-slate-100">Recent months</h2>
+        <HitsTable rows={loading ? [] : (usage?.byMonth || [])} empty="No API hits recorded yet." />
+      </div>
+    </div>
+  )
+}
+const AdminUsersPanel = ({ users = [], setActiveTab, onBillingAction, onSelectUser }) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 
-  const filteredUsers = users.filter(u => 
-    u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    u.email.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredUsers = users.filter(u =>
+    String(u.fullName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(u.email || '').toLowerCase().includes(searchTerm.toLowerCase())
   )
 
   // Reset to first page when search query changes
@@ -428,30 +552,31 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onRenewSubscription }) => {
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">User</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Email Address</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Role</th>
-                    <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Subscription</th>
+                    <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Billing</th>
+                    <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Messages</th>
+                    <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Normalized</th>
+                    <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">API hits</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Joined Date</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
                   {paginatedUsers.map((u, i) => {
-                    let endDate = u.subscriptionEndDate ? new Date(u.subscriptionEndDate) : null
-                    if (!endDate || isNaN(endDate.getTime())) {
-                      const joined = u.joinedAt ? new Date(u.joinedAt) : new Date()
-                      endDate = new Date(joined)
-                      endDate.setMonth(endDate.getMonth() + 6)
-                    }
-                    const diffDays = Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-                    const isExpired = diffDays <= 0
+                    const status = String(u.billingStatus || u.subscriptionStatus || 'unpaid').toLowerCase()
+                    const paid = status === 'complimentary' || status === 'active'
 
                     return (
-                      <tr key={i} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
+                      <tr
+                        key={u.id || u.email || i}
+                        onClick={() => u.id && onSelectUser && onSelectUser(u.id)}
+                        className={`hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors ${u.id ? 'cursor-pointer' : ''}`}
+                      >
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center justify-center">
-                              {u.fullName.charAt(0).toUpperCase()}
+                              {(u.fullName || u.email || 'U').charAt(0).toUpperCase()}
                             </div>
-                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{u.fullName}</span>
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{u.fullName || 'User'}</span>
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300 font-mono">{u.email}</td>
@@ -467,32 +592,31 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onRenewSubscription }) => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           {u.role === 'admin' ? (
                             <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/50">
-                              👑 Lifetime Admin
+                              Complimentary
                             </span>
                           ) : (
                             <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1.5 ${
-                              isExpired
-                                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50'
-                                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50'
+                              paid
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/50'
+                                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50'
                             }`}>
-                              <span className={`w-1.5 h-1.5 rounded-full ${isExpired ? 'bg-rose-500' : 'bg-emerald-500 animate-pulse'}`} />
-                              {isExpired ? 'Expired' : `6-Mo Active • ${diffDays}d left`}
+                              <span className={`w-1.5 h-1.5 rounded-full ${paid ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+                              {status === 'complimentary' ? 'Complimentary' : status === 'active' ? 'Paid' : status.replace('_', ' ')}
                             </span>
                           )}
                         </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-slate-700 dark:text-slate-200">{Number(u.messageCount || 0).toLocaleString('en-US')}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-emerald-700 dark:text-emerald-400">{Number(u.normalizedCount || 0).toLocaleString('en-US')}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-amber-700 dark:text-amber-400">{Number(u.apiHits || 0).toLocaleString('en-US')}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-400 dark:text-slate-500">{formatJoinDate(u.joinedAt)}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-xs text-right">
-                          {u.role !== 'admin' && (
-                            <button
-                              type="button"
-                              onClick={() => onRenewSubscription && onRenewSubscription(u.email)}
-                              className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition-all shadow-sm cursor-pointer inline-flex items-center gap-1"
-                            >
-                              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                              </svg>
-                              Renew (+6 Mo)
-                            </button>
+                          {u.role !== 'admin' && u.id && (
+                            <div className="inline-flex flex-wrap justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                              <button type="button" onClick={() => onBillingAction(u.id, 'complimentary')} className="px-2 py-1 text-[10px] font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Free</button>
+                              <button type="button" onClick={() => onBillingAction(u.id, 'mark_paid')} className="px-2 py-1 text-[10px] font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white">Paid</button>
+                              <button type="button" onClick={() => onBillingAction(u.id, 'unpaid')} className="px-2 py-1 text-[10px] font-bold rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400">Unpaid</button>
+                              <button type="button" onClick={() => onBillingAction(u.id, 'cancel')} className="px-2 py-1 text-[10px] font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-500">Cancel</button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -675,7 +799,7 @@ const AdminCreateUserPanel = ({ setToast, onUserCreated }) => {
         if (response.ok) {
           setIsLoading(false)
           if (setToast) {
-            setToast({ type: 'success', message: `User ${formData.fullName || formData.email} created with a 6-Month Subscription!` })
+            setToast({ type: 'success', message: `User ${formData.fullName || formData.email} created. First 10 days to pay PKR 7,000 / month.` })
           }
 
           setFormData({
@@ -924,6 +1048,8 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [users, setUsers] = useState([])
   const [tabLoading, setTabLoading] = useState(true)
+  const [selectedUserId, setSelectedUserId] = useState(null)
+  const [overviewUsage, setOverviewUsage] = useState(null)
 
   useEffect(() => {
     localStorage.setItem('admin_active_tab', activeTab)
@@ -932,31 +1058,32 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
   const fetchUsers = async () => {
     let apiUsers = []
     try {
-      const token = localStorage.getItem('authToken')
-      const headers = {
-        'Content-Type': 'application/json',
-        'bypass-tunnel-reminder': 'true'
-      }
-      if (token) headers['Authorization'] = `Bearer ${token}`
+      const json = await adminApi.listUsers()
+      const list = Array.isArray(json) ? json
+        : Array.isArray(json.users) ? json.users
+        : Array.isArray(json.data) ? json.data
+        : []
 
-      const res = await fetch(API_ENDPOINTS.users, { headers })
-      if (res.ok) {
-        const json = await res.json()
-        const list = Array.isArray(json) ? json
-          : Array.isArray(json.users) ? json.users
-          : Array.isArray(json.data) ? json.data
-          : []
-
-        apiUsers = list.map(u => ({
-          fullName: u.fullName || u.name || u.username || u.email?.split('@')[0] || 'User',
-          email: u.email || '',
-          role: u.role || 'user',
-          joinedAt: u.joinedAt || u.createdAt || u.created_at || new Date().toISOString(),
-          subscriptionStatus: u.subscriptionStatus || 'active',
-          subscriptionStartDate: u.subscriptionStartDate,
-          subscriptionEndDate: u.subscriptionEndDate
-        }))
-      }
+      apiUsers = list.map(u => ({
+        id: u.id,
+        fullName: u.fullName || u.name || u.username || u.email?.split('@')[0] || 'User',
+        email: u.email || '',
+        role: u.role || 'user',
+        phone: u.phone_number || u.phone || '',
+        joinedAt: u.joinedAt || u.createdAt || u.created_at || new Date().toISOString(),
+        messageCount: Number(u.message_count || 0),
+        normalizedCount: Number(u.normalized_count || 0),
+        listingCount: Number(u.listing_count || 0),
+        apiHits: Number(u.api_hits || 0),
+        chatCount: Number(u.chat_count || 0),
+        monitoredChats: Number(u.monitored_chats || 0),
+        subscriptionStatus: u.billing_status || u.subscriptionStatus || 'unpaid',
+        billingStatus: u.billing_status || u.subscriptionStatus || 'unpaid',
+        subscriptionStartDate: u.subscriptionStartDate,
+        subscriptionEndDate: u.current_period_end || u.grace_until || u.subscriptionEndDate,
+        lastPaidAt: u.last_paid_at,
+        graceUntil: u.grace_until
+      }))
     } catch (err) {
       console.warn('Failed to fetch users from API:', err.message)
     }
@@ -994,43 +1121,24 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
     setUsers(combined)
   }
 
-  const handleRenewSubscription = (targetEmail) => {
-    const localUsers = JSON.parse(localStorage.getItem('local_users') || '[]')
-    const idx = localUsers.findIndex(u => u.email?.toLowerCase() === targetEmail?.toLowerCase())
-    
-    let targetUser = idx !== -1 ? localUsers[idx] : users.find(u => u.email?.toLowerCase() === targetEmail?.toLowerCase())
-    if (!targetUser) return
-
-    let currentEnd = targetUser.subscriptionEndDate ? new Date(targetUser.subscriptionEndDate) : new Date()
-    if (isNaN(currentEnd.getTime()) || currentEnd < new Date()) {
-      currentEnd = new Date()
+  const handleBillingAction = async (userId, action) => {
+    try {
+      await adminApi.setBilling(userId, action)
+      if (setToast) {
+        setToast({ type: 'success', message: `Billing updated (${action.replace('_', ' ')})` })
+      }
+      fetchUsers()
+    } catch (err) {
+      if (setToast) setToast({ type: 'error', message: err.message || 'Billing update failed' })
     }
-    const newEnd = new Date(currentEnd)
-    newEnd.setMonth(newEnd.getMonth() + 6)
-
-    const updatedUser = {
-      ...targetUser,
-      subscriptionStatus: 'active',
-      subscriptionStartDate: new Date().toISOString(),
-      subscriptionEndDate: newEnd.toISOString()
-    }
-
-    if (idx !== -1) {
-      localUsers[idx] = updatedUser
-    } else {
-      localUsers.push(updatedUser)
-    }
-
-    localStorage.setItem('local_users', JSON.stringify(localUsers))
-    if (setToast) {
-      setToast({ type: 'success', message: `Subscription for ${targetUser.fullName || targetUser.email} renewed for +6 Months!` })
-    }
-    fetchUsers()
   }
 
   // Fetch users from API & LocalStorage
   useEffect(() => {
     fetchUsers()
+    adminApi.getUsage({ all: true }).then((payload) => {
+      setOverviewUsage(payload?.data || payload)
+    }).catch(() => {})
   }, [])
 
   return (
@@ -1038,7 +1146,10 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
       <Sidebar
         user={user}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(id) => {
+          setActiveTab(id)
+          setSelectedUserId(null)
+        }}
         onSignOut={onSignOut}
         navItems={ADMIN_NAV}
         isAdmin
@@ -1067,9 +1178,21 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
           </button>
         </header>
         <main className="flex-1 overflow-y-auto">
-          {activeTab === 'overview' && <AdminOverview users={users} theme={theme} setActiveTab={setActiveTab} />}
+          {activeTab === 'overview' && <AdminOverview users={users} theme={theme} setActiveTab={setActiveTab} usage={overviewUsage} />}
           {activeTab === 'connect' && <QRConnect />}
-          {activeTab === 'users' && <AdminUsersPanel users={users} setActiveTab={setActiveTab} onRenewSubscription={handleRenewSubscription} />}
+          {activeTab === 'users' && (
+            selectedUserId
+              ? <AdminUserDetail userId={selectedUserId} onBack={() => setSelectedUserId(null)} />
+              : (
+                <AdminUsersPanel
+                  users={users}
+                  setActiveTab={setActiveTab}
+                  onBillingAction={handleBillingAction}
+                  onSelectUser={setSelectedUserId}
+                />
+              )
+          )}
+          {activeTab === 'apiHits' && <AdminApiHitsPanel users={users} />}
           {activeTab === 'createUser' && <AdminCreateUserPanel setToast={setToast} onUserCreated={fetchUsers} />}
           {activeTab === 'complaints' && <Complaints user={user} setToast={setToast} isAdmin />}
         </main>

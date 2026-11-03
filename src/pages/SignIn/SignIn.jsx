@@ -90,6 +90,7 @@ const SignIn = ({ setAuthUser, setToast }) => {
  whatsappConnected: userObj.whatsappConnected ?? userObj.whatsapp_connected ?? resJson.whatsappConnected ?? resJson.data?.whatsappConnected,
  status: userObj.whatsappStatus ?? userObj.whatsapp_status ?? resJson.whatsappStatus ?? resJson.data?.whatsappStatus,
  });
+ const billing = userObj.billing || resJson.billing || resJson.data?.billing || null;
 
  const loggedInUser = {
  id,
@@ -99,6 +100,7 @@ const SignIn = ({ setAuthUser, setToast }) => {
  token,
  is_first_login: isFirstLogin,
  whatsappConnected,
+ billing,
  };
 
  // Always reset active tab on fresh login so user lands on Scraped Chats
@@ -106,7 +108,7 @@ const SignIn = ({ setAuthUser, setToast }) => {
  localStorage.setItem('user_active_tab', role === 'admin' ? 'search' : 'scrapedChats');
 
  // Warm up WhatsApp QR + monitored chats before the dashboard renders.
- if (role !== 'admin' && id) {
+ if (role !== 'admin' && id && !billing?.paywall) {
  scrapedChatsApi.prefetchMonitoredChats({ userId: id, token, force: true })
  scrapedChatsApi.prefetchAllChats({ userId: id, token, force: true })
  await Promise.race([

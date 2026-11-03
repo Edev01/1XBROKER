@@ -95,6 +95,7 @@ const SidebarInner = ({
   activeTab,
   handleNav,
   onSignOut,
+  onPay,
   navItems = [],
   isAdmin,
   onClose,
@@ -204,7 +205,9 @@ const SidebarInner = ({
                 <p className="truncate text-[10px] text-slate-400">{user?.email}</p>
                 {!sub.isAdmin && (
                   <p className={`mt-1 text-[10px] font-semibold ${sub.isExpired ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                    {sub.isExpired ? 'Subscription expired' : `${sub.planLabel} · ${sub.daysLeft}d left`}
+                    {sub.isExpired
+                      ? 'Payment required'
+                      : (sub.daysLeft == null ? sub.planLabel : `${sub.planLabel} · ${sub.daysLeft}d left`)}
                   </p>
                 )}
               </ExpandLabel>
@@ -237,6 +240,15 @@ const SidebarInner = ({
                       <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
                     </button>
                   )}
+                  {sub.canPay && onPay ? (
+                    <button
+                      type="button"
+                      onClick={onPay}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                    >
+                      Pay
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={onSignOut}
@@ -294,7 +306,7 @@ const SidebarInner = ({
   )
 }
 
-const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAdmin, isOpen, onClose, theme, setTheme, mobileDrawerFrom = 'left', overlayExpand = false }) => {
+const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, onPay, navItems = [], isAdmin, isOpen, onClose, theme, setTheme, mobileDrawerFrom = 'left', overlayExpand = false }) => {
   const [hovered, setHovered] = useState(false)
   const drawerFromRight = mobileDrawerFrom === 'right'
 
@@ -324,6 +336,7 @@ const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAd
               activeTab={activeTab}
               handleNav={handleNav}
               onSignOut={onSignOut}
+              onPay={onPay}
               navItems={navItems}
               isAdmin={isAdmin}
               expanded={expanded}
@@ -346,6 +359,7 @@ const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAd
             activeTab={activeTab}
             handleNav={handleNav}
             onSignOut={onSignOut}
+            onPay={onPay}
             navItems={navItems}
             isAdmin={isAdmin}
             expanded={expanded}
@@ -378,6 +392,7 @@ const Sidebar = ({ user, activeTab, setActiveTab, onSignOut, navItems = [], isAd
                 activeTab={activeTab}
                 handleNav={handleNav}
                 onSignOut={onSignOut}
+                onPay={onPay}
                 navItems={navItems}
                 isAdmin={isAdmin}
                 onClose={onClose}

@@ -17,6 +17,10 @@ export const API_ENDPOINTS = {
  scrapedChatsMonitored: `${BASE_URL}/api/scraped-chats/monitored`,
  scrapedChatsDelete: `${BASE_URL}/api/scraped-chats/delete`,
  scrapedChatsStats: `${BASE_URL}/api/scraped-chats/stats`,
+ adminUsage: `${BASE_URL}/api/admin/usage`,
+ billingMe: `${BASE_URL}/api/billing/me`,
+ billingCheckout: `${BASE_URL}/api/billing/checkout`,
+ billingConfirm: `${BASE_URL}/api/billing/confirm`,
  complaints: `${BASE_URL}/api/complaints`,
  favourites: `${BASE_URL}/api/favourites`,
  filterProperties: `${BASE_URL}/api/properties/filter`,
@@ -112,6 +116,18 @@ const buildHeaders = (tokenOverride = '') => {
  return headers
 }
 
+const persistBillingOnUser = (billing) => {
+ if (!billing || typeof billing !== 'object') return
+ try {
+ const saved = localStorage.getItem('currentUser')
+ if (!saved) return
+ const user = JSON.parse(saved)
+ user.billing = billing
+ localStorage.setItem('currentUser', JSON.stringify(user))
+ window.dispatchEvent(new CustomEvent('propsync-billing', { detail: billing }))
+ } catch (_) {}
+}
+
 export const apiRequest = async (url, options = {}) => {
  const token = localStorage.getItem('authToken')
  if (token && isJwtExpired(token)) {
@@ -135,9 +151,15 @@ export const apiRequest = async (url, options = {}) => {
  notifyUnauthorized(url)
  }
 
+ if (response.status === 402) {
+ const billing = payload?.data?.billing || payload?.billing || null
+ persistBillingOnUser(billing)
+ }
+
  if (!response.ok || payload?.error) {
  const err = new Error(payload?.message || payload?.error || `Server error: ${response.status}`)
  err.status = response.status
+ err.billing = payload?.data?.billing || payload?.billing || null
  throw err
  }
 
@@ -842,10 +864,8 @@ const buildPropertyFilterPayload = (filters = {}) => {
  if (filters.propertyType && filters.propertyType !== 'All' && filters.propertyType !== 'Requirement') {
  payload.propertyType = filters.propertyType
  }
- if (filters.propertyType === 'Requirement' || filters.listingKind === 'Requirements') {
+ if (filters.propertyType === 'Requirement') {
   payload.listingKind = 'REQUIREMENT'
- } else if (filters.listingKind === 'Offers') {
-  payload.listingKind = 'OFFER'
  }
  if (filters.priceFlagged === true) payload.priceFlagged = true
 
@@ -1040,10 +1060,8 @@ export const mlSearchApi = {
  if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
  payload.propertySubType = filters.propertySubType
  }
- if (filters.propertyType === 'Requirement' || filters.listingKind === 'Requirements') {
+ if (filters.propertyType === 'Requirement') {
   payload.listingKind = 'REQUIREMENT'
- } else if (filters.listingKind === 'Offers') {
-  payload.listingKind = 'OFFER'
  }
  if (filters.priceFlagged === true) payload.priceFlagged = true
 
@@ -1110,6 +1128,44 @@ export const normalizeApi = {
  }
  },
 };
+
+export const billingApi = {
+  me: () => apiRequest(API_ENDPOINTS.billingMe),
+  checkout: () => apiRequest(API_ENDPOINTS.billingCheckout, { method: 'POST' }),
+  confirm: (extra = {}) => apiRequest(API_ENDPOINTS.billingConfirm, {
+    method: 'POST',
+    body: JSON.stringify(extra),
+  }),
+}
+
+export const adminApi = {
+  listUsers: () => apiRequest(API_ENDPOINTS.users),
+  setBilling: (id, action) => apiRequest(`${API_ENDPOINTS.users}/${encodeURIComponent(id)}/billing`, {
+    method: 'POST',
+    body: JSON.stringify({ action }),
+  }),
+  getUser: (id, opts = {}) => {
+    const params = new URLSearchParams()
+    if (opts.year) params.set('year', String(opts.year))
+    if (opts.month) params.set('month', String(opts.month))
+    if (opts.from) params.set('from', String(opts.from))
+    if (opts.to) params.set('to', String(opts.to))
+    if (opts.all) params.set('all', '1')
+    const q = params.toString()
+    return apiRequest(`${API_ENDPOINTS.users}/${encodeURIComponent(id)}${q ? `?${q}` : ''}`)
+  },
+  getUsage: (opts = {}) => {
+    const params = new URLSearchParams()
+    if (opts.year) params.set('year', String(opts.year))
+    if (opts.month) params.set('month', String(opts.month))
+    if (opts.from) params.set('from', String(opts.from))
+    if (opts.to) params.set('to', String(opts.to))
+    if (opts.all) params.set('all', '1')
+    if (opts.userId != null && opts.userId !== '') params.set('userId', String(opts.userId))
+    const q = params.toString()
+    return apiRequest(`${API_ENDPOINTS.adminUsage}${q ? `?${q}` : ''}`)
+  },
+}
 
 export const COMPLAINT_STATUSES = [
  { value: 'submitted', label: 'Submitted' },

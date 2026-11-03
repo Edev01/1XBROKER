@@ -84,7 +84,7 @@ const LocationSuggestInput = ({
       setLoading(true)
 
       propertyApi
-        .suggestPlaces(q, { limit: 18, signal: controller.signal, filters: filters || {} })
+        .suggestPlaces(q, { limit: /bahria|btk|precinct|precint/i.test(q) ? 60 : 18, signal: controller.signal, filters: filters || {} })
         .then((res) => {
           if (controller.signal.aborted || suppressUntilEditRef.current || !focused) return
           const list = res?.data?.suggestions || res?.suggestions || []
