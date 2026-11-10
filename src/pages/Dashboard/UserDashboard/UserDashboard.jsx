@@ -40,7 +40,7 @@ const ExpiredSubscriptionOverlay = ({ user, subInfo, setToast }) => {
  </h2>
 
  <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mb-6 leading-relaxed">
- Your PropSync account is signed in, but search, WhatsApp, and chats stay locked until this month is paid
+ Your PropSync account is signed in, but search, WhatsApp, and chats stay locked until you subscribe for this month
  {subInfo.endDateStr ? <> (grace ended {subInfo.endDateStr})</> : null}.
  Monthly plan is <strong className="text-slate-700 dark:text-slate-200">PKR 7,000</strong>.
  </p>
@@ -134,6 +134,55 @@ const FirstLoginPasswordModal = ({ onChangePassword, onDismiss }) => (
  </div>
 )
 
+
+const SubscriptionDueModal = ({ subInfo, paying, onPay, onDismiss }) => (
+ <div
+ className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+ role="dialog"
+ aria-modal="true"
+ aria-labelledby="subscription-due-title"
+ aria-describedby="subscription-due-description"
+ >
+ <div className="w-full max-w-md rounded-2xl border border-ps bg-ps-surface p-6 shadow-2xl dark:border-slate-700 sm:p-7">
+ <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
+ <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+ </svg>
+ </div>
+
+ <h2 id="subscription-due-title" className="text-xl font-black text-slate-900 dark:text-white">
+ Monthly subscription due
+ </h2>
+ <p id="subscription-due-description" className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+ Your monthly PropSync plan (<strong className="font-bold text-slate-800 dark:text-slate-100">PKR 7,000</strong>) needs renewal.
+ {subInfo.daysLeft > 0 ? (
+ <> You have <strong className="font-bold text-amber-700 dark:text-amber-300">{subInfo.daysLeft} grace day{subInfo.daysLeft === 1 ? '' : 's'} left</strong> before the portal locks — recharge to keep using the system.</>
+ ) : (
+ <> Recharge now to keep using search, WhatsApp, and chats.</>
+ )}
+ </p>
+
+ <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+ <button
+ type="button"
+ onClick={onDismiss}
+ className="px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+ >
+ Remind Me Later
+ </button>
+ <button
+ type="button"
+ onClick={onPay}
+ disabled={paying}
+ className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-60"
+ >
+ {paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}
+ </button>
+ </div>
+ </div>
+ </div>
+)
+
 const WhatsAppRequiredModal = ({ onConnect, onDismiss }) => (
  <div
  className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
@@ -192,6 +241,13 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  const [showFirstLoginPrompt, setShowFirstLoginPrompt] = useState(() => isFirstLoginUser(user))
  const [whatsappConnected, setWhatsappConnected] = useState(user?.whatsappConnected ?? null)
  const [showWhatsappModal, setShowWhatsappModal] = useState(false)
+ const [showSubscriptionPrompt, setShowSubscriptionPrompt] = useState(() => {
+  try {
+   return sessionStorage.getItem('propsync_sub_prompt_dismissed') !== '1'
+  } catch {
+   return true
+  }
+ })
  const [filters, setFilters] = useState(() => {
  const saved = localStorage.getItem('property_search_filters')
  if (saved) {
@@ -454,7 +510,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  {subInfo.canPay && !subInfo.isExpired ? (
  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/40">
   <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
-   Unpaid account — {subInfo.daysLeft > 0 ? `${subInfo.daysLeft} day${subInfo.daysLeft === 1 ? '' : 's'} left to pay PKR 7,000` : 'Pay PKR 7,000 to keep access after the grace window'}.
+   Subscription ending — {subInfo.daysLeft > 0 ? `${subInfo.daysLeft} grace day${subInfo.daysLeft === 1 ? '' : 's'} left` : 'grace ended'}. Recharge PKR 7,000 to keep using PropSync.
   </p>
   <button
    type="button"
@@ -545,6 +601,17 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <FirstLoginPasswordModal
  onChangePassword={openPasswordReset}
  onDismiss={() => setShowFirstLoginPrompt(false)}
+ />
+ )}
+ {!showFirstLoginPrompt && showSubscriptionPrompt && subInfo.canPay && !subInfo.isExpired && (
+ <SubscriptionDueModal
+ subInfo={subInfo}
+ paying={paying}
+ onPay={startPay}
+ onDismiss={() => {
+  try { sessionStorage.setItem('propsync_sub_prompt_dismissed', '1') } catch {}
+  setShowSubscriptionPrompt(false)
+ }}
  />
  )}
  {showWhatsappModal && (

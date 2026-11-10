@@ -121,6 +121,7 @@ const AdminUserDetail = ({ userId, onBack }) => {
                 ['Last message', formatWhen(counts.last_message_at)],
                 ['Last API hit', formatWhen(counts.last_api_hit_at)],
                 ['Billing', billing.status || '—'],
+                ['Days left', billing.daysLeft == null ? '—' : (billing.daysLeft <= 0 ? 'Locked / paywall' : `${billing.daysLeft} day(s)`)],
                 ['Paid until', formatWhen(billing.currentPeriodEnd)],
                 ['Grace until', formatWhen(billing.graceUntil)],
                 ['Last paid', formatWhen(billing.lastPaidAt)],

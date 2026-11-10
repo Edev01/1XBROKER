@@ -6,6 +6,7 @@ import CustomDropdown from '../../../components/ui/CustomDropdown'
 import Complaints from '../../../components/Complaints/Complaints'
 import { API_ENDPOINTS, adminApi } from '../../../api'
 import propsyncLogo from '../../../assets/propsync-logo.png'
+import { getAdminDaysLeft } from '../../../utils/subscription'
 import AdminUserDetail from './AdminUserDetail'
 import ApiHitsRangeBar from '../../../components/ApiHitsRangeBar/ApiHitsRangeBar'
 import { monthStartYmd, pktYmd, usageOptsFromRange } from '../../../utils/apiHitsRange'
@@ -553,6 +554,7 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onBillingAction, onSelectUs
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Email Address</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Role</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Billing</th>
+                    <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Days left</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Messages</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Normalized</th>
                     <th className="px-6 py-3 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">API hits</th>
@@ -604,6 +606,23 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onBillingAction, onSelectUs
                               {status === 'complimentary' ? 'Complimentary' : status === 'active' ? 'Paid' : status.replace('_', ' ')}
                             </span>
                           )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold">
+                          {(() => {
+                            const left = getAdminDaysLeft(u)
+                            if (u.role === 'admin' || left == null) {
+                              return <span className="text-slate-400 dark:text-slate-500">—</span>
+                            }
+                            if (left <= 0) {
+                              return <span className="text-rose-600 dark:text-rose-400">Locked</span>
+                            }
+                            const warn = left <= 5
+                            return (
+                              <span className={warn ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-200'}>
+                                {left} day{left === 1 ? '' : 's'}
+                              </span>
+                            )
+                          })()}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-slate-700 dark:text-slate-200">{Number(u.messageCount || 0).toLocaleString('en-US')}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-emerald-700 dark:text-emerald-400">{Number(u.normalizedCount || 0).toLocaleString('en-US')}</td>
@@ -799,7 +818,7 @@ const AdminCreateUserPanel = ({ setToast, onUserCreated }) => {
         if (response.ok) {
           setIsLoading(false)
           if (setToast) {
-            setToast({ type: 'success', message: `User ${formData.fullName || formData.email} created. First 10 days to pay PKR 7,000 / month.` })
+            setToast({ type: 'success', message: `User ${formData.fullName || formData.email} created. They must subscribe (PKR 7,000 / month) before using the portal.` })
           }
 
           setFormData({
@@ -1082,7 +1101,16 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
         subscriptionStartDate: u.subscriptionStartDate,
         subscriptionEndDate: u.current_period_end || u.grace_until || u.subscriptionEndDate,
         lastPaidAt: u.last_paid_at,
-        graceUntil: u.grace_until
+        graceUntil: u.grace_until,
+        daysLeft: u.days_left ?? u.daysLeft ?? null,
+        billing: u.billing || {
+          status: u.billing_status,
+          graceUntil: u.grace_until,
+          currentPeriodEnd: u.current_period_end,
+          daysLeft: u.days_left ?? u.daysLeft ?? null,
+          paywall: u.paywall,
+          allowed: u.allowed
+        }
       }))
     } catch (err) {
       console.warn('Failed to fetch users from API:', err.message)
