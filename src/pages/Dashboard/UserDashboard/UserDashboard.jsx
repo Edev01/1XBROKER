@@ -317,24 +317,92 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  }, [user])
 
  useEffect(() => {
+  let cancelled = false
   const applyBilling = (billing) => {
-   if (!billing) return
-   onUserUpdate?.((current) => current ? { ...current, billing } : current)
+   if (!billing || cancelled) return
+   onUserUpdate?.((current) => {
+    if (!current) return current
+    // Don't let a stale unpaid /me response overwrite a fresher unlocked state
+    // (common race right after Safepay return + webhook).
+    const prev = current.billing
+    if (
+     prev
+     && (prev.allowed === true || String(prev.status || '').toLowerCase() === 'active')
+     && billing.allowed === false
+     && String(billing.status || '').toLowerCase() !== 'canceled'
+    ) {
+     return current
+    }
+    return { ...current, billing }
+   })
   }
   const onEvent = (event) => applyBilling(event.detail)
   window.addEventListener('propsync-billing', onEvent)
-  billingApi.me().then((payload) => applyBilling(payload?.data || payload)).catch(() => {})
+
   const params = new URLSearchParams(location.search || '')
-  if (params.get('billing') === 'success') {
-   billingApi.confirm({
-    tracker: params.get('tracker') || params.get('token') || '',
-    reference: params.get('order_id') || params.get('reference') || '',
-   }).then((payload) => applyBilling(payload?.data || payload))
-    .catch(() => billingApi.me().then((payload) => applyBilling(payload?.data || payload)))
-    .catch(() => {})
+  const billingFlag = String(params.get('billing') || '').toLowerCase()
+  const fromCheckout =
+   billingFlag === 'success'
+   || params.has('tracker')
+   || params.has('token')
+
+  const syncBilling = async () => {
+   if (fromCheckout && billingFlag !== 'cancel') {
+    try {
+     const confirmed = await billingApi.confirm({
+      tracker: params.get('tracker') || params.get('token') || '',
+      reference: params.get('order_id') || params.get('reference') || '',
+     })
+     applyBilling(confirmed?.data || confirmed)
+    } catch (_) {
+     // Webhook may already have marked paid — fall through to polling /me.
+    }
+
+    let unlocked = false
+    for (let i = 0; i < 8 && !cancelled; i += 1) {
+     try {
+      const me = await billingApi.me()
+      const billing = me?.data || me
+      applyBilling(billing)
+      if (
+       billing?.allowed === true
+       || String(billing?.status || '').toLowerCase() === 'active'
+       || billing?.paywall === false
+      ) {
+       unlocked = true
+       break
+      }
+     } catch (_) { /* retry */ }
+     await new Promise((r) => setTimeout(r, 900))
+    }
+
+    if (!cancelled && unlocked) {
+     setToast?.({ type: 'success', message: 'Payment received. Portal unlocked.' })
+    }
+
+    if (!cancelled && typeof window !== 'undefined' && window.history?.replaceState) {
+     try {
+      const url = new URL(window.location.href)
+      ;['billing', 'tracker', 'token', 'reference', 'order_id'].forEach((k) => url.searchParams.delete(k))
+      const qs = url.searchParams.toString()
+      window.history.replaceState({}, '', `${url.pathname}${qs ? `?${qs}` : ''}${url.hash || ''}`)
+     } catch (_) { /* ignore */ }
+    }
+    return
+   }
+
+   try {
+    const me = await billingApi.me()
+    applyBilling(me?.data || me)
+   } catch (_) { /* ignore */ }
   }
-  return () => window.removeEventListener('propsync-billing', onEvent)
- }, [onUserUpdate, location.search])
+
+  syncBilling()
+  return () => {
+   cancelled = true
+   window.removeEventListener('propsync-billing', onEvent)
+  }
+ }, [onUserUpdate, location.search, setToast])
 
  useEffect(() => {
  if (!user?.id || user?.role === 'admin' || subInfo.isExpired) return
