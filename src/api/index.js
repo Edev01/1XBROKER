@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://mostly-absolute-shareware-constitution.trycloudflare.com';
+const BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://pension-claimed-combining-affiliate.trycloudflare.com';
 
 export const API_ENDPOINTS = {
  adminSignup: `${BASE_URL}/api/auth/admin/signup`,

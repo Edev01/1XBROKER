@@ -319,7 +319,9 @@ const normalizeFilterProperty = (item, index) => {
  vicinity: item.vicinity || '',
  currency: 'PKR',
  phone: item.contactNumber || item.contact_number || item.phone || '',
- scrapedFrom: 'WhatsApp Property Search',
+ scrapedFrom: item.chatName || item.chat_name || 'WhatsApp Property Search',
+ chatName: item.chatName || item.chat_name || '',
+ chatJid: item.chatJid || item.chat_jid || '',
  scrapedAt: item.createdAt || item.created_at || new Date().toISOString(),
  description: item.rawMessage || item.raw_message || item.description || item.message || '',
  summary: item.summary || '',
@@ -379,7 +381,9 @@ const normalizeMLResult = (item, index) => {
  vicinity: item.vicinity || '',
  currency: 'PKR',
  phone: item.contact_number || '',
- scrapedFrom: 'WhatsApp AI Search',
+ scrapedFrom: item.chat_name || item.chatName || 'WhatsApp AI Search',
+ chatName: item.chat_name || item.chatName || '',
+ chatJid: item.chat_jid || item.chatJid || '',
  scrapedAt: item.created_at || new Date().toISOString(),
  description: item.raw_message || '',
  summary: item.summary || '',
@@ -593,10 +597,15 @@ const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, a
  <h3 className="mb-1 line-clamp-1 text-sm font-bold text-slate-900 group-hover:text-emerald-600 dark:text-slate-100 dark:group-hover:text-emerald-400">
  {p.title}
  </h3>
- <p className="mb-2 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400">
+ <p className="mb-1 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400">
  <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z" /></svg>
  {p.location}{p.city ? `, ${p.city}` : ''}
  </p>
+ {(p.chatName || p.scrapedFrom) && (
+ <p className="mb-2 truncate text-[11px] font-medium text-slate-400 dark:text-slate-500" title={p.chatName || p.scrapedFrom}>
+ {p.chatName || p.scrapedFrom}
+ </p>
+ )}
  <p className="mb-2 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
  {formatPrice(p.price, p.purpose, p.priceFormatted, asBudget)}
  </p>
@@ -1094,6 +1103,30 @@ function areaNameMatches(a, b) {
  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
 }
 
+/** Precinct 19 / P19 / P-19 → "19" (letter suffix kept: 10A). */
+function extractPrecinctCode(text) {
+ const t = String(text || '')
+ const m =
+  t.match(/\bprecincts?\s*[-:]?\s*(\d{1,2}[A-Za-z]?)\b/i) ||
+  t.match(/(?:^|[^A-Za-z0-9])P[\.\-\s]?(\d{1,2}[A-Za-z]?)\b/i)
+ return m ? String(m[1]).toUpperCase() : null
+}
+
+function listingPrecinctCodes(text) {
+ const t = String(text || '')
+ const out = new Set()
+ const push = (raw) => {
+  const code = String(raw || '').toUpperCase()
+  if (code) out.add(code)
+ }
+ let m
+ const rePrecinct = /\bprecincts?\s*[-:]?\s*(\d{1,2}[A-Za-z]?)\b/gi
+ const rePCode = /(?:^|[^A-Za-z0-9])P[\.\-\s]?(\d{1,2}[A-Za-z]?)\b/gi
+ while ((m = rePrecinct.exec(t))) push(m[1])
+ while ((m = rePCode.exec(t))) push(m[1])
+ return out
+}
+
 function maskNonInventoryRequired(text) {
  return String(text || '')
   .replace(/\btenant\s+profile\s+required\b/gi, ' ')
@@ -1124,29 +1157,43 @@ function isRequirementCard(item) {
 }
 
 function listingMatchesGoogleArea(item, area) {
- const needle = String(area || '')
-  .toLowerCase()
-  .replace(/[–—]/g, '-')
-  .replace(/\s+/g, ' ')
-  .trim()
- if (!needle) return true
+ const needleRaw = String(area || '').trim()
+ if (!needleRaw) return true
+ // Structured card fields only — never raw WhatsApp body (sibling precinct bleed).
  const hay = [
   item.location,
   item.areaName,
   item.vicinity,
   item.city,
   item.title,
-  item.summary,
-  item.description,
+  item.listingExcerpt,
   ...(Array.isArray(item.placeTags) ? item.placeTags : []),
  ]
   .filter(Boolean)
   .join(' ')
   .toLowerCase()
   .replace(/[–—]/g, '-')
+
+ const wantPrecinct = extractPrecinctCode(needleRaw)
+ if (wantPrecinct) {
+  return listingPrecinctCodes(hay).has(wantPrecinct)
+ }
+
+ const needle = needleRaw
+  .toLowerCase()
+  .replace(/[–—]/g, '-')
+  .replace(/\s+/g, ' ')
+  .trim()
  if (hay.includes(needle)) return true
  const compact = needle.replace(/\s+(area|commercial|society|block)$/i, '').trim()
- return compact.length >= 4 && hay.includes(compact)
+ if (compact.length >= 4 && hay.includes(compact)) return true
+ // Word-boundary fallback so "Sector 7" does not match "Sector 70"
+ try {
+  const re = new RegExp(`(^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i')
+  return re.test(hay)
+ } catch (_) {
+  return false
+ }
 }
 
 function PhaseAreaChips({ areas, selected, onSelect, className = '' }) {
@@ -1255,6 +1302,7 @@ const Results = ({
  const [resultTotal, setResultTotal] = useState(null)
  const [phaseAreas, setPhaseAreas] = useState([])
  const [selectedPhaseArea, setSelectedPhaseArea] = useState('')
+ const phaseAreasRef = useRef([])
  const [error, setError] = useState('')
  const [currentPage, setCurrentPage] = useState(1)
  const [selectedProperty, setSelectedProperty] = useState(null)
@@ -1486,12 +1534,27 @@ const Results = ({
  }
  }
 
+ const committedKey = JSON.stringify(committed)
+ const prevCommittedKeyRef = useRef(committedKey)
+
  useEffect(() => {
  const gen = ++searchGenRef.current
+ // Broad search changed → drop chip refine in the same tick (avoid stale chip search).
+ const committedChanged = prevCommittedKeyRef.current !== committedKey
+ if (committedChanged) {
+  prevCommittedKeyRef.current = committedKey
+  phaseAreasRef.current = []
+  if (selectedPhaseArea) setSelectedPhaseArea('')
+ }
+ const chipArea = committedChanged ? '' : selectedPhaseArea
+ const searchFilters = {
+  ...committed,
+  // Chip refine hits the API for that sub-area (Precinct 19), not client-only paint.
+  location: chipArea || committed.location || committed.query || '',
+ }
  setLoading(true)
  setLoadingMore(false)
  setError('')
- setSelectedPhaseArea('')
  setCurrentPage(1)
  setShowSearchAnim(true)
  const animTimer = setTimeout(() => setShowSearchAnim(false), SEARCH_ANIM_MS)
@@ -1514,7 +1577,7 @@ const Results = ({
  const fetchPage = async (offset, limit, { skipCount = false } = {}) => {
   try {
    return await mlSearchApi.dashboardSearch({
-    ...committed,
+    ...searchFilters,
     limit,
     offset,
     skipCount,
@@ -1522,7 +1585,7 @@ const Results = ({
   } catch (mlError) {
    console.warn('ML dashboard-search failed, falling back to property filter API:', mlError.message)
    return propertyApi.filterProperties({
-    ...committed,
+    ...searchFilters,
     limit,
     offset,
     skipCount,
@@ -1578,11 +1641,19 @@ const Results = ({
 
    const areas = (firstRes?.phaseAreas || firstRes?.data?.phaseAreas || [])
     .filter((name) => String(name || '').trim())
-   setPhaseAreas(areas)
+   // Keep the broad-search chip strip while a sub-area chip is active.
+   if (!chipArea) {
+    phaseAreasRef.current = areas
+    setPhaseAreas(areas)
+   } else if (phaseAreasRef.current.length) {
+    setPhaseAreas(phaseAreasRef.current)
+   } else if (areas.length) {
+    setPhaseAreas(areas)
+   }
    setResults(firstBatch)
    setResultTotal(total)
    setLoading(false)
-   fetchNormalizationStatus(firstBatch, committed)
+   fetchNormalizationStatus(firstBatch, searchFilters)
 
    if (firstBatch.length >= total || firstBatch.length < firstLimit) {
     setLoadingMore(false)
@@ -1614,7 +1685,7 @@ const Results = ({
    setError(err.message || 'Failed to search properties')
    setResults([])
    setResultTotal(0)
-   fetchNormalizationStatus([], committed)
+   fetchNormalizationStatus([], searchFilters)
   } finally {
    if (searchGenRef.current === gen) {
     setLoading(false)
@@ -1629,7 +1700,7 @@ const Results = ({
   clearTimeout(animTimer)
   searchGenRef.current += 1
  }
- }, [committed])
+ }, [committed, selectedPhaseArea])
 
  // Always newest-first for the results list (no client refine / sort UI)
  const filteredResults = useMemo(() => {
@@ -1702,7 +1773,8 @@ const Results = ({
  }
 
  const handlePhaseAreaClick = (area) => {
-  setSelectedPhaseArea((prev) => (areaNameMatches(prev, area) ? '' : area))
+  // Toggle chip → triggers API re-search for that sub-area (see effect deps).
+  setSelectedPhaseArea((prev) => (areaNameMatches(prev, area) ? '' : String(area || '').trim()))
   setCurrentPage(1)
  }
 

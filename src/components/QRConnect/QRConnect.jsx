@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { io } from 'socket.io-client'
 import { qrApi, getLoggedInUserId, isWhatsAppConnected, extractWhatsAppHealth, needsWhatsAppRelink } from '../../api'
 
-const SOCKET_BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://mostly-absolute-shareware-constitution.trycloudflare.com'
+const SOCKET_BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://pension-claimed-combining-affiliate.trycloudflare.com'
 
 const STATUS = {
   LOADING: 'loading',
