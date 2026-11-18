@@ -110,6 +110,18 @@ const FavoriteCard = ({ p, favorited, onSelect, onToggleFavorite }) => {
             </span>
           )}
         </div>
+        {(() => {
+          const note = String(p.comments?.[0]?.comment || p.comments?.[0]?.text || '').trim()
+          if (!note) return null
+          return (
+            <p
+              className="mb-2 line-clamp-2 rounded-md border border-amber-200/80 bg-amber-50 px-2 py-1.5 text-[11px] leading-snug text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
+              title={note}
+            >
+              {note}
+            </p>
+          )
+        })()}
         <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2.5 pr-10 dark:border-slate-700">
           {p.phone ? (
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{p.phone}</span>

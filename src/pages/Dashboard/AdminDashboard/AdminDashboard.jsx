@@ -1192,9 +1192,17 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
         <header className="sticky top-0 z-30 flex items-center border-b border-slate-200 bg-ps-surface/95 px-4 py-2.5 backdrop-blur-sm dark:border-slate-700 lg:hidden">
           <div className="w-9 shrink-0" aria-hidden="true" />
           <div className="flex flex-1 justify-center">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('overview')
+                setSelectedUserId(null)
+              }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm"
+              aria-label="Go to dashboard"
+            >
               <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
-            </div>
+            </button>
           </div>
           <button
             type="button"

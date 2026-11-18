@@ -465,7 +465,7 @@ const QRConnect = ({ onConnectionChange }) => {
   const activeJid = connectionDetails?.boundWhatsappJid || connectionDetails?.whatsappJid || ''
 
   return (
-    <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32">
+    <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8">
       {/* Page header */}
       <div className="mb-5 sm:mb-6">
         <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -652,13 +652,23 @@ const QRConnect = ({ onConnectionChange }) => {
                 </span>
               </div>
               <div className="rounded-2xl border border-white/20 bg-white p-4 shadow-sm">
-                <QRCodeSVG
-                  value={qrData}
-                  size={220}
-                  bgColor="#ffffff"
-                  fgColor="#0f172a"
-                  level="H"
-                />
+                {typeof qrData === 'string' && qrData.startsWith('data:image') ? (
+                  <img
+                    src={qrData}
+                    alt="WhatsApp QR code"
+                    width={220}
+                    height={220}
+                    className="h-[220px] w-[220px] object-contain"
+                  />
+                ) : (
+                  <QRCodeSVG
+                    value={qrData}
+                    size={220}
+                    bgColor="#ffffff"
+                    fgColor="#0f172a"
+                    level="M"
+                  />
+                )}
               </div>
               <div className="mt-4 flex items-center gap-3">
                 <p className="text-[11px] text-emerald-100">

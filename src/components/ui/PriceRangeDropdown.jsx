@@ -13,7 +13,14 @@ const PRICE_PRESETS = [
  { label: '> 50 Cr', priceMin: '500000000', priceMax: '' },
 ]
 
-const PriceRangeDropdown = ({ priceMin, priceMax, onChange }) => {
+const PriceRangeDropdown = ({
+ priceMin,
+ priceMax,
+ onChange,
+ hideLabel = false,
+ placeholder = 'Price (PKR)',
+ buttonClassName = '',
+}) => {
  const [open, setOpen] = useState(false)
  const [localMin, setLocalMin] = useState(priceMin || '')
  const [localMax, setLocalMax] = useState(priceMax || '')
@@ -34,14 +41,15 @@ const PriceRangeDropdown = ({ priceMin, priceMax, onChange }) => {
  return () => document.removeEventListener('mousedown', handleClick)
  }, [])
 
+ const hasRange = !!(priceMin || priceMax)
  const getLabel = () => {
- if (!priceMin && !priceMax) return 'Any'
+ if (!hasRange) return placeholder
  if (priceMin && priceMax) {
  return `${formatPriceRangeLabel(priceMin)} – ${formatPriceRangeLabel(priceMax)}`
  }
  if (priceMax) return `Up to ${formatPriceRangeLabel(priceMax)}`
  if (priceMin) return `From ${formatPriceRangeLabel(priceMin)}`
- return 'Any'
+ return placeholder
  }
 
  const apply = () => {
@@ -58,13 +66,15 @@ const PriceRangeDropdown = ({ priceMin, priceMax, onChange }) => {
 
  return (
  <div ref={ref} className="relative min-w-0">
+ {!hideLabel && (
  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
  Price (PKR)
  </span>
+ )}
  <button
  type="button"
  onClick={() => setOpen((v) => !v)}
- className="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-ps bg-ps-surface px-3 text-left text-sm font-medium text-slate-700 transition hover:border-slate-300 dark:border-slate-600 dark:text-slate-100"
+ className={`flex h-11 w-full items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium transition hover:border-slate-300 dark:border-slate-600 dark:bg-zinc-950 dark:text-slate-100 ${hasRange ? 'text-slate-700 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'} ${buttonClassName}`}
  >
  <span className="truncate">{getLabel()}</span>
  <svg className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

@@ -271,7 +271,7 @@ const ConfirmModal = ({ isOpen, title, message, confirmText = 'Delete', isLoadin
  )
 }
 
-const ScrapedChats = ({ setToast, onGoToConnect }) => {
+const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  const messagesEndRef = useRef(null)
  const messagesContainerRef = useRef(null)
  const dropdownRef = useRef(null)
@@ -1888,7 +1888,7 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  const showScrapeRelinkBanner = needsWhatsAppRelink(scrapeHealthDetails)
 
  return (
- <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32 transition-colors">
+ <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8 transition-colors">
  <div className="mb-5">
  <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">Scraped Chats</h1>
  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1950,7 +1950,7 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  </p>
  </div>
  <div className="flex flex-wrap gap-2">
- <button
+ {/* <button
  type="button"
  onClick={() => openSimulator('mobile')}
  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-500 sm:flex-none"
@@ -1960,11 +1960,11 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  </svg>
  <span className="sm:hidden">Open chats</span>
  <span className="hidden sm:inline">Open Mobile</span>
- </button>
+ </button> */}
  <button
  type="button"
  onClick={() => openSimulator('web')}
- className="hidden flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 sm:inline-flex sm:flex-none"
+ className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 sm:flex-none"
  >
  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -1995,15 +1995,34 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  {simulatorMode === 'web' ? (
  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ps bg-ps-surface px-4 py-2.5">
  <div className="flex min-w-0 items-center gap-2">
- <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1">
+ <button
+ type="button"
+ onClick={closeSimulator}
+ className="shrink-0 rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+ aria-label="Back"
+ title="Back"
+ >
+ <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+ <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+ </svg>
+ </button>
+ {/* Close simulator only — does not use AppBar nav (logo → Scraped Chats) */}
+ <button
+ type="button"
+ onClick={closeSimulator}
+ className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left transition hover:bg-slate-100 dark:hover:bg-slate-800"
+ aria-label="Close simulator"
+ >
+ <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1">
  <img src={propsyncLogo} alt="" className="h-full w-full object-contain" />
- </div>
- <div className="min-w-0">
- <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+ </span>
+ <span className="min-w-0">
+ <span className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
  {selectedJids.length > 0 ? `${selectedJids.length} selected` : 'PropSync · Web'}
- </p>
- <p className="truncate text-[11px] text-slate-500">Scraped chats simulator</p>
- </div>
+ </span>
+ <span className="block truncate text-[11px] text-slate-500">Scraped chats simulator</span>
+ </span>
+ </button>
  </div>
  <div className="flex shrink-0 items-center gap-1.5">
  {selectedUnmonitoredJids.length > 0 && (
@@ -2055,13 +2074,13 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  <span className="mx-0.5 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
  </>
  )}
- <button
+ {/* <button
  type="button"
  onClick={() => { setSimulatorMode('mobile'); setShowMobileMessages(false) }}
  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
  >
  Mobile
- </button>
+ </button> */}
  <button
  type="button"
  onClick={closeSimulator}
@@ -2564,8 +2583,11 @@ const ScrapedChats = ({ setToast, onGoToConnect }) => {
  <div className="flex items-center gap-3 min-w-0">
  <button
  type="button"
- onClick={() => setShowMobileMessages(false)}
- className={`${simulatorMode === 'web' ? 'md:hidden' : ''} p-1.5 -ml-1 rounded-xl transition-colors shrink-0 ${
+ onClick={() => {
+  setShowMobileMessages(false)
+  if (simulatorMode === 'web') setSelectedChatId('')
+ }}
+ className={`p-1.5 -ml-1 rounded-xl transition-colors shrink-0 ${
  simulatorMode === 'mobile'
  ? 'text-white/95 hover:bg-white/10'
  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700'

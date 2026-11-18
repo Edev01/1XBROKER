@@ -18,6 +18,7 @@ const CustomDropdown = ({
  placeholder = 'Select',
  leadingIcon = null,
  minMenuWidth = 0,
+ buttonClassName = '',
 }) => {
  const [open, setOpen] = useState(false)
  const ref = useRef(null)
@@ -32,7 +33,8 @@ const CustomDropdown = ({
  return () => document.removeEventListener('mousedown', handleClick)
  }, [])
 
- const display = value ? formatOption(value) : placeholder
+ const hasValue = value !== null && value !== undefined && value !== ''
+ const display = hasValue ? formatOption(value) : placeholder
 
  return (
  <div ref={ref} className={`relative min-w-0 ${className}`}>
@@ -45,10 +47,10 @@ const CustomDropdown = ({
  type="button"
  disabled={disabled}
  onClick={() => !disabled && setOpen((v) => !v)}
- className="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-ps bg-ps-surface px-3 text-left text-sm font-medium text-slate-700 transition hover:border-slate-300 disabled:cursor-wait disabled:opacity-60 dark:border-slate-600 dark:text-slate-100 dark:hover:border-slate-500"
+ className={`flex h-11 w-full items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium transition hover:border-slate-300 disabled:cursor-wait disabled:opacity-60 dark:border-slate-600 dark:bg-zinc-950 dark:hover:border-slate-500 ${hasValue ? 'text-slate-700 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'} ${buttonClassName}`}
  >
     <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
-      {!value && leadingIcon && <span className="shrink-0 text-slate-500 dark:text-slate-400">{leadingIcon}</span>}
+      {!hasValue && leadingIcon && <span className="shrink-0 text-slate-400 dark:text-slate-500">{leadingIcon}</span>}
       <span className="truncate">{display}</span>
     </span>
  <Chevron open={open} />

@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import Sidebar from '../../../components/Sidebar/Sidebar'
+import AppBar from '../../../components/AppBar/AppBar'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../../components/PropertyFilters/PropertyFilters'
 import QRConnect from '../../../components/QRConnect/QRConnect'
-import Header from '../../../components/Header/Header'
 import ScrapedChats from '../../../components/ScrapedChats/ScrapedChats'
 import ResetPassword from '../../../components/ResetPassword/ResetPassword'
 import Complaints from '../../../components/Complaints/Complaints'
@@ -11,7 +11,6 @@ import FavoritesPage from '../../../components/Favorites/FavoritesPage'
 import Results from '../../Results/Results'
 import { qrApi, scrapedChatsApi, isWhatsAppConnected, billingApi } from '../../../api'
 import { getSubscriptionInfo } from '../../../utils/subscription'
-import propsyncLogo from '../../../assets/propsync-logo.png'
 
 const ExpiredSubscriptionOverlay = ({ user, subInfo, setToast }) => {
  const [paying, setPaying] = useState(false)
@@ -71,14 +70,85 @@ const ExpiredSubscriptionOverlay = ({ user, subInfo, setToast }) => {
  )
 }
 
-const USER_NAV = [
- { id: 'search', label: 'Search Properties', icon: 'home' },
- { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
- { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
- { id: 'saved', label: 'Favorites', icon: 'heart' },
- { id: 'flaggedPrices', label: 'Flagged Prices', icon: 'flag' },
- { id: 'complaints', label: 'Complaints', icon: 'complain' },
- { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
+/** Drawer: Search + WhatsApp (+ Account) with children always expandable. */
+const USER_NAV_GROUPS = [
+ {
+ id: 'search',
+ label: 'Search',
+ icon: 'home',
+ children: [
+ { id: 'search', label: 'Search Properties' },
+ { id: 'saved', label: 'Favorites' },
+ { id: 'flaggedPrices', label: 'Flagged Prices' },
+ ],
+ },
+ {
+ id: 'whatsapp',
+ label: 'WhatsApp',
+ icon: 'qr',
+ children: [
+ { id: 'connect', label: 'WhatsApp Connect' },
+ { id: 'scrapedChats', label: 'Scraped Chats' },
+ ],
+ },
+ {
+ id: 'account',
+ label: 'Account',
+ icon: 'key',
+ children: [
+ { id: 'complaints', label: 'Complaints' },
+ { id: 'resetPassword', label: 'Reset Password' },
+ ],
+ },
+]
+
+/** App bar mega-menus (zameen-style full-width panels). */
+const USER_APP_MENUS = [
+ {
+ id: 'searchMenu',
+ label: 'Search',
+ children: [
+ { id: 'search', label: 'Search Properties' },
+ { id: 'saved', label: 'Favorites' },
+ { id: 'flaggedPrices', label: 'Flagged Prices' },
+ ],
+ },
+ {
+ id: 'whatsappMenu',
+ label: 'WhatsApp',
+ children: [
+ { id: 'connect', label: 'WhatsApp Connect' },
+ { id: 'scrapedChats', label: 'Scraped Chats' },
+ ],
+ },
+ {
+ id: 'moreMenu',
+ label: 'More',
+ columns: [
+ {
+ title: 'Account',
+ items: [
+ { id: 'complaints', label: 'Complaints' },
+ { id: 'resetPassword', label: 'Reset Password' },
+ ],
+ },
+ {
+ title: 'WhatsApp',
+ items: [
+ { id: 'connect', label: 'WhatsApp Connect' },
+ { id: 'scrapedChats', label: 'Scraped Chats' },
+ ],
+ },
+ {
+ title: 'Search',
+ items: [
+ { id: 'search', label: 'Search Properties' },
+ { id: 'saved', label: 'Favorites' },
+ { id: 'flaggedPrices', label: 'Flagged Prices' },
+ ],
+ },
+ ],
+ },
 ]
 
 const isFirstLoginUser = (user) => (
@@ -486,95 +556,58 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
   setCommittedFilters(null)
  }, [])
 
+ const goDashboard = useCallback(() => {
+  setCommittedFilters(null)
+  setActiveTab('search')
+  setSidebarOpen(false)
+ }, [])
+
+ const goScrapedChats = useCallback(() => {
+  setActiveTab('scrapedChats')
+  setSidebarOpen(false)
+ }, [])
+
+ const handleNavigate = useCallback((id) => {
+  if (id === 'search') {
+   goDashboard()
+   return
+  }
+  setActiveTab(id)
+ }, [goDashboard])
+
  return (
- <div className="flex h-screen w-full bg-ps-page text-slate-800 dark:text-slate-100 overflow-hidden transition-colors">
+ <div className="flex h-screen w-full flex-col bg-ps-page text-slate-800 dark:text-slate-100 overflow-hidden transition-colors">
+ <AppBar
+ activeTab={activeTab}
+ onNavigate={handleNavigate}
+ onOpenSidebar={() => setSidebarOpen(true)}
+ onLogoClick={goScrapedChats}
+ user={user}
+ onSignOut={onSignOut}
+ navMenus={USER_APP_MENUS}
+ hideMenuButton={activeTab === 'search' && !hasSearchResults}
+ />
+ <div className="flex min-h-0 flex-1 overflow-hidden">
+ {/* Hero search: AppBar + full-bleed image only — no drawer */}
+ {!(activeTab === 'search' && !hasSearchResults) && (
  <Sidebar
  user={user}
  activeTab={activeTab}
- setActiveTab={setActiveTab}
+ setActiveTab={handleNavigate}
+ onHome={goDashboard}
  onSignOut={onSignOut}
  onPay={subInfo.canPay ? startPay : undefined}
- navItems={USER_NAV}
+ navGroups={USER_NAV_GROUPS}
  isAdmin={false}
  isOpen={sidebarOpen}
  onClose={() => setSidebarOpen(false)}
- mobileDrawerFrom={activeTab === 'search' || activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'flaggedPrices' || activeTab === 'complaints' ? 'right' : 'left'}
- overlayExpand={activeTab === 'connect' || activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'flaggedPrices' || activeTab === 'complaints'}
+ mobileDrawerFrom="left"
  theme={theme}
  setTheme={setTheme}
  />
+ )}
  <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-colors ${activeTab === 'search' && !hasSearchResults ? 'bg-transparent' : 'bg-ps-page'}`}>
- {activeTab !== 'search' && activeTab !== 'connect' && activeTab !== 'scrapedChats' && activeTab !== 'resetPassword' && activeTab !== 'saved' && activeTab !== 'complaints' && (
- <Header 
- title={USER_NAV.find(n => n.id === activeTab)?.label}
- onMenuClick={() => setSidebarOpen(true)}
- user={user}
- />
- )}
- {(activeTab === 'scrapedChats' || activeTab === 'resetPassword' || activeTab === 'saved' || activeTab === 'complaints') && (
- <header className="sticky top-0 z-30 flex items-center border-b border-slate-200 bg-ps-surface/95 px-4 py-2.5 backdrop-blur-sm dark:border-slate-700 lg:hidden">
- <div className="w-9 shrink-0" aria-hidden="true" />
- <div className="flex flex-1 justify-center">
- <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm">
- <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
- </div>
- </div>
- <button
- type="button"
- onClick={() => setSidebarOpen(true)}
- className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
- aria-label="Open menu"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
- </button>
- </header>
- )}
- {activeTab === 'connect' && (
- <header className="sticky top-0 z-30 flex items-center border-b border-slate-200 bg-ps-surface/95 px-4 py-2.5 backdrop-blur-sm dark:border-slate-700 lg:hidden">
- <div className="w-9 shrink-0" aria-hidden="true" />
- <div className="flex flex-1 justify-center">
- <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm">
- <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
- </div>
- </div>
- <button
- type="button"
- onClick={() => setSidebarOpen(true)}
- className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
- aria-label="Open menu"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
- </button>
- </header>
- )}
- {activeTab === 'search' && (
- <div
- className={`z-30 flex items-center px-4 py-2.5 lg:hidden ${
- hasSearchResults
- ? 'border-b border-slate-200 bg-ps-surface dark:border-slate-700'
- : ''
- }`}
- >
- <div className="w-9 shrink-0" aria-hidden="true" />
- <div className="flex flex-1 justify-center">
- <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm">
- <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
- </div>
- </div>
- <button
- type="button"
- onClick={() => setSidebarOpen(true)}
- className={`shrink-0 rounded-lg p-2 ${
- hasSearchResults
- ? 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
- : 'text-white/90 hover:bg-ps-surface/10'
- }`}
- aria-label="Open menu"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
- </button>
- </div>
- )}
+
  {subInfo.canPay && !subInfo.isExpired ? (
  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/40">
   <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
@@ -591,11 +624,11 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  </div>
  ) : null}
  <main
- ref={activeTab === 'search' ? searchScrollRef : undefined}
+ ref={activeTab === 'search' && !hasSearchResults ? searchScrollRef : undefined}
  className={`flex-1 min-h-0 ${
  activeTab === 'search'
  ? hasSearchResults
- ? 'overflow-y-auto overscroll-y-contain bg-ps-page'
+ ? 'flex flex-col overflow-hidden bg-ps-page'
  : searchAdvancedOpen
  ? 'flex flex-col overflow-y-auto bg-transparent'
  : 'flex flex-col overflow-hidden bg-transparent'
@@ -606,19 +639,30 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <ExpiredSubscriptionOverlay user={user} subInfo={subInfo} setToast={setToast} />
  ) : null}
  {(activeTab === 'search' || hasSearchResults) && !subInfo.isExpired && (
- <div hidden={activeTab !== 'search'} className={activeTab === 'search' ? undefined : 'hidden'}>
+ <div
+  hidden={activeTab !== 'search'}
+  className={
+   activeTab === 'search'
+    ? hasSearchResults
+      ? 'flex min-h-0 flex-1 flex-col'
+      : undefined
+    : 'hidden'
+  }
+ >
  {activeTab === 'search' && (
- <div className={hasSearchResults ? 'w-full' : 'flex min-h-0 flex-1 flex-col'}>
+ <div className={hasSearchResults ? 'w-full shrink-0' : 'flex min-h-0 flex-1 flex-col'}>
  <PropertyFilters
  filters={filters}
  setFilters={setFilters}
  onSearch={handleSearch}
  onAdvancedChange={handleSearchAdvancedChange}
  compactHero={hasSearchResults}
+ onClearResults={hasSearchResults ? clearSearchResults : undefined}
  />
  </div>
  )}
  {hasSearchResults && (
+ <div ref={searchScrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
  <Results
  embedded
  seedFilters={committedFilters}
@@ -629,6 +673,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  theme={theme}
  setTheme={setTheme}
  />
+ </div>
  )}
  </div>
  )}
@@ -638,7 +683,11 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  </section>
  )}
  {activeTab === 'scrapedChats' && !subInfo.isExpired && (
- <ScrapedChats setToast={setToast} onGoToConnect={() => setActiveTab('connect')} />
+ <ScrapedChats
+ setToast={setToast}
+ onGoToConnect={() => setActiveTab('connect')}
+ onBack={() => setActiveTab('search')}
+ />
  )}
  {activeTab === 'resetPassword' && (
  <ResetPassword
@@ -665,6 +714,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  )}
  </main>
  </div>
+ </div>
  {showFirstLoginPrompt && (
  <FirstLoginPasswordModal
  onChangePassword={openPasswordReset}
@@ -689,7 +739,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  />
  )}
  </div>
- )
+)
 }
 
 export default UserDashboard
