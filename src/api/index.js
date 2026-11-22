@@ -1,4 +1,8 @@
-const BASE_URL = import.meta.env.VITE_SCRAPPER_URL || 'https://pension-claimed-combining-affiliate.trycloudflare.com';
+const LIVE_API = 'https://pension-claimed-combining-affiliate.trycloudflare.com'
+const configuredApi = String(import.meta.env.VITE_SCRAPPER_URL || '').replace(/\/$/, '')
+const BASE_URL = configuredApi && !configuredApi.includes('mostly-absolute-shareware-constitution')
+  ? configuredApi
+  : LIVE_API
 
 export const API_ENDPOINTS = {
  adminSignup: `${BASE_URL}/api/auth/admin/signup`,
@@ -1151,6 +1155,9 @@ export const adminApi = {
     if (opts.from) params.set('from', String(opts.from))
     if (opts.to) params.set('to', String(opts.to))
     if (opts.all) params.set('all', '1')
+    if (opts.msgPreset) params.set('msgPreset', String(opts.msgPreset))
+    if (opts.msgFrom) params.set('msgFrom', String(opts.msgFrom))
+    if (opts.msgTo) params.set('msgTo', String(opts.msgTo))
     const q = params.toString()
     return apiRequest(`${API_ENDPOINTS.users}/${encodeURIComponent(id)}${q ? `?${q}` : ''}`)
   },

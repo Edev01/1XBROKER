@@ -28,10 +28,21 @@ const Stat = ({ label, value, sub }) => (
   </div>
 )
 
+const MSG_PRESETS = [
+  { id: 'today', label: 'Today' },
+  { id: 'yesterday', label: 'Yesterday' },
+  { id: 'thisweek', label: 'This week' },
+  { id: 'lastweek', label: 'Last week' },
+  { id: 'custom', label: 'Custom range' },
+]
+
 const AdminUserDetail = ({ userId, onBack }) => {
   const [preset, setPreset] = useState('month')
   const [from, setFrom] = useState(monthStartYmd())
   const [to, setTo] = useState(pktYmd())
+  const [msgPreset, setMsgPreset] = useState('today')
+  const [msgFrom, setMsgFrom] = useState(pktYmd())
+  const [msgTo, setMsgTo] = useState(pktYmd())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [detail, setDetail] = useState(null)
@@ -45,7 +56,12 @@ const AdminUserDetail = ({ userId, onBack }) => {
       setLoading(true)
       setError('')
       try {
-        const payload = await adminApi.getUser(userId, usageOpts())
+        const payload = await adminApi.getUser(userId, {
+          ...usageOpts(),
+          msgPreset,
+          msgFrom,
+          msgTo,
+        })
         if (cancelled) return
         setDetail(payload?.data || payload)
       } catch (err) {
@@ -56,12 +72,14 @@ const AdminUserDetail = ({ userId, onBack }) => {
     }
     load()
     return () => { cancelled = true }
-  }, [userId, preset, from, to])
+  }, [userId, preset, from, to, msgPreset, msgFrom, msgTo])
 
   const user = detail?.user || {}
   const counts = detail?.counts || {}
   const usage = detail?.usage || {}
   const billing = detail?.billing || {}
+  const messages = detail?.messages || {}
+  const chats = Array.isArray(messages.chats) ? messages.chats : []
   const name = user.name || user.email?.split('@')[0] || 'User'
 
   const runBilling = async (action) => {
@@ -69,7 +87,12 @@ const AdminUserDetail = ({ userId, onBack }) => {
     setError('')
     try {
       await adminApi.setBilling(userId, action)
-      const payload = await adminApi.getUser(userId, usageOpts())
+      const payload = await adminApi.getUser(userId, {
+        ...usageOpts(),
+        msgPreset,
+        msgFrom,
+        msgTo,
+      })
       setDetail(payload?.data || payload)
     } catch (err) {
       setError(err.message || 'Billing update failed')
@@ -156,6 +179,86 @@ const AdminUserDetail = ({ userId, onBack }) => {
             <Stat label="Listings" value={n(counts.listing_count)} sub="Property cards" />
             <Stat label="API hits" value={n(counts.api_hits)} sub="All-time OpenAI calls" />
             <Stat label="Chats" value={n(counts.chat_count)} sub={`${n(counts.monitored_chats)} monitored`} />
+          </div>
+
+          <div className={`${CARD} p-5`}>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">Scraped messages</h2>
+                <p className="text-xs text-slate-500">Monitored chatrooms and messages saved in the selected PKT range</p>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                {MSG_PRESETS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setMsgPreset(item.id)}
+                    className={`h-9 rounded-xl px-3 text-xs font-bold ${
+                      msgPreset === item.id
+                        ? 'bg-emerald-600 text-white'
+                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                {msgPreset === 'custom' ? (
+                  <>
+                    <label className="block">
+                      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">From</span>
+                      <input
+                        type="date"
+                        value={msgFrom}
+                        max={msgTo}
+                        onChange={(e) => setMsgFrom(e.target.value)}
+                        className="h-9 rounded-xl border border-slate-200 bg-ps-surface px-3 text-xs font-bold text-slate-700 dark:border-slate-600 dark:text-slate-200"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">To</span>
+                      <input
+                        type="date"
+                        value={msgTo}
+                        min={msgFrom}
+                        max={pktYmd()}
+                        onChange={(e) => setMsgTo(e.target.value)}
+                        className="h-9 rounded-xl border border-slate-200 bg-ps-surface px-3 text-xs font-bold text-slate-700 dark:border-slate-600 dark:text-slate-200"
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </div>
+            </div>
+            <p className="text-3xl font-black text-slate-900 dark:text-slate-100">
+              {n(messages.total)}
+              <span className="ml-2 text-sm font-bold text-slate-400">{messages.rangeLabel || 'Selected range'}</span>
+            </p>
+            <p className="mt-1 text-xs text-slate-500">{n(chats.length)} monitored chat{chats.length === 1 ? '' : 's'}</p>
+            {chats.length ? (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400">
+                      <th className="py-2 font-bold">Chatroom</th>
+                      <th className="py-2 font-bold text-right">Messages</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chats.map((chat) => (
+                      <tr key={chat.jid} className="border-b border-slate-100 dark:border-slate-800">
+                        <td className="py-2">
+                          <p className="font-semibold text-slate-800 dark:text-slate-200">{chat.name || chat.jid}</p>
+                          <p className="text-[10px] text-slate-400">{chat.jid}</p>
+                        </td>
+                        <td className="py-2 text-right font-bold text-slate-900 dark:text-slate-100">{n(chat.message_count)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-slate-400">No monitored chatrooms for this user.</p>
+            )}
           </div>
 
           <div className={`${CARD} p-5`}>

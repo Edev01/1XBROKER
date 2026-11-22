@@ -234,6 +234,13 @@ const SidebarInner = ({
             Pay
           </button>
         ) : null}
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="mt-2.5 w-full rounded-md border border-slate-200 py-2 text-xs font-bold text-slate-600 hover:bg-white dark:border-zinc-700 dark:text-slate-200 dark:hover:bg-zinc-800"
+        >
+          Sign Out
+        </button>
       </div>
     </div>
   )
