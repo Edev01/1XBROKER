@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
-import Sidebar from '../../../components/Sidebar/Sidebar'
 import AppBar from '../../../components/AppBar/AppBar'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../../components/PropertyFilters/PropertyFilters'
 import QRConnect from '../../../components/QRConnect/QRConnect'
@@ -34,7 +33,7 @@ const ExpiredSubscriptionOverlay = ({ user, subInfo, setToast }) => {
  </svg>
  </div>
 
- <h2 className="text-2xl font-black text-slate-900 dark:text-slate-100 mb-2">
+ <h2 className="font-display mb-2 text-2xl font-semibold text-slate-900 dark:text-slate-100">
  Payment required
  </h2>
 
@@ -70,39 +69,7 @@ const ExpiredSubscriptionOverlay = ({ user, subInfo, setToast }) => {
  )
 }
 
-/** Drawer: Search + WhatsApp (+ Account) with children always expandable. */
-const USER_NAV_GROUPS = [
- {
- id: 'search',
- label: 'Search',
- icon: 'home',
- children: [
- { id: 'search', label: 'Search Properties' },
- { id: 'saved', label: 'Favorites' },
- { id: 'flaggedPrices', label: 'Flagged Prices' },
- ],
- },
- {
- id: 'whatsapp',
- label: 'WhatsApp',
- icon: 'qr',
- children: [
- { id: 'connect', label: 'WhatsApp Connect' },
- { id: 'scrapedChats', label: 'Scraped Chats' },
- ],
- },
- {
- id: 'account',
- label: 'Account',
- icon: 'key',
- children: [
- { id: 'complaints', label: 'Complaints' },
- { id: 'resetPassword', label: 'Reset Password' },
- ],
- },
-]
-
-/** App bar mega-menus (zameen-style full-width panels). */
+/** App bar mega-menus. */
 const USER_APP_MENUS = [
  {
  id: 'searchMenu',
@@ -174,7 +141,7 @@ const FirstLoginPasswordModal = ({ onChangePassword, onDismiss }) => (
  </svg>
  </div>
 
- <h2 id="first-login-title" className="text-xl font-black text-slate-900 dark:text-white">
+ <h2 id="first-login-title" className="font-display text-xl font-semibold text-slate-900 dark:text-white">
  Change Your Temporary Password
  </h2>
  <p id="first-login-description" className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
@@ -220,7 +187,7 @@ const SubscriptionDueModal = ({ subInfo, paying, onPay, onDismiss }) => (
  </svg>
  </div>
 
- <h2 id="subscription-due-title" className="text-xl font-black text-slate-900 dark:text-white">
+ <h2 id="subscription-due-title" className="font-display text-xl font-semibold text-slate-900 dark:text-white">
  Monthly subscription due
  </h2>
  <p id="subscription-due-description" className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
@@ -268,7 +235,7 @@ const WhatsAppRequiredModal = ({ onConnect, onDismiss }) => (
  </svg>
  </div>
 
- <h2 id="whatsapp-required-title" className="text-xl font-black text-slate-900 dark:text-white">
+ <h2 id="whatsapp-required-title" className="font-display text-xl font-semibold text-slate-900 dark:text-white">
  Scan QR Code to Search Properties
  </h2>
  <p id="whatsapp-required-description" className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
@@ -303,7 +270,6 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  const [activeTab, setActiveTab] = useState(() => {
  return localStorage.getItem('user_active_tab') || 'scrapedChats'
  })
- const [sidebarOpen, setSidebarOpen] = useState(false)
  const [searchAdvancedOpen, setSearchAdvancedOpen] = useState(false)
  const handleSearchAdvancedChange = useCallback((open) => {
   setSearchAdvancedOpen(Boolean(open))
@@ -519,13 +485,11 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
 
  const openWhatsappConnect = () => {
  setActiveTab('connect')
- setSidebarOpen(false)
  setShowWhatsappModal(false)
  }
 
  const openPasswordReset = () => {
  setActiveTab('resetPassword')
- setSidebarOpen(false)
  setShowFirstLoginPrompt(false)
  }
 
@@ -559,12 +523,10 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  const goDashboard = useCallback(() => {
   setCommittedFilters(null)
   setActiveTab('search')
-  setSidebarOpen(false)
  }, [])
 
  const goScrapedChats = useCallback(() => {
   setActiveTab('scrapedChats')
-  setSidebarOpen(false)
  }, [])
 
  const handleNavigate = useCallback((id) => {
@@ -580,33 +542,16 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  <AppBar
  activeTab={activeTab}
  onNavigate={handleNavigate}
- onOpenSidebar={() => setSidebarOpen(true)}
  onLogoClick={goScrapedChats}
  user={user}
  onSignOut={onSignOut}
  navMenus={USER_APP_MENUS}
- hideMenuButton={activeTab === 'search' && !hasSearchResults}
- />
- <div className="flex min-h-0 flex-1 overflow-hidden">
- {/* Hero search: AppBar + full-bleed image only — no drawer */}
- {!(activeTab === 'search' && !hasSearchResults) && (
- <Sidebar
- user={user}
- activeTab={activeTab}
- setActiveTab={handleNavigate}
- onHome={goDashboard}
- onSignOut={onSignOut}
- onPay={subInfo.canPay ? startPay : undefined}
- navGroups={USER_NAV_GROUPS}
- isAdmin={false}
- isOpen={sidebarOpen}
- onClose={() => setSidebarOpen(false)}
- mobileDrawerFrom="left"
  theme={theme}
  setTheme={setTheme}
+ onPay={subInfo.canPay ? startPay : undefined}
+ paying={paying}
  />
- )}
- <div className={`flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-colors ${activeTab === 'search' && !hasSearchResults ? 'bg-transparent' : 'bg-ps-page'}`}>
+ <div className={`flex min-h-0 flex-1 flex-col overflow-hidden transition-colors ${activeTab === 'search' && !hasSearchResults ? 'bg-transparent' : 'bg-ps-page'}`}>
 
  {subInfo.canPay && !subInfo.isExpired ? (
  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/40">
@@ -713,7 +658,6 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setThem
  />
  )}
  </main>
- </div>
  </div>
  {showFirstLoginPrompt && (
  <FirstLoginPasswordModal

@@ -124,7 +124,7 @@ const PropertyListings = ({ isAdmin = false }) => {
  {/* Header */}
  <div className="flex items-center justify-between mb-4">
  <div>
- <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">
+ <h1 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">
  {isAdmin ? 'All Property Listings' : 'Search Properties'}
  </h1>
  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">

@@ -381,7 +381,7 @@ const FavoritesPage = ({ user, setToast }) => {
   return (
     <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-5">
       <div className="mb-4">
-        <h1 className="text-xl font-black text-slate-900 dark:text-slate-100 sm:text-2xl">Favorites</h1>
+        <h1 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">Favorites</h1>
         <p className="mt-0.5 text-sm text-slate-500">
           <span className="font-bold text-slate-700 dark:text-slate-300">{total}</span> saved listing{total === 1 ? '' : 's'}
         </p>

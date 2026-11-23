@@ -102,7 +102,7 @@ const AdminUserDetail = ({ userId, onBack }) => {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32">
+    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 lg:px-8 lg:py-8">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -115,7 +115,7 @@ const AdminUserDetail = ({ userId, onBack }) => {
           All users
         </button>
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">{name}</h1>
+          <h1 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">{name}</h1>
           <p className="text-xs text-slate-500">{user.email}</p>
         </div>
       </div>

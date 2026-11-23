@@ -3,9 +3,8 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo, useCallbac
 import { motion, AnimatePresence } from 'framer-motion'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../components/PropertyFilters/PropertyFilters'
 import { CardSkeleton } from '../../components/Skeleton/Skeleton'
-import Sidebar from '../../components/Sidebar/Sidebar'
+import AppBar from '../../components/AppBar/AppBar'
 import PropertyModal from '../../components/PropertyModal/PropertyModal'
-import propsyncLogo from '../../assets/propsync-logo.png'
 import CustomDropdown from '../../components/ui/CustomDropdown'
 import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
 import { mapApiPropertyCard } from '../../utils/favorites'
@@ -18,14 +17,32 @@ import {
 
 const ITEMS_PER_PAGE = 20
 
-const USER_NAV = [
- { id: 'search', label: 'Search Properties', icon: 'home' },
- { id: 'connect', label: 'WhatsApp Connect', icon: 'qr' },
- { id: 'scrapedChats', label: 'Scraped Chats', icon: 'messages' },
- { id: 'saved', label: 'Favorites', icon: 'heart' },
- { id: 'flaggedPrices', label: 'Flagged Prices', icon: 'flag' },
- { id: 'complaints', label: 'Complaints', icon: 'complain' },
- { id: 'resetPassword', label: 'Reset Password', icon: 'key' },
+const RESULTS_APP_MENUS = [
+ {
+  id: 'searchMenu',
+  label: 'Search',
+  children: [
+   { id: 'search', label: 'Search Properties' },
+   { id: 'saved', label: 'Favorites' },
+   { id: 'flaggedPrices', label: 'Flagged Prices' },
+  ],
+ },
+ {
+  id: 'whatsappMenu',
+  label: 'WhatsApp',
+  children: [
+   { id: 'connect', label: 'WhatsApp Connect' },
+   { id: 'scrapedChats', label: 'Scraped Chats' },
+  ],
+ },
+ {
+  id: 'moreMenu',
+  label: 'More',
+  children: [
+   { id: 'complaints', label: 'Complaints' },
+   { id: 'resetPassword', label: 'Reset Password' },
+  ],
+ },
 ]
 
 // 🧠 Helper to analyze and explain why normalization occurred for search results
@@ -643,7 +660,6 @@ const ResultsToolbar = ({
  setDraftFilters,
  onSearch,
  onBack,
- onOpenSidebar,
  viewStatus,
  setViewStatus,
  viewSortBy,
@@ -658,48 +674,11 @@ const ResultsToolbar = ({
 
  return (
  <div className="border-b border-ps bg-ps-input px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
- <div className="mb-2.5 flex items-center sm:hidden">
- <button
- type="button"
- onClick={onBack}
- className="-ml-1 shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/60"
- aria-label="Go back"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10 19 3 12m0 0 7-7m-7 7h18" /></svg>
- </button>
- <div className="flex flex-1 justify-center">
- <button
- type="button"
- onClick={onBack}
- className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1.5 shadow-sm"
- aria-label="Go to dashboard"
- >
- <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
- </button>
- </div>
- <button
- type="button"
- onClick={onOpenSidebar}
- className="-mr-1 shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/60"
- aria-label="Open menu"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
- </button>
- </div>
-
  <div className="mb-2 flex flex-wrap items-center gap-2 sm:mb-0">
  <button
  type="button"
- onClick={onOpenSidebar}
- className="-ml-1 hidden shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-700/60 sm:inline-flex lg:hidden"
- aria-label="Open menu"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
- </button>
- <button
- type="button"
  onClick={onBack}
- className="hidden max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 shadow-sm transition hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:inline-flex"
+ className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 shadow-sm transition hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
  >
  <svg className="h-4 w-4 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10 19 3 12m0 0 7-7m-7 7h18" /></svg>
  <span className="truncate">Search Results</span>
@@ -1322,7 +1301,6 @@ const Results = ({
  const [error, setError] = useState('')
  const [currentPage, setCurrentPage] = useState(1)
  const [selectedProperty, setSelectedProperty] = useState(null)
- const [sidebarOpen, setSidebarOpen] = useState(false)
  const scrollRef = useRef(null)
  const [showScrollTop, setShowScrollTop] = useState(false)
  const scrollTopVisibleRef = useRef(false)
@@ -1902,27 +1880,23 @@ const Results = ({
  }
 
  return (
- <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-800 bg-ps-input dark:text-slate-100">
- <Sidebar
- user={user}
- activeTab="search"
- setActiveTab={openDashboardTab}
- onSignOut={onSignOut}
- navItems={USER_NAV}
- isAdmin={false}
- isOpen={sidebarOpen}
- onClose={() => setSidebarOpen(false)}
- mobileDrawerFrom="right"
- theme={theme}
- setTheme={setTheme}
+ <div className="flex h-screen w-full flex-col overflow-hidden bg-ps-page text-slate-800 dark:text-slate-100">
+ <AppBar
+  activeTab="search"
+  onNavigate={openDashboardTab}
+  onLogoClick={() => openDashboardTab('scrapedChats')}
+  user={user}
+  onSignOut={onSignOut}
+  navMenus={RESULTS_APP_MENUS}
+  theme={theme}
+  setTheme={setTheme}
  />
- <div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+ <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
  <ResultsToolbar
  draftFilters={draftFilters}
  setDraftFilters={setDraftFilters}
  onSearch={handleResearch}
  onBack={() => openDashboardTab('search')}
- onOpenSidebar={() => setSidebarOpen(true)}
  viewStatus={viewStatus}
  setViewStatus={(v) => {
  setViewStatus(v)

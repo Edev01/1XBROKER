@@ -1,17 +1,16 @@
 import { useState, useEffect, useRef } from 'react'
-import Sidebar from '../../../components/Sidebar/Sidebar'
+import AppBar from '../../../components/AppBar/AppBar'
 import QRConnect from '../../../components/QRConnect/QRConnect'
 import SkeletonLoading from '../../../components/SkeletonLoading/SkeletonLoading'
 import CustomDropdown from '../../../components/ui/CustomDropdown'
 import Complaints from '../../../components/Complaints/Complaints'
 import { API_ENDPOINTS, adminApi } from '../../../api'
-import propsyncLogo from '../../../assets/propsync-logo.png'
 import { getAdminDaysLeft } from '../../../utils/subscription'
 import AdminUserDetail from './AdminUserDetail'
 import ApiHitsRangeBar from '../../../components/ApiHitsRangeBar/ApiHitsRangeBar'
 import { monthStartYmd, pktYmd, usageOptsFromRange } from '../../../utils/apiHitsRange'
 
-const ADMIN_PAGE_WRAP = 'mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32'
+const ADMIN_PAGE_WRAP = 'mx-auto max-w-5xl p-4 sm:p-6 lg:px-8 lg:py-8'
 const ADMIN_CARD = 'bg-ps-surface rounded-2xl border border-ps shadow-sm dark:border-slate-700'
 
 // Admin nav items
@@ -330,7 +329,7 @@ const AdminOverview = ({ users = [], theme, setActiveTab, usage }) => {
   return (
     <div className={ADMIN_PAGE_WRAP}>
       <div className="mb-6">
-        <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">Admin Overview</h1>
+        <h1 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">Admin Overview</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Platform statistics and management</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -434,7 +433,7 @@ const AdminApiHitsPanel = ({ users = [] }) => {
     <div className={`${ADMIN_PAGE_WRAP} space-y-6`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">API Hits</h1>
+          <h1 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">API Hits</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">OpenAI normalization calls overall or for one user (PKT)</p>
         </div>
         <ApiHitsRangeBar
@@ -501,7 +500,7 @@ const AdminUsersPanel = ({ users = [], setActiveTab, onBillingAction, onSelectUs
     <div className={`${ADMIN_PAGE_WRAP} transition-colors space-y-6`}>
       {/* Page Title Block */}
       <div>
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">Users Management</h1>
+        <h1 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">Users Management</h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           Total Registered Users: <span className="font-bold text-slate-800 dark:text-slate-200">{users.length}</span>
         </p>
@@ -874,7 +873,7 @@ const AdminCreateUserPanel = ({ setToast, onUserCreated }) => {
   return (
     <div className={`${ADMIN_PAGE_WRAP} transition-colors`}>
       <div className="mb-6">
-        <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">Create User</h1>
+        <h1 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">Create User</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Register a new user on the platform</p>
       </div>
 
@@ -1064,7 +1063,6 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
   const [activeTab, setActiveTab] = useState(() => {
     return localStorage.getItem('admin_active_tab') || 'overview'
   })
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [users, setUsers] = useState([])
   const [tabLoading, setTabLoading] = useState(true)
   const [selectedUserId, setSelectedUserId] = useState(null)
@@ -1169,70 +1167,42 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, setTheme }) => {
     }).catch(() => {})
   }, [])
 
+  const handleAdminNavigate = (id) => {
+    setActiveTab(id)
+    setSelectedUserId(null)
+  }
+
   return (
-    <div className="flex h-screen w-full bg-ps-page text-slate-800 dark:text-slate-100 overflow-hidden transition-colors">
-      <Sidebar
-        user={user}
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-ps-page text-slate-800 transition-colors dark:text-slate-100">
+      <AppBar
         activeTab={activeTab}
-        setActiveTab={(id) => {
-          setActiveTab(id)
-          setSelectedUserId(null)
-        }}
+        onNavigate={handleAdminNavigate}
+        onLogoClick={() => handleAdminNavigate('overview')}
+        user={user}
         onSignOut={onSignOut}
         navItems={ADMIN_NAV}
-        isAdmin
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
         theme={theme}
         setTheme={setTheme}
-        mobileDrawerFrom="right"
-        overlayExpand
       />
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-ps-page transition-colors">
-        <header className="sticky top-0 z-30 flex items-center border-b border-slate-200 bg-ps-surface/95 px-4 py-2.5 backdrop-blur-sm dark:border-slate-700 lg:hidden">
-          <div className="w-9 shrink-0" aria-hidden="true" />
-          <div className="flex flex-1 justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('overview')
-                setSelectedUserId(null)
-              }}
-              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1 shadow-sm"
-              aria-label="Go to dashboard"
-            >
-              <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-            aria-label="Open menu"
-          >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
-        </header>
-        <main className="flex-1 overflow-y-auto">
-          {activeTab === 'overview' && <AdminOverview users={users} theme={theme} setActiveTab={setActiveTab} usage={overviewUsage} />}
-          {activeTab === 'connect' && <QRConnect />}
-          {activeTab === 'users' && (
-            selectedUserId
-              ? <AdminUserDetail userId={selectedUserId} onBack={() => setSelectedUserId(null)} />
-              : (
-                <AdminUsersPanel
-                  users={users}
-                  setActiveTab={setActiveTab}
-                  onBillingAction={handleBillingAction}
-                  onSelectUser={setSelectedUserId}
-                />
-              )
-          )}
-          {activeTab === 'apiHits' && <AdminApiHitsPanel users={users} />}
-          {activeTab === 'createUser' && <AdminCreateUserPanel setToast={setToast} onUserCreated={fetchUsers} />}
-          {activeTab === 'complaints' && <Complaints user={user} setToast={setToast} isAdmin />}
-        </main>
-      </div>
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        {activeTab === 'overview' && <AdminOverview users={users} theme={theme} setActiveTab={setActiveTab} usage={overviewUsage} />}
+        {activeTab === 'connect' && <QRConnect />}
+        {activeTab === 'users' && (
+          selectedUserId
+            ? <AdminUserDetail userId={selectedUserId} onBack={() => setSelectedUserId(null)} />
+            : (
+              <AdminUsersPanel
+                users={users}
+                setActiveTab={setActiveTab}
+                onBillingAction={handleBillingAction}
+                onSelectUser={setSelectedUserId}
+              />
+            )
+        )}
+        {activeTab === 'apiHits' && <AdminApiHitsPanel users={users} />}
+        {activeTab === 'createUser' && <AdminCreateUserPanel setToast={setToast} onUserCreated={fetchUsers} />}
+        {activeTab === 'complaints' && <Complaints user={user} setToast={setToast} isAdmin />}
+      </main>
     </div>
   )
 }

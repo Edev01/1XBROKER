@@ -105,9 +105,9 @@ const ResetPassword = ({ userEmail, setToast, onPasswordChanged }) => {
  }
 
  return (
- <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32 transition-colors">
+ <div className="mx-auto max-w-5xl p-4 transition-colors sm:p-6 lg:px-8 lg:py-8">
  <div className="mb-6">
- <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100">Reset Password</h1>
+ <h1 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">Reset Password</h1>
  <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
  Change your temporary administrator-assigned password to a secure new one.
  </p>

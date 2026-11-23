@@ -1894,7 +1894,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  return (
  <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8 transition-colors">
  <div className="mb-5">
- <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100">Scraped Chats</h1>
+ <h1 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">Scraped Chats</h1>
  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
  WhatsApp chats, monitored status, and scraped messages
  </p>

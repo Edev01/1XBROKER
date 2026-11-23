@@ -152,9 +152,9 @@ const Complaints = ({ user, setToast, isAdmin = false }) => {
   ), [isAdmin])
 
   return (
-    <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:py-8 lg:pl-28 lg:pr-8 xl:pl-32 transition-colors">
+    <div className="mx-auto max-w-5xl p-4 transition-colors sm:p-6 lg:px-8 lg:py-8">
       <div className="mb-5">
-        <h1 className="text-xl font-black text-slate-900 dark:text-slate-100 sm:text-2xl">
+        <h1 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">
           {isAdmin ? 'User Complaints' : 'Complaints'}
         </h1>
         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
