@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import PropertyModal from '../PropertyModal/PropertyModal'
 import { CardSkeleton } from '../Skeleton/Skeleton'
 import {
-  propertyApi,
-  PROPERTY_STATUS_ENUM,
+  PROPERTY_STATUS_SELECTABLE,
   favoritesApi,
   propertyFeedbackApi,
   propertyCommentsApi,
@@ -25,6 +24,7 @@ const SOLD_RIBBON_TEXT = 'Sold · Sold · Sold · Sold · Sold · Sold · '
 const FavoriteCard = ({ p, favorited, onSelect, onToggleFavorite }) => {
   const status = String(p.status || '').toUpperCase()
   const isSold = status === 'SOLD'
+  const isRented = status === 'RENTED'
   const isOnHold = status === 'ON_HOLD'
 
   return (
@@ -59,6 +59,10 @@ const FavoriteCard = ({ p, favorited, onSelect, onToggleFavorite }) => {
               </p>
             </div>
           </div>
+        </div>
+      ) : isRented ? (
+        <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-amber-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-amber-600">
+          Rented
         </div>
       ) : isOnHold ? (
         <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-orange-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-orange-600">
@@ -141,7 +145,7 @@ const FavoritesPage = ({ user, setToast }) => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(null)
-  const [statusOptions, setStatusOptions] = useState(PROPERTY_STATUS_ENUM)
+  const [statusOptions] = useState(PROPERTY_STATUS_SELECTABLE)
   const [updatingStatusId, setUpdatingStatusId] = useState(null)
   const [togglingId, setTogglingId] = useState(null)
 
@@ -169,19 +173,6 @@ const FavoritesPage = ({ user, setToast }) => {
   useEffect(() => {
     loadFavorites()
   }, [loadFavorites, user?.id])
-
-  useEffect(() => {
-    let active = true
-    propertyApi.getStatuses()
-      .then((response) => {
-        const statuses = response?.data?.statuses || response?.statuses
-        if (active && Array.isArray(statuses) && statuses.length > 0) {
-          setStatusOptions([...new Set(statuses.map((s) => String(s).trim().toUpperCase()).filter(Boolean))])
-        }
-      })
-      .catch(() => {})
-    return () => { active = false }
-  }, [])
 
   // Live sync from Search Properties (status + favourite toggles)
   useEffect(() => {

@@ -6,7 +6,7 @@ import { CardSkeleton } from '../../components/Skeleton/Skeleton'
 import AppBar from '../../components/AppBar/AppBar'
 import PropertyModal from '../../components/PropertyModal/PropertyModal'
 import CustomDropdown from '../../components/ui/CustomDropdown'
-import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
+import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM, PROPERTY_STATUS_SELECTABLE, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
 import { mapApiPropertyCard } from '../../utils/favorites'
 import {
   mergeFavouritesIntoResults,
@@ -540,6 +540,7 @@ const SOLD_RIBBON_TEXT = 'Sold · Sold · Sold · Sold · Sold · Sold · '
 const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, asBudget = false }) => {
  const status = String(p.status || '').toUpperCase()
  const isSold = status === 'SOLD'
+ const isRented = status === 'RENTED'
  const isOnHold = status === 'ON_HOLD'
 
  return (
@@ -574,6 +575,10 @@ const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, a
  </p>
  </div>
  </div>
+ </div>
+ ) : isRented ? (
+ <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-amber-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-amber-600">
+ Rented
  </div>
  ) : isOnHold ? (
  <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-orange-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-orange-600">
@@ -1313,25 +1318,8 @@ const Results = ({
  const [, setLoadingNormalize] = useState(false)
  const [, setNormalizeLogs] = useState([])
  const [, setNormalizationReasons] = useState([])
- const [statusOptions, setStatusOptions] = useState(PROPERTY_STATUS_ENUM)
+ const [statusOptions] = useState(PROPERTY_STATUS_SELECTABLE)
  const [updatingStatusId, setUpdatingStatusId] = useState(null)
-
- useEffect(() => {
- let active = true
-
- propertyApi.getStatuses()
- .then((response) => {
- const statuses = response?.data?.statuses || response?.statuses
- if (active && Array.isArray(statuses) && statuses.length > 0) {
- setStatusOptions([...new Set(statuses.map((status) => String(status).trim().toUpperCase()).filter(Boolean))])
- }
- })
- .catch(() => {
- if (active) setStatusOptions(PROPERTY_STATUS_ENUM)
- })
-
- return () => { active = false }
- }, [])
 
  // Keep search cards in sync with Favorites (status + heart)
  useEffect(() => {
