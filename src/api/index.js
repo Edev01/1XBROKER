@@ -43,6 +43,13 @@ export const PROPERTY_STATUS_ENUM = [
  'ON_HOLD',
 ]
 
+/** Statuses users can set from the property modal / tile controls. */
+export const PROPERTY_STATUS_SELECTABLE = [
+ 'SOLD',
+ 'RENTED',
+ 'ON_HOLD',
+]
+
 /** Search "ALL" / empty means do not filter by listing status. */
 const isAllPropertyStatus = (status) => {
  const v = String(status || '').trim().toUpperCase()
