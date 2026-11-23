@@ -90,8 +90,8 @@ const AppBar = ({
   const linkClass = (active) =>
     `rounded-lg px-3 py-2 text-[13px] font-semibold tracking-tight transition ${
       active
-        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-zinc-800 dark:hover:text-white'
+        ? 'bg-white/20 text-white shadow-sm'
+        : 'text-blue-50/90 hover:bg-white/10 hover:text-white'
     }`
 
   const renderMegaPanel = (menu) => {
@@ -228,7 +228,7 @@ const AppBar = ({
   return (
     <header
       ref={barRef}
-      className="relative sticky top-0 z-50 w-full border-b border-slate-200/90 bg-white/90 backdrop-blur-md dark:border-slate-700/80 dark:bg-zinc-950/90"
+      className="relative sticky top-0 z-50 w-full border-b border-blue-800/40 bg-[#1d4ed8] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
       onMouseLeave={scheduleClose}
       onMouseEnter={clearClose}
     >
@@ -241,7 +241,7 @@ const AppBar = ({
               setOpenMenu(null)
               setAccountOpen(false)
             }}
-            className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-zinc-800"
+            className="shrink-0 rounded-lg p-2 text-white/90 hover:bg-white/10 lg:hidden"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
           >
@@ -266,17 +266,17 @@ const AppBar = ({
             setMobileOpen(false)
             onLogoClick?.()
           }}
-          className="relative z-[1] flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg text-left transition hover:opacity-90"
+          className="relative z-[1] flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg text-left transition hover:opacity-95"
           aria-label="PropSync home"
         >
-          <span className="pointer-events-none flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-1 shadow-sm">
+          <span className="pointer-events-none flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white/15 p-1 ring-1 ring-white/25">
             <img src={propsyncLogo} alt="PropSync" className="h-full w-full object-contain" />
           </span>
           <span className="pointer-events-none hidden leading-tight sm:block">
-            <span className="font-display block text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
+            <span className="font-display block text-[15px] font-semibold tracking-tight text-white">
               PropSync
             </span>
-            <span className="block text-[10px] font-medium text-slate-400">Find property leads faster</span>
+            <span className="block text-[10px] font-medium text-blue-100/75">Find property leads faster</span>
           </span>
         </button>
 
@@ -313,7 +313,7 @@ const AppBar = ({
                 >
                   {menu.label}
                   <svg
-                    className={`h-3 w-3 text-slate-400 transition ${isOpen ? 'rotate-180' : ''}`}
+                    className={`h-3 w-3 text-white/70 transition ${isOpen ? 'rotate-180' : ''}`}
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -333,7 +333,7 @@ const AppBar = ({
               type="button"
               onClick={onPay}
               disabled={paying}
-              className="hidden rounded-lg bg-emerald-600 px-3 py-2 text-[12px] font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60 sm:inline-flex"
+              className="hidden rounded-lg bg-white px-3 py-2 text-[12px] font-bold text-[#1d4ed8] shadow-sm transition hover:bg-blue-50 disabled:opacity-60 sm:inline-flex"
             >
               {paying ? 'Opening…' : 'Pay PKR 7,000'}
             </button>
@@ -343,11 +343,11 @@ const AppBar = ({
             <button
               type="button"
               onClick={toggleTheme}
-              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-zinc-800 dark:hover:text-slate-100"
+              className="rounded-lg p-2 text-white/85 transition hover:bg-white/10 hover:text-white"
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {theme === 'dark' ? (
-                <svg className="h-4.5 w-4.5 h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <svg className="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
                 </svg>
               ) : (
@@ -366,23 +366,23 @@ const AppBar = ({
                 setOpenMenu(null)
                 setMobileOpen(false)
               }}
-              className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-slate-50 dark:hover:bg-zinc-800 sm:px-2"
+              className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition hover:bg-white/10 sm:px-2"
               aria-expanded={accountOpen}
               aria-haspopup="menu"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-bold text-[#1d4ed8]">
                 {initial}
               </span>
               <span className="hidden max-w-[8rem] truncate text-left sm:block">
-                <span className="block text-[12px] font-semibold leading-tight text-slate-800 dark:text-slate-100">
+                <span className="block text-[12px] font-semibold leading-tight text-white">
                   {user?.fullName || 'Account'}
                 </span>
                 {sub.planLabel ? (
-                  <span className="block text-[10px] font-medium text-slate-400">{sub.planLabel}</span>
+                  <span className="block text-[10px] font-medium text-blue-100/75">{sub.planLabel}</span>
                 ) : null}
               </span>
               <svg
-                className={`hidden h-3 w-3 text-slate-400 transition sm:block ${accountOpen ? 'rotate-180' : ''}`}
+                className={`hidden h-3 w-3 text-white/70 transition sm:block ${accountOpen ? 'rotate-180' : ''}`}
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
