@@ -91,29 +91,9 @@ const USER_APP_MENUS = [
  {
  id: 'moreMenu',
  label: 'More',
- columns: [
- {
- title: 'Account',
- items: [
+ children: [
  { id: 'complaints', label: 'Complaints' },
  { id: 'resetPassword', label: 'Reset Password' },
- ],
- },
- {
- title: 'WhatsApp',
- items: [
- { id: 'connect', label: 'WhatsApp Connect' },
- { id: 'scrapedChats', label: 'Scraped Chats' },
- ],
- },
- {
- title: 'Search',
- items: [
- { id: 'search', label: 'Search Properties' },
- { id: 'saved', label: 'Favorites' },
- { id: 'flaggedPrices', label: 'Flagged Prices' },
- ],
- },
  ],
  },
 ]
