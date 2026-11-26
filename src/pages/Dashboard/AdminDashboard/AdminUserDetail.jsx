@@ -185,7 +185,7 @@ const AdminUserDetail = ({ userId, onBack }) => {
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">Scraped messages</h2>
-                <p className="text-xs text-slate-500">Monitored chatrooms and messages saved in the selected PKT range</p>
+                <p className="text-xs text-slate-500">Unique texts saved, and every message the scraper saw in the selected PKT range</p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
                 {MSG_PRESETS.map((item) => (
@@ -229,10 +229,17 @@ const AdminUserDetail = ({ userId, onBack }) => {
                 ) : null}
               </div>
             </div>
-            <p className="text-3xl font-black text-slate-900 dark:text-slate-100">
-              {n(messages.total)}
-              <span className="ml-2 text-sm font-bold text-slate-400">{messages.rangeLabel || 'Selected range'}</span>
-            </p>
+            <div className="flex flex-wrap items-end gap-8">
+              <div>
+                <p className="text-3xl font-black text-slate-900 dark:text-slate-100">{n(messages.unique ?? messages.total)}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Unique</p>
+              </div>
+              <div>
+                <p className="text-3xl font-black text-slate-900 dark:text-slate-100">{n(messages.actual ?? messages.total)}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Actual scraped</p>
+              </div>
+              <p className="pb-1 text-sm font-bold text-slate-400">{messages.rangeLabel || 'Selected range'}</p>
+            </div>
             <p className="mt-1 text-xs text-slate-500">{n(chats.length)} monitored chat{chats.length === 1 ? '' : 's'}</p>
             {chats.length ? (
               <div className="mt-4 overflow-x-auto">
@@ -240,7 +247,8 @@ const AdminUserDetail = ({ userId, onBack }) => {
                   <thead>
                     <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400">
                       <th className="py-2 font-bold">Chatroom</th>
-                      <th className="py-2 font-bold text-right">Messages</th>
+                      <th className="py-2 font-bold text-right">Unique</th>
+                      <th className="py-2 font-bold text-right">Actual</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -251,6 +259,7 @@ const AdminUserDetail = ({ userId, onBack }) => {
                           <p className="text-[10px] text-slate-400">{chat.jid}</p>
                         </td>
                         <td className="py-2 text-right font-bold text-slate-900 dark:text-slate-100">{n(chat.message_count)}</td>
+                        <td className="py-2 text-right font-bold text-slate-900 dark:text-slate-100">{n(chat.actual_count ?? chat.message_count)}</td>
                       </tr>
                     ))}
                   </tbody>
