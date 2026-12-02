@@ -5,7 +5,7 @@ import propsyncLogo from '../../assets/propsync-logo.png'
 
 const CHAT_SYNC_INTERVALS_MS = [30000, 90000, 150000]
 const CHAT_SYNC_SAME_HITS = 3
-const LIVE_API = 'https://pension-claimed-combining-affiliate.trycloudflare.com'
+const LIVE_API = 'https://cultural-looking-based-benefits.trycloudflare.com'
 const configuredApi = String(import.meta.env.VITE_SCRAPPER_URL || '').replace(/\/$/, '')
 const SOCKET_BASE_URL = configuredApi && !configuredApi.includes('mostly-absolute-shareware-constitution')
   ? configuredApi

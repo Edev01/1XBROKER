@@ -1541,8 +1541,8 @@ const Results = ({
  setShowSearchAnim(true)
  const animTimer = setTimeout(() => setShowSearchAnim(false), SEARCH_ANIM_MS)
 
- const MAX_FETCH = 10000
- // Progressive chunks: 30 (instant) → 80 → 80 → 200 → 200…
+ const MAX_FETCH = 100000
+ // First page stays small. Later pages walk the rest of the match.
  const chunkSizeFor = (batchIndex) => {
   if (batchIndex === 0) return 30
   if (batchIndex <= 2) return 80
@@ -1556,13 +1556,14 @@ const Results = ({
   return add.length ? [...prev, ...add] : prev
  }
 
- const fetchPage = async (offset, limit, { skipCount = false } = {}) => {
+ const fetchPage = async (offset, limit, { skipCount = false, afterId = null } = {}) => {
   try {
    return await mlSearchApi.dashboardSearch({
     ...searchFilters,
     limit,
     offset,
     skipCount,
+    afterId,
    })
   } catch (mlError) {
    console.warn('ML dashboard-search failed, falling back to property filter API:', mlError.message)
@@ -1571,6 +1572,7 @@ const Results = ({
     limit,
     offset,
     skipCount,
+    afterId,
    })
   }
  }
@@ -1637,7 +1639,9 @@ const Results = ({
    setLoading(false)
    fetchNormalizationStatus(firstBatch, searchFilters)
 
-   if (firstBatch.length >= total || firstBatch.length < firstLimit) {
+   let hasMore = firstRes?.hasMore === true || firstRes?.data?.hasMore === true
+   let cursor = Number(firstRes?.nextCursor ?? firstRes?.data?.nextCursor) || null
+   if (!hasMore || !cursor) {
     setLoadingMore(false)
     return
    }
@@ -1646,9 +1650,9 @@ const Results = ({
    let loaded = firstBatch.length
    let batchIndex = 1
 
-   while (searchGenRef.current === gen && loaded < total && loaded < MAX_FETCH) {
+   while (searchGenRef.current === gen && hasMore && cursor && loaded < MAX_FETCH) {
     const limit = chunkSizeFor(batchIndex)
-    const moreRes = await fetchPage(loaded, limit, { skipCount: true })
+    const moreRes = await fetchPage(loaded, limit, { skipCount: true, afterId: cursor })
     if (searchGenRef.current !== gen) return
     let batch = parsePage(moreRes)
     if (Array.isArray(favouriteCards)) {
@@ -1656,10 +1660,14 @@ const Results = ({
     }
     if (!batch.length) break
 
+    const nextCursor = Number(moreRes?.nextCursor ?? moreRes?.data?.nextCursor) || null
+    hasMore = moreRes?.hasMore === true || moreRes?.data?.hasMore === true
+    if (!nextCursor || nextCursor >= cursor) break
+    cursor = nextCursor
     setResults((prev) => appendUnique(prev, batch))
     loaded += batch.length
     batchIndex += 1
-    if (batch.length < limit) break
+    if (!hasMore) break
    }
   } catch (err) {
    if (searchGenRef.current !== gen) return
@@ -1700,7 +1708,9 @@ const Results = ({
  return sortResults(scoped, viewSortBy || 'Newest First')
  }, [results, viewStatus, viewSortBy, selectedPhaseArea, requirementOnly])
 
- // 📄 Pagination — use loaded results length (backend now returns full match set)
+ // Heading is the full match. Page buttons follow the cards loaded so far.
+ const clientScoped = String(viewStatus || 'ALL').toUpperCase() !== 'ALL' || requirementOnly
+ const headlineTotal = !clientScoped && resultTotal != null ? resultTotal : filteredResults.length
  const displayTotal = filteredResults.length
  const totalPages = Math.ceil(displayTotal / ITEMS_PER_PAGE) || 1
  const paginatedResults = useMemo(() => {
@@ -1812,7 +1822,7 @@ const Results = ({
  <Pagination
  currentPage={currentPage}
  totalPages={totalPages}
- totalItems={displayTotal}
+ totalItems={headlineTotal}
  itemsPerPage={ITEMS_PER_PAGE}
  onPageChange={handlePageChange}
  loadingMore={loadingMore}
@@ -1840,7 +1850,7 @@ const Results = ({
  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
  {loading || showSearchAnim
  ? 'Searching…'
- : `${displayTotal.toLocaleString()} result${displayTotal === 1 ? '' : 's'}`}
+ : `${headlineTotal.toLocaleString()} result${headlineTotal === 1 ? '' : 's'}`}
  </p>
  <PhaseAreaChips
   areas={phaseAreas}

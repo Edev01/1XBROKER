@@ -1,4 +1,4 @@
-const LIVE_API = 'https://pension-claimed-combining-affiliate.trycloudflare.com'
+const LIVE_API = 'https://cultural-looking-based-benefits.trycloudflare.com'
 const configuredApi = String(import.meta.env.VITE_SCRAPPER_URL || '').replace(/\/$/, '')
 const BASE_URL = configuredApi && !configuredApi.includes('mostly-absolute-shareware-constitution')
   ? configuredApi
@@ -901,6 +901,7 @@ const buildPropertyFilterPayload = (filters = {}) => {
 
  if (filters.limit != null) payload.limit = filters.limit
  if (filters.offset != null) payload.offset = filters.offset
+ if (filters.afterId) payload.afterId = filters.afterId
  if (filters.skipCount) payload.skipCount = true
 
  return payload
@@ -1092,6 +1093,7 @@ export const mlSearchApi = {
  if (filters.limit != null) payload.limit = filters.limit
  else payload.limit = 80
  if (filters.offset != null) payload.offset = filters.offset
+ if (filters.afterId) payload.afterId = filters.afterId
  if (filters.skipCount) payload.skipCount = true
 
  return fetch(ML_SEARCH_URL, {
