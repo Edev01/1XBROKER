@@ -43,3 +43,19 @@ export const postedLabel = (value) => {
   if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
   return new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+export const sizeLabel = ({ area, areaUnit }) => (
+  Number(area) > 0 ? `${Number(area).toLocaleString('en-US')} ${areaUnit || ''}`.trim() : ''
+)
+
+/** Area and city, without naming the city twice. */
+export const placeLabel = ({ location, city }) => (
+  city && !String(location || '').toLowerCase().includes(String(city).toLowerCase())
+    ? [location, city].filter(Boolean).join(', ')
+    : location || city || ''
+)
+
+export const purposeLabel = ({ purpose }) => `For ${!purpose || purpose === 'Buy' ? 'sale' : String(purpose).toLowerCase()}`
+
+/** The agent's private note, when there is one. */
+export const noteOf = ({ comments }) => String(comments?.[0]?.comment || comments?.[0]?.text || '').trim()

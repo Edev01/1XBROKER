@@ -4,7 +4,7 @@ import { ChartNoAxesColumn, Inbox, LayoutDashboard, UserPlus, Users } from 'luci
 import AppShell from '../../../components/layout/AppShell'
 import { Button, ConfirmDialog, Notice, Page } from '../../../components/ui'
 import Complaints from '../../../components/Complaints/Complaints'
-import { adminApi } from '../../../api'
+import { adminApi, complaintsApi } from '../../../api'
 import AdminCreateUser from './AdminCreateUser'
 import AdminOverview from './AdminOverview'
 import AdminUsage from './AdminUsage'
@@ -14,7 +14,7 @@ import { BILLING_ACTIONS } from './billingActions'
 
 const ADMIN_NAV = [
   [
-    { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/admin/users', label: 'Users', icon: Users, end: true },
     { to: '/admin/users/new', label: 'Create user', icon: UserPlus },
   ],
@@ -23,6 +23,8 @@ const ADMIN_NAV = [
     { to: '/admin/complaints', label: 'Complaints', icon: Inbox },
   ],
 ]
+
+const REFRESH_MS = 2 * 60 * 1000
 
 const mapUser = (u) => ({
   id: u.id,
@@ -55,7 +57,7 @@ const mapUser = (u) => ({
 })
 
 const PAGE_TITLES = {
-  '/admin': 'Overview',
+  '/dashboard': 'Dashboard',
   '/admin/users': 'Users',
   '/admin/users/new': 'Create user',
   '/admin/usage': 'Usage',
@@ -72,7 +74,9 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, onToggleTheme }) => 
   const [users, setUsers] = useState([])
   const [usersLoading, setUsersLoading] = useState(true)
   const [usersError, setUsersError] = useState('')
-  const [overviewUsage, setOverviewUsage] = useState(null)
+  const [checkedAt, setCheckedAt] = useState(0)
+  const [overviewUsage, setOverviewUsage] = useState(undefined) // undefined while loading, null when unavailable
+  const [complaints, setComplaints] = useState(undefined)
   const [pending, setPending] = useState(null)
   const [saving, setSaving] = useState(false)
   const mainRef = useRef(null)
@@ -83,6 +87,7 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, onToggleTheme }) => 
       const list = [json, json?.users, json?.data].find(Array.isArray) || []
       setUsers(list.map(mapUser))
       setUsersError('')
+      setCheckedAt(Date.now())
     } catch (err) {
       setUsersError(err.message || 'Could not load users')
     } finally {
@@ -90,12 +95,26 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, onToggleTheme }) => 
     }
   }
 
+  // The figures keep themselves up to date while the dashboard is open
+  const onDashboard = path === '/dashboard'
   useEffect(() => {
-    fetchUsers()
-    adminApi.getUsage({ all: true }).then((payload) => {
-      setOverviewUsage(payload?.data || payload)
-    }).catch(() => {})
-  }, [])
+    const keep = (value) => value ?? null
+    const refresh = () => {
+      if (document.hidden) return
+      fetchUsers()
+      if (!onDashboard) return
+      adminApi.getUsage({ all: true }).then((payload) => setOverviewUsage(payload?.data || payload)).catch(() => setOverviewUsage(keep))
+      complaintsApi.list().then((payload) => setComplaints([payload?.data, payload].find(Array.isArray) || null)).catch(() => setComplaints(keep))
+    }
+    refresh()
+    if (!onDashboard) return undefined
+    const timer = setInterval(refresh, REFRESH_MS)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [onDashboard])
 
   useEffect(() => {
     document.title = title ? `${title} | Datalou admin` : 'Datalou admin'
@@ -120,21 +139,23 @@ const AdminDashboard = ({ user, onSignOut, setToast, theme, onToggleTheme }) => 
     }
   }
 
-  if (!title) return <Navigate to="/admin" replace />
+  if (!title) return <Navigate to="/dashboard" replace />
 
   const action = pending ? BILLING_ACTIONS[pending.action] : null
-  const needsUsers = path === '/admin' || path === '/admin/users'
+  const needsUsers = onDashboard || path === '/admin/users'
 
   return (
-    <AppShell home="/admin" groups={ADMIN_NAV} user={user} theme={theme} onToggleTheme={onToggleTheme} onSignOut={onSignOut}>
+    <AppShell home="/dashboard" groups={ADMIN_NAV} user={user} theme={theme} onToggleTheme={onToggleTheme} onSignOut={onSignOut}>
       <main ref={mainRef} id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
-        {needsUsers && usersError ? (
+        {needsUsers && usersError && !users.length ? (
           <Page>
             <Notice tone="danger" title="Users could not be loaded" action={<Button size="sm" variant="secondary" onClick={fetchUsers}>Try again</Button>}>{usersError}</Notice>
           </Page>
         ) : null}
-        {path === '/admin' && !usersError ? <AdminOverview users={users} usage={overviewUsage} loading={usersLoading} /> : null}
-        {path === '/admin/users' && !usersError ? (
+        {onDashboard && (!usersError || users.length) ? (
+          <AdminOverview user={user} users={users} usage={overviewUsage} complaints={complaints} loading={usersLoading} checkedAt={checkedAt} refreshError={usersError} />
+        ) : null}
+        {path === '/admin/users' && (!usersError || users.length) ? (
           <AdminUsers
             users={users}
             loading={usersLoading}

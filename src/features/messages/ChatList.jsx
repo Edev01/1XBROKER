@@ -97,31 +97,37 @@ const ChatList = ({ inbox, className }) => {
 
   return (
     <section aria-label="Chats" className={cn('min-h-0 flex-col border-r border-line bg-surface', className)}>
-      <div className="space-y-3 border-b border-line p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-semibold">Messages</h1>
-            <p className="text-xs text-muted">{syncText(inbox)}</p>
+      {/* "dark" keeps the text light on navy in both themes */}
+      <div className="dark relative shrink-0 bg-navy p-4 pb-9 text-ink">
+        <div className="hero-backdrop pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true" />
+        <div className="relative">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">Messages</h1>
+              <p className="text-xs text-muted">{syncText(inbox)}</p>
+            </div>
+            <IconButton icon={RefreshCw} label="Refresh chats" disabled={inbox.loadingChats} onClick={() => inbox.refreshChats()} className={cn('-mr-2 -mt-1', inbox.loadingChats && '[&>svg]:animate-spin')} />
           </div>
-          <IconButton icon={RefreshCw} label="Refresh chats" disabled={inbox.loadingChats} onClick={() => inbox.refreshChats()} className={cn('-mr-2 -mt-1', inbox.loadingChats && '[&>svg]:animate-spin')} />
+          <p className="mt-2 text-sm text-muted">
+            <span className="font-medium text-ink">{inbox.messagesTotal.toLocaleString('en-US')}</span> messages saved.{' '}
+            <span className="font-medium text-ink">{inbox.monitoredChatsTotal.toLocaleString('en-US')}</span> of{' '}
+            <span className="font-medium text-ink">{(inbox.unfilteredAllChatsTotal || inbox.monitoredChatsTotal).toLocaleString('en-US')}</span> chats monitored for listings.
+          </p>
         </div>
-        <p className="text-sm text-muted">
-          <span className="font-medium text-ink">{inbox.messagesTotal.toLocaleString('en-US')}</span> messages saved.{' '}
-          <span className="font-medium text-ink">{inbox.monitoredChatsTotal.toLocaleString('en-US')}</span> of{' '}
-          <span className="font-medium text-ink">{(inbox.unfilteredAllChatsTotal || inbox.monitoredChatsTotal).toLocaleString('en-US')}</span> chats monitored for listings.
-        </p>
+      </div>
+      <div className="relative -mt-6 shrink-0 space-y-3 border-b border-line px-4 pb-4">
         <label className="relative block">
           <span className="sr-only">Search chats</span>
-          <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-4 top-4 size-4 text-muted" aria-hidden="true" />
           <input
             type="search"
             value={searchTerm}
             onChange={(event) => inbox.setSearchTerm(event.target.value)}
             placeholder="Search chats"
-            className="h-10 w-full rounded-md border border-line-strong bg-surface pl-9 pr-3 text-sm placeholder:text-muted hover:border-ink"
+            className="h-12 w-full rounded-full border border-line bg-surface pl-11 pr-4 text-sm shadow-lg placeholder:text-muted hover:border-accent-deep"
           />
         </label>
-        <Tabs label="Which chats to show" tabs={FILTERS} value={chatFilter} onChange={inbox.handleFilterChange} />
+        <Tabs round label="Which chats to show" tabs={FILTERS} value={chatFilter} onChange={inbox.handleFilterChange} />
       </div>
 
       {inbox.selectedJids.length ? <SelectionBar inbox={inbox} /> : null}

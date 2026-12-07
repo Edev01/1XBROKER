@@ -4,7 +4,8 @@ import { io } from 'socket.io-client'
 import { qrApi, getLoggedInUserId, isWhatsAppConnected, extractWhatsAppHealth, needsWhatsAppRelink } from '../../api'
 import { API_BASE_URL } from '../../config'
 import { contactLabel } from '../../lib/contact'
-import { CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react'
+import { forgetQrSession, leaveQrSession, openQrSession } from '../../lib/qrSession'
+import { CircleCheck, RefreshCw, TriangleAlert, Smartphone } from 'lucide-react'
 import { Badge, Button, Card, Notice, Page, PageHeader, SkeletonBlock } from '../ui'
 
 const STATUS = {
@@ -28,6 +29,9 @@ const formatRelativeTime = (dateStr) => {
   return date.toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' })
 }
 
+/** The button waits: asking again makes the server start over. */
+const LONG_WAIT_S = 60
+
 const mapReadyStateToStatus = (ready) => {
   if (!ready) return STATUS.LOADING
   if (ready.connected || ready.displayStatus === 'connected') return STATUS.CONNECTED
@@ -46,7 +50,7 @@ const getInitialQrState = () => {
   }
 }
 
-const QRConnect = ({ onConnectionChange }) => {
+const QRConnect = ({ onConnectionChange, onDetails }) => {
   const initialState = getInitialQrState()
   const [status, setStatus] = useState(initialState.status)
   const [qrData, setQrData] = useState(initialState.qrData)
@@ -57,19 +61,18 @@ const QRConnect = ({ onConnectionChange }) => {
   const [lastUpdatedText, setLastUpdatedText] = useState('')
   const [socketConnected, setSocketConnected] = useState(false)
   const [relinking, setRelinking] = useState(false)
+  const [waited, setWaited] = useState(0)
+  const [answer, setAnswer] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [problem, setProblem] = useState('')
 
   const isInitialFetch = useRef(initialState.status === STATUS.LOADING)
-  const statusRef = useRef(initialState.status)
-  const releasedClaimRef = useRef(false)
   const connectionDetailsRef = useRef(initialState.connectionDetails)
 
   useEffect(() => {
-    statusRef.current = status
-  }, [status])
-
-  useEffect(() => {
     connectionDetailsRef.current = connectionDetails
-  }, [connectionDetails])
+    if (connectionDetails) onDetails?.(connectionDetails)
+  }, [connectionDetails, onDetails])
 
   const scrapeHealth = extractWhatsAppHealth(connectionDetails)
   const showScrapeRelinkBanner = needsWhatsAppRelink(connectionDetails)
@@ -81,34 +84,24 @@ const QRConnect = ({ onConnectionChange }) => {
     connectionDetailsRef.current = next
   }, [])
 
-  // Claim waiting slot on open; release on leave / tab close (waiting only — linked stays)
-  useEffect(() => {
+  const claim = useCallback(async () => {
     const userId = getLoggedInUserId()
-    if (!userId) return undefined
-
-    releasedClaimRef.current = false
-    console.log('[QRConnect] opened — claiming session', { userId })
-    qrApi.claimSession({ userId }).catch(() => {})
-
-    const releaseClaim = (keepalive = false) => {
-      if (releasedClaimRef.current) return
-      if (statusRef.current === STATUS.CONNECTED) {
-        console.log('[QRConnect] leave skipped release — already linked', { userId })
-        return
-      }
-      releasedClaimRef.current = true
-      console.log('[QRConnect] leaving — releasing waiting claim', { userId, keepalive })
-      qrApi.releaseSession({ userId, keepalive })
-    }
-
-    const onPageHide = () => releaseClaim(true)
-    window.addEventListener('pagehide', onPageHide)
-
-    return () => {
-      window.removeEventListener('pagehide', onPageHide)
-      releaseClaim(false)
-    }
+    if (userId) setProblem(await openQrSession(userId))
   }, [])
+
+  useEffect(() => {
+    claim()
+    return leaveQrSession
+  }, [claim])
+
+  useEffect(() => {
+    if (status === STATUS.CONNECTED) forgetQrSession()
+    if (status !== STATUS.LOADING) return undefined
+    const started = Date.now()
+    setWaited(0)
+    const timer = setInterval(() => setWaited(Math.round((Date.now() - started) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [status, attempt])
 
   const applyReadyState = useCallback((ready) => {
     if (!ready) return false
@@ -165,7 +158,6 @@ const QRConnect = ({ onConnectionChange }) => {
       setCheckingStatus(true)
       const res = await qrApi.getConnectionStatus()
       const data = res?.data || res
-      console.log('Active WhatsApp Connection Status:', data)
       mergeConnectionDetails(data)
 
       if (isWhatsAppConnected(data)) {
@@ -242,6 +234,7 @@ const QRConnect = ({ onConnectionChange }) => {
 
       const { status: resStatus, ok: resOk, json } = qrResult.value
 
+      setAnswer(json?.message || json?.data?.message || json?.data?.status || '')
       const rawDataCheck = Array.isArray(json?.data) ? json.data[0] : (json?.data || json)
       const hasQrUrl = !!(rawDataCheck?.url || rawDataCheck?.qr || json?.url || json?.qr)
 
@@ -283,6 +276,7 @@ const QRConnect = ({ onConnectionChange }) => {
       qrApi.cacheReadyFromResults(userId, connectionResult, qrResult)
     } catch (err) {
       console.error('QR fetch error:', err.message)
+      setProblem(qrResult.reason?.message || err.message)
       if (isInitialFetch.current && !qrData) {
         if (!err.message?.includes('404') && !err.message?.includes('fresh QR')) {
           setStatus(STATUS.ERROR)
@@ -301,8 +295,9 @@ const QRConnect = ({ onConnectionChange }) => {
     setErrorMsg('')
     try {
       await qrApi.resetWaiting({ userId })
-      releasedClaimRef.current = false
-      await qrApi.claimSession({ userId })
+      forgetQrSession()
+      setProblem(await openQrSession(userId))
+      setAttempt((n) => n + 1)
       onConnectionChange?.(false)
       setStatus(STATUS.LOADING)
       setQrData(null)
@@ -324,6 +319,16 @@ const QRConnect = ({ onConnectionChange }) => {
       setRelinking(false)
     }
   }, [relinking, onConnectionChange, mergeConnectionDetails, fetchQR])
+
+  /** Starting again unlinks WhatsApp, so make sure it is not linked already. */
+  const startAgain = async () => {
+    try {
+      if (isWhatsAppConnected(await qrApi.getConnectionStatus())) await checkConnectionStatus()
+      else await handleRelink()
+    } catch (err) {
+      setErrorMsg(err.message || 'The server did not answer. Try again in a moment.')
+    }
+  }
 
   // ⚡ Socket.IO live sync for real-time QR updates & connection events
   useEffect(() => {
@@ -428,11 +433,11 @@ const QRConnect = ({ onConnectionChange }) => {
     }
   }, [checkConnectionStatus, mergeConnectionDetails, onConnectionChange])
 
-  // ⚡ Adaptive fast polling: Every 1.2s when waiting for QR, 6s when already displayed
+  // Ask more often while waiting for a code. This runs only while the page is open.
   useEffect(() => {
     let cancelled = false
     let timer
-    const pollSpeed = status === STATUS.LOADING ? 1200 : 6000
+    const pollSpeed = { [STATUS.LOADING]: 2500, [STATUS.CONNECTED]: 30000 }[status] || 6000
 
     const poll = async () => {
       try {
@@ -470,15 +475,20 @@ const QRConnect = ({ onConnectionChange }) => {
   const connected = status === STATUS.CONNECTED
 
   return (
-    <Page>
-      <PageHeader
-        title="WhatsApp"
-        description={connected ? 'Datalou reads new listings from the groups you monitor.' : 'Link your WhatsApp so Datalou can find listings in your groups.'}
-        actions={connected
-          ? <Badge tone={showScrapeRelinkBanner ? 'warning' : 'success'}>{showScrapeRelinkBanner ? 'Needs attention' : 'Connected'}</Badge>
-          : status === STATUS.READY ? <Badge tone="info">Waiting for scan</Badge> : null}
-      />
-
+    <Page
+      className="!max-w-5xl"
+      header={(
+        <PageHeader
+          overlap
+          icon={Smartphone}
+          title="WhatsApp"
+          description={connected ? 'Datalou reads new listings from the groups you monitor.' : 'Link your WhatsApp so Datalou can find listings in your groups.'}
+          badge={connected
+            ? <Badge tone={showScrapeRelinkBanner ? 'warning' : 'success'}>{showScrapeRelinkBanner ? 'Needs attention' : 'Connected'}</Badge>
+            : status === STATUS.READY ? <Badge tone="info">Waiting for scan</Badge> : null}
+        />
+      )}
+    >
       {showScrapeRelinkBanner ? (
         <Notice
           tone="warning"
@@ -492,7 +502,7 @@ const QRConnect = ({ onConnectionChange }) => {
       {errorMsg && status !== STATUS.ERROR ? <Notice tone="danger" title="That did not work" className="mb-4">{errorMsg}</Notice> : null}
 
       {connected ? (
-        <Card className="animate-fadeIn">
+        <Card className="animate-fadeIn shadow-xl">
           <div className="flex items-start gap-4 p-5 sm:p-6">
             {showScrapeRelinkBanner
               ? <TriangleAlert className="size-8 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
@@ -525,7 +535,7 @@ const QRConnect = ({ onConnectionChange }) => {
           {errorMsg}
         </Notice>
       ) : (
-        <Card className="grid gap-8 p-5 sm:p-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-12">
+        <Card className="grid gap-8 shadow-xl p-5 sm:p-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-12">
           <div className="mx-auto text-center">
             <div className="relative rounded-2xl border border-line bg-white p-4">
               {status === STATUS.READY && qrData ? (
@@ -539,10 +549,20 @@ const QRConnect = ({ onConnectionChange }) => {
                 </div>
               )}
             </div>
+            {status === STATUS.LOADING && (problem || waited >= 5) ? (
+              <div className="mt-4 max-w-68 animate-fadeIn text-left text-sm">
+                <p className="font-medium text-ink" role="status">{problem ? 'The server could not start your session' : waited < LONG_WAIT_S ? 'Starting WhatsApp on the server' : 'This is taking longer than it should'}</p>
+                <p className="mt-1 text-muted">
+                  {problem ? `It answered: ${problem}` : waited < LONG_WAIT_S ? 'The code appears here by itself. Please keep this page open.' : 'The server accepted the request but has not sent a code.'}
+                </p>
+                <p className="mt-1 tabular-nums text-muted">Waiting for {waited} seconds{answer && !problem ? `. Last answer: ${answer}` : ''}</p>
+                {problem || waited >= LONG_WAIT_S ? <Button size="sm" variant="secondary" className="mt-3" loading={relinking} onClick={startAgain}>Start again</Button> : null}
+              </div>
+            ) : null}
             {status === STATUS.READY ? (
               <p className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
                 {socketConnected ? 'Updates by itself' : `Updated ${lastUpdatedText.toLowerCase()}`}
-                <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => fetchQR(false)}>Refresh</Button>
+                <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => fetchQR(true)}>Refresh</Button>
               </p>
             ) : null}
           </div>

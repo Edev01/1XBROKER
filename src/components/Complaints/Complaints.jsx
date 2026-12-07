@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Inbox, Mail, Phone, Plus } from 'lucide-react'
+import { Inbox, LifeBuoy, Mail, Phone, Plus } from 'lucide-react'
 import { COMPLAINT_STATUSES, complaintsApi } from '../../api'
-import { Badge, Button, Card, EmptyState, Input, Modal, Notice, Page, PageHeader, Select, SkeletonBlock, Tabs, Textarea } from '../ui'
+import { Badge, Button, Card, EmptyState, Input, Modal, Notice, Page, PageBar, PageHeader, Select, SkeletonBlock, Tabs, Textarea } from '../ui'
 
 const TONES = { submitted: 'neutral', read: 'info', reviewing: 'warning', in_progress: 'warning', resolved: 'success' }
 
@@ -178,23 +178,33 @@ const Complaints = ({ user, setToast, isAdmin = false }) => {
   const newButton = <Button icon={Plus} onClick={openModal}>New complaint</Button>
 
   return (
-    <Page>
-      <PageHeader
-        title={isAdmin ? 'Complaints' : 'Support'}
-        description={isAdmin
-          ? 'Update the status so people can see what is happening with their complaint.'
-          : 'Tell the admin team about a problem and follow its progress here.'}
-        actions={isAdmin || (!items.length && !error) ? null : newButton}
-      />
+    <Page
+      header={(
+        <PageHeader
+          overlap
+          icon={LifeBuoy}
+          title={isAdmin ? 'Complaints' : 'Support'}
+          description={isAdmin
+            ? 'Update the status so people can see what is happening with their complaint.'
+            : 'Tell the admin team about a problem and follow its progress here.'}
+        />
+      )}
+    >
+      {items.length && !error ? (
+        <PageBar className="mb-8">
+          <Tabs round label="Filter complaints" tabs={tabs} value={view} onChange={setView} />
+          {isAdmin ? null : <Button icon={Plus} className="!h-11 !rounded-full max-sm:w-full" onClick={openModal}>New complaint</Button>}
+        </PageBar>
+      ) : null}
 
       {error ? (
         <Notice tone="danger" title="Complaints could not be loaded" action={<Button size="sm" variant="secondary" onClick={loadComplaints}>Try again</Button>}>{error}</Notice>
       ) : loading && !items.length ? (
-        <div role="status" aria-label="Loading complaints" className="space-y-4">
+        <div role="status" aria-label="Loading complaints" className="mx-auto max-w-4xl space-y-4">
           {[1, 2, 3].map((n) => <SkeletonBlock key={n} className="h-36 rounded-2xl" />)}
         </div>
       ) : !items.length ? (
-        <Card>
+        <Card className="mx-auto max-w-4xl shadow-xl">
           <EmptyState
             icon={Inbox}
             title={isAdmin ? 'No complaints' : 'You have no complaints'}
@@ -204,9 +214,8 @@ const Complaints = ({ user, setToast, isAdmin = false }) => {
         </Card>
       ) : (
         <>
-          <Tabs label="Filter complaints" tabs={tabs} value={view} onChange={setView} />
           {shown.length ? (
-            <ul className="mt-4 space-y-4">
+            <ul className="mx-auto max-w-4xl space-y-4">
               {shown.map((item) => (
                 <Complaint key={item.id} item={item} isAdmin={isAdmin} updating={updatingId === item.id} onStatusChange={handleStatusChange} />
               ))}

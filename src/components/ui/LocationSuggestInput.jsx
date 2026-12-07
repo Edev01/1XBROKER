@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { LoaderCircle, MapPin, Search, X } from 'lucide-react'
 import { propertyApi } from '../../api'
+import { cn } from '../../lib/cn'
 
 const KIND_LABEL = {
   city: 'City',
@@ -18,8 +20,11 @@ const LocationSuggestInput = ({
   value,
   onChange,
   onSubmit,
+  onPick,
+  onClear,
   filters = null,
   placeholder = 'Scheme 33, DHA Phase 6...',
+  label = 'Location',
   className = '',
   inputClassName = '',
 }) => {
@@ -99,7 +104,7 @@ const LocationSuggestInput = ({
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false)
         })
-    }, 80)
+    }, 180)
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
@@ -120,6 +125,7 @@ const LocationSuggestInput = ({
     setOpen(false)
     setActiveIndex(-1)
     setFocused(false)
+    onPick?.(label)
   }
 
   const handleInputChange = (e) => {
@@ -158,12 +164,12 @@ const LocationSuggestInput = ({
 
   const showMenu = focused && open && !suppressUntilEditRef.current && (loading || suggestions.length > 0)
 
+  const busy = loading && focused && !suppressUntilEditRef.current
+
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
-      <span className="pointer-events-none absolute inset-y-0 left-3 z-[1] flex items-center text-muted">
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
-        </svg>
+      <span className="pointer-events-none absolute inset-y-0 left-4 z-[1] flex items-center text-muted">
+        <Search className="size-5" aria-hidden="true" />
       </span>
       <input
         type="text"
@@ -188,50 +194,38 @@ const LocationSuggestInput = ({
         placeholder={placeholder}
         autoComplete="off"
         role="combobox"
+        aria-label={label}
         aria-expanded={showMenu}
         aria-autocomplete="list"
         className={inputClassName}
       />
-      {loading && focused && !suppressUntilEditRef.current && (
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-        </span>
-      )}
+      {busy ? (
+        <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-muted"><LoaderCircle className="size-5 animate-spin" aria-hidden="true" /></span>
+      ) : value && onClear ? (
+        <button type="button" onClick={onClear} aria-label="Clear location" className="absolute inset-y-0 right-1 my-auto flex size-10 items-center justify-center rounded-full text-muted hover:bg-sunken hover:text-ink">
+          <X className="size-5" aria-hidden="true" />
+        </button>
+      ) : null}
 
-      {showMenu && (
-        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 overflow-hidden rounded-xl border border-ps bg-ps-surface shadow-xl dark:border-slate-600 dark:bg-slate-800">
-          <div className="max-h-56 overflow-y-auto overscroll-contain py-1">
-            {loading && suggestions.length === 0 && (
-              <p className="px-3 py-2.5 text-xs font-medium text-muted">Searching places…</p>
-            )}
-            {suggestions.map((item, index) => {
-              const active = index === activeIndex
-              const kind = KIND_LABEL[item.kind] || 'Place'
-              return (
-                <button
-                  key={item.id || `${item.label}-${index}`}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => pick(item)}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition ${
-                    active
-                      ? 'bg-brand-50 font-semibold text-link dark:bg-brand-950/40 dark:text-brand-400'
-                      : 'text-ink hover:bg-canvas dark:text-slate-200 dark:hover:bg-slate-700/60'
-                  }`}
-                >
-                  <span className="min-w-0 truncate font-medium">{item.label}</span>
-                  <span className="shrink-0 rounded-md bg-sunken px-1.5 py-0.5 text-xs font-bold text-muted dark:bg-slate-700 dark:text-slate-300">
-                    {kind}
-                  </span>
-                </button>
-              )
-            })}
-            {!loading && suggestions.length === 0 && (
-              <p className="px-3 py-2.5 text-xs font-medium text-muted">No matching places</p>
-            )}
-          </div>
-        </div>
-      )}
+      {showMenu && suggestions.length > 0 ? (
+        <ul role="listbox" aria-label="Places" className="absolute inset-x-0 top-[calc(100%+10px)] z-50 max-h-80 animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-2 shadow-xl">
+          {suggestions.map((item, index) => (
+            <li key={item.id || `${item.label}-${index}`} role="option" aria-selected={index === activeIndex}>
+              <button
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(item)}
+                className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-ink transition-colors', index === activeIndex ? 'bg-sunken' : 'hover:bg-sunken')}
+              >
+                <MapPin className="size-5 shrink-0 text-muted" strokeWidth={1.75} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-base">{item.label}</span>
+                <span className="shrink-0 text-sm text-muted">{KIND_LABEL[item.kind] || 'Place'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }

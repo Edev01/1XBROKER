@@ -7,6 +7,8 @@ import { LoadingScreen, NotConfiguredScreen } from './components/layout/BrandScr
 import { authApi, isJwtExpired, setUnauthorizedHandler } from './api'
 import { isApiConfigured } from './config'
 import { useTheme } from './hooks/useTheme'
+import { forgetFeeds } from './features/dashboard/feedStore'
+import { forgetQrSession } from './lib/qrSession'
 import { clearPropertySync } from './utils/propertySync'
 
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'))
@@ -24,10 +26,10 @@ const readSession = () => {
   return null
 }
 
-/** Old addresses. The query string is kept because Safepay returns to /dashboard with it. */
-const RedirectHome = () => {
+/** The old results address can carry filters in its history state. */
+const RedirectToSearch = () => {
   const location = useLocation()
-  return <Navigate to={{ pathname: '/', search: location.search }} state={location.state} replace />
+  return <Navigate to={{ pathname: '/search', search: location.search }} state={location.state} replace />
 }
 
 const RequireAuth = ({ user, rememberPage, children }) => {
@@ -57,6 +59,8 @@ function App() {
     } else {
       localStorage.removeItem('currentUser')
       localStorage.removeItem('authToken')
+      forgetFeeds()
+      forgetQrSession()
     }
   }, [authUser])
 
@@ -84,6 +88,8 @@ function App() {
 
   const handleSignIn = useCallback((user) => {
     setRememberPage(true)
+    // Stored now, not after render: the first requests read the user ID from here
+    localStorage.setItem('currentUser', JSON.stringify(user))
     setAuthUser(user)
   }, [])
 
@@ -108,8 +114,7 @@ function App() {
           <Routes>
             <Route path="/signin" element={<SignInRoute user={authUser} onSignIn={handleSignIn} />} />
             <Route path="/signup" element={<Navigate to="/signin" replace />} />
-            <Route path="/dashboard" element={<RedirectHome />} />
-            <Route path="/results" element={<RedirectHome />} />
+            <Route path="/results" element={<RedirectToSearch />} />
             <Route
               path="*"
               element={

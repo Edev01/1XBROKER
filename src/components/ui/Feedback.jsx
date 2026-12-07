@@ -30,18 +30,18 @@ export const Notice = ({ tone = 'info', title, action, className, children }) =>
   )
 }
 
-/** Key figures in one panel. Items: { label, value, suffix, note }. */
+/** Key figures in one panel. Items: { label, value, suffix, note }, or { label, text } for a figure that isn't counted up. */
 export const StatStrip = ({ items, loading = false, className }) => (
   <dl className={cn('flex flex-wrap gap-px overflow-hidden rounded-2xl border border-line bg-line', className)}>
     {items.map((item) => (
       <div key={item.label} className="min-w-36 flex-1 bg-surface px-5 py-4">
         <dt className="text-sm text-muted">{item.label}</dt>
         <dd className="mt-1 text-2xl font-semibold text-ink">
-          {loading ? <SkeletonBlock className="my-1 h-6 w-16" /> : (
-            <><AnimatedNumber value={Number(item.value) || 0} />{item.suffix}</>
+          {loading || item.loading ? <SkeletonBlock className="my-1 h-6 w-16" /> : (
+            item.text ?? <><AnimatedNumber value={Number(item.value) || 0} />{item.suffix}</>
           )}
         </dd>
-        {item.note ? <dd className="mt-0.5 text-xs text-muted">{item.note}</dd> : null}
+        {item.note ? <dd className="mt-0.5 text-xs text-muted">{loading || item.loading ? <>&nbsp;</> : item.note}</dd> : null}
       </div>
     ))}
   </dl>

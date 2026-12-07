@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useDialogFocus } from '../../hooks/useDialogFocus'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useIsPresent } from 'framer-motion'
 import CustomDropdown from '../ui/CustomDropdown'
-import { formatPrice } from '../../utils/propertyFormat'
+import { formatPrice, purposeLabel } from '../../utils/propertyFormat'
 import { HeartButton } from '../PropertyCard/PropertyCard'
 
 
@@ -78,6 +78,13 @@ const DetailCard = ({ icon, label, value, accent = false, className = '', size =
  )
 }
 
+const CLOSE = { duration: 0.12 }
+
+/** Covers the page. While it fades out, clicks already reach the listings behind it. */
+const Layer = ({ children }) => (
+ <div className={`fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4 ${useIsPresent() ? '' : 'pointer-events-none'}`}>{children}</div>
+)
+
 // Center modal for property details — wide collage on desktop (no scroll), stacked on mobile
 const getPrimaryComment = (comments) => {
  const list = Array.isArray(comments) ? comments : []
@@ -101,7 +108,6 @@ const PropertyModal = ({
  onRefreshComments,
  asBudget = false,
 }) => {
- const [showFullMessage, setShowFullMessage] = useState(false)
  const [noteDraft, setNoteDraft] = useState('')
  const [editingNote, setEditingNote] = useState(false)
  const [savingNote, setSavingNote] = useState(false)
@@ -109,7 +115,6 @@ const PropertyModal = ({
  const primaryComment = getPrimaryComment(property?.comments)
 
  useEffect(() => {
- setShowFullMessage(false)
  setNoteDraft('')
  setEditingNote(false)
  if (property?.id) onRefreshComments?.(property.id)
@@ -118,7 +123,7 @@ const PropertyModal = ({
  }, [property?.id])
 
  const panelRef = useRef(null)
- useDialogFocus(panelRef, () => (showFullMessage ? setShowFullMessage(false) : onClose()), Boolean(property))
+ useDialogFocus(panelRef, onClose, Boolean(property))
 
  const rawMessage = property?.description || 'No raw message available'
 
@@ -134,25 +139,25 @@ const PropertyModal = ({
  return createPortal(
  <AnimatePresence>
  {property && (
- <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+ <Layer>
  <motion.div
  initial={{ opacity: 0 }}
  animate={{ opacity: 1 }}
- exit={{ opacity: 0 }}
+ exit={{ opacity: 0, transition: CLOSE }}
  onClick={onClose}
  className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
  />
  <motion.div
  initial={{ opacity: 0, scale: 0.96, y: 12 }}
  animate={{ opacity: 1, scale: 1, y: 0 }}
- exit={{ opacity: 0, scale: 0.96, y: 12 }}
+ exit={{ opacity: 0, scale: 0.98, transition: CLOSE }}
  ref={panelRef}
  role="dialog"
  aria-modal="true"
  aria-label={property.title || 'Property details'}
  tabIndex={-1}
  transition={{ type: 'spring', damping: 26, stiffness: 300 }}
- className="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-ps bg-ps-surface shadow-2xl dark:border-slate-700 sm:max-h-[min(90vh,720px)] sm:rounded-2xl lg:max-h-none"
+ className="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-ps bg-ps-surface shadow-2xl dark:border-slate-700 sm:max-h-[90vh] sm:rounded-2xl"
  onClick={(e) => e.stopPropagation()}
  >
  {/* Header + actions */}
@@ -161,7 +166,7 @@ const PropertyModal = ({
  <div className="min-w-0 flex-1">
  <div className="mb-1.5 flex flex-wrap items-center gap-2">
  <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${property.purpose === 'Buy' ? 'bg-brand-100 text-link dark:bg-brand-950/50 dark:text-brand-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'}`}>
- For {property.purpose}
+ {purposeLabel(property)}
  </span>
  <PropertyStatusSelect
  value={property.status || 'AVAILABLE'}
@@ -299,8 +304,8 @@ const PropertyModal = ({
  </div>
  </div>
 
- {/* Body — scroll on mobile only; desktop collage fits without scroll */}
- <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3.5 lg:overflow-hidden lg:px-6 lg:py-4">
+ {/* Body — scrolls when the message is long */}
+ <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3.5 lg:px-6 lg:py-4">
  <div className="grid grid-cols-2 gap-2 lg:grid-cols-12 lg:gap-2.5">
  {/* Compact price + top facts grid (sector sits in the right grid) */}
  <div className="col-span-2 flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl bg-primary px-4 py-3.5 text-white lg:col-span-3 lg:row-span-2 lg:min-h-0 lg:py-4">
@@ -366,71 +371,22 @@ const PropertyModal = ({
  <p className="text-xs font-bold text-muted">Original WhatsApp Message</p>
  <button
  type="button"
- onClick={() => setShowFullMessage(true)}
+ onClick={() => copyText(rawMessage)}
  className="shrink-0 text-xs font-bold text-link hover:text-link hover:underline dark:text-brand-400"
  >
- Full message
- </button>
- </div>
- <p className="line-clamp-3 whitespace-pre-wrap font-mono text-xs leading-relaxed text-ink dark:text-slate-300">
- {rawMessage}
- </p>
- </div>
-
- </div>
- </div>
-
- {/* Nested full-message modal */}
- <AnimatePresence>
- {showFullMessage && (
- <div className="absolute inset-0 z-20 flex items-center justify-center p-4 sm:p-6">
- <motion.div
- initial={{ opacity: 0 }}
- animate={{ opacity: 1 }}
- exit={{ opacity: 0 }}
- onClick={() => setShowFullMessage(false)}
- className="absolute inset-0 rounded-2xl bg-slate-900/40 backdrop-blur-[2px]"
- />
- <motion.div
- initial={{ opacity: 0, scale: 0.97, y: 8 }}
- animate={{ opacity: 1, scale: 1, y: 0 }}
- exit={{ opacity: 0, scale: 0.97, y: 8 }}
- transition={{ type: 'spring', damping: 26, stiffness: 320 }}
- className="relative z-10 flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-ps-surface shadow-2xl dark:border-slate-600"
- onClick={(e) => e.stopPropagation()}
- >
- <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 dark:border-slate-700">
- <p className="text-sm font-bold text-ink dark:text-slate-100">Full WhatsApp Message</p>
- <button
- type="button"
- onClick={() => setShowFullMessage(false)}
- className="rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink dark:hover:bg-slate-700"
- aria-label="Close full message"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
- </button>
- </div>
- <div className="overflow-y-auto px-4 py-4">
- <p className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ink dark:text-slate-300 sm:text-sm">
- {rawMessage}
- </p>
- </div>
- <div className="border-t border-line px-4 py-3 dark:border-slate-700">
- <button
- type="button"
- onClick={() => { copyText(rawMessage); }}
- className="inline-flex items-center gap-1.5 text-xs font-bold text-link hover:text-link dark:text-brand-400"
- >
- <DetailIcon type="copy" className="h-3.5 w-3.5" />
  Copy message
  </button>
  </div>
- </motion.div>
+ <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink dark:text-slate-300">
+ {rawMessage}
+ </p>
  </div>
- )}
- </AnimatePresence>
- </motion.div>
+
  </div>
+ </div>
+
+ </motion.div>
+ </Layer>
  )}
  </AnimatePresence>,
  document.body,

@@ -72,8 +72,267 @@
   from { opacity: 0; transform: translateY(8px); }
 }
 
-.page-enter { animation: rise-in 220ms cubic-bezier(0.2, 0, 0, 1); }
+/*
+ * Changing tabs. --enter is 1 when moving down the menu and -1 when moving up, so the new page
+ * comes from the side you are heading to. The banner stays put and only its words change.
+ */
+@keyframes tab-in {
+  from { opacity: 0; transform: translate3d(0, calc(var(--enter, 1) * var(--travel, 28px)), 0); }
+}
+@keyframes icon-in {
+  from { opacity: 0; transform: scale(0.4) rotate(calc(var(--enter, 1) * -35deg)); }
+}
+@keyframes tab-sweep {
+  from { transform: translate3d(-130%, 0, 0) skewX(-24deg); opacity: 1; }
+  to { transform: translate3d(330%, 0, 0) skewX(-24deg); opacity: 0.4; }
+}
+
+.page-enter { animation: tab-in 380ms cubic-bezier(0.16, 1, 0.3, 1); }
+.banner-enter { --travel: 22px; animation: tab-in 420ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--step, 0) * 55ms) backwards; }
+.banner-icon { animation: icon-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.content-enter { --travel: 44px; animation: tab-in 480ms cubic-bezier(0.16, 1, 0.3, 1) 90ms backwards; }
+
+/* One diagonal band of the logo's light blue crosses the page */
+.tab-sweep {
+  position: absolute;
+  z-index: 40;
+  inset: -5% auto -5% 0;
+  width: 42%;
+  pointer-events: none;
+  visibility: hidden;
+  background: linear-gradient(90deg, transparent, rgb(127 172 207 / 0.16) 35%, rgb(156 199 233 / 0.42) 78%, rgb(255 255 255 / 0.6) 80%, transparent 81%);
+  animation: tab-sweep 620ms cubic-bezier(0.4, 0, 0.2, 1), sweep-seen 620ms step-end;
+}
+@keyframes sweep-seen {
+  from, to { visibility: visible; }
+}
+
+/* The highlight in the sidebar glides to the chosen tab */
+.nav-pill {
+  background: linear-gradient(100deg, #1d3b61, #285588);
+  box-shadow: inset 3px 0 0 #9cc7e9, 0 4px 18px rgb(63 143 219 / 0.28);
+}
+.nav-icon { animation: icon-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .card-enter { animation: rise-in 240ms cubic-bezier(0.2, 0, 0, 1) backwards; }
+
+/* Dashboard banner: dot grid under two slow, soft lights */
+@keyframes hero-drift {
+  to { transform: translate3d(-12%, 10%, 0) scale(1.15); }
+}
+
+.hero-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(156 199 233 / 0.28) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to left, #000, transparent 75%);
+}
+
+.hero-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: -40% -10% -40% 30%;
+  background:
+    radial-gradient(closest-side, rgb(55 97 143 / 0.75), transparent) 70% 30% / 70% 80% no-repeat,
+    radial-gradient(closest-side, rgb(127 172 207 / 0.28), transparent) 20% 80% / 60% 70% no-repeat;
+  animation: hero-drift 14s ease-in-out infinite alternate;
+}
+
+/* Dark mode: the light blue of the logo, brighter against the night */
+.dark .hero-backdrop::after {
+  background:
+    radial-gradient(closest-side, rgb(47 128 205 / 0.55), transparent) 75% 20% / 70% 90% no-repeat,
+    radial-gradient(closest-side, rgb(156 199 233 / 0.26), transparent) 15% 90% / 65% 80% no-repeat,
+    radial-gradient(closest-side, rgb(32 168 190 / 0.3), transparent) 100% 100% / 50% 70% no-repeat;
+}
+
+/* Dashboard banner: a night city. Each lit window stands for new listings. */
+.city-building { fill: color-mix(in srgb, var(--color-brand-500) 26%, var(--color-navy)); }
+.city-building:nth-of-type(even) { fill: color-mix(in srgb, var(--color-brand-500) 38%, var(--color-navy)); }
+.city-pane { fill: rgb(255 255 255 / 0.07); }
+.city-lit { fill: #ffd27a; animation: light-up 420ms ease-out var(--lit) backwards; }
+.city-flicker { animation: light-up 420ms ease-out var(--lit) backwards, window-off 11s linear var(--wait) infinite; }
+.city-star { fill: #dcecf8; animation: twinkle 4.5s ease-in-out infinite alternate; }
+.city-moon { fill: #e8f2fa; animation: moon-float 9s ease-in-out infinite alternate; }
+.city-halo { fill: rgb(156 199 233 / 0.1); }
+.city-comet { fill: none; stroke: #dcecf8; stroke-width: 1.6; stroke-linecap: round; opacity: 0; animation: comet 9s ease-in 2.5s infinite; }
+.city-pin { fill: var(--color-accent); }
+.city-ring { fill: none; stroke: var(--color-accent); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: status-pulse 2.8s ease-out infinite; }
+.hero-number { background: linear-gradient(100deg, #fff 35%, #9cc7e9 75%, #7faccf); background-clip: text; line-height: 1; padding-bottom: 0.06em; -webkit-text-fill-color: transparent; }
+
+@keyframes light-up {
+  from { opacity: 0; }
+  55% { opacity: 1; fill: #fff3d1; }
+}
+@keyframes moon-float {
+  to { transform: translateY(5px); }
+}
+@keyframes comet {
+  0% { opacity: 0; transform: translate(0, 0); }
+  2% { opacity: 1; }
+  9%, 100% { opacity: 0; transform: translate(190px, 66px); }
+}
+@keyframes window-off {
+  0%, 78%, 100% { opacity: 1; }
+  80%, 98% { opacity: 0.12; }
+}
+@keyframes twinkle {
+  from { opacity: 0.25; }
+}
+
+/* Busiest hours clock */
+.clock-bar { stroke: var(--color-series-1); stroke-dasharray: 1; animation: draw-bar 420ms ease-out backwards; }
+@keyframes draw-bar {
+  from { stroke-dashoffset: 1; }
+}
+
+/* Key figures and shortcuts each carry one colour, set as --tone */
+.tone-card { background-image: radial-gradient(130% 90% at 100% 0%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 65%); }
+.tone-tile { background: color-mix(in srgb, var(--tone) 18%, var(--color-surface)); color: color-mix(in srgb, var(--tone) 72%, var(--color-ink)); }
+
+/* Every page sits in one rounded frame with a thin line of light around it */
+.page-frame { position: relative; isolation: isolate; background: var(--color-canvas); }
+#main { background-color: var(--color-canvas); }
+
+@media (min-width: 48rem) {
+  .page-frame {
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(var(--color-canvas), var(--color-canvas)) padding-box,
+      linear-gradient(135deg, #9cc7e9, #37618f 30%, #1d3b61 60%, #9cc7e9) border-box,
+      var(--color-canvas);
+  }
+  .dark .page-frame {
+    background:
+      linear-gradient(var(--color-canvas), var(--color-canvas)) padding-box,
+      linear-gradient(135deg, #9cc7e9, #2470b8 25%, #12294a 55%, #2470b8 80%, #9cc7e9) border-box,
+      var(--color-canvas);
+    box-shadow: 0 0 32px rgb(63 143 219 / 0.22);
+  }
+}
+
+/*
+ * Dark mode: two bands of light drift slowly behind every page, under a still field of stars.
+ * Only transforms move, so the graphics card does the work and scrolling stays smooth.
+ */
+.dark #main { background-color: transparent; }
+.dark .page-frame::before,
+.dark .page-frame::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -30%;
+  pointer-events: none;
+  will-change: transform;
+}
+.dark .page-frame::before {
+  background:
+    radial-gradient(closest-side, rgb(36 112 184 / 0.42), transparent) 88% 12% / 62% 46% no-repeat,
+    radial-gradient(closest-side, rgb(28 140 160 / 0.22), transparent) 45% 100% / 50% 45% no-repeat;
+  animation: aurora-a 18s ease-in-out infinite alternate;
+}
+.dark .page-frame::after {
+  background:
+    radial-gradient(closest-side, rgb(127 172 207 / 0.2), transparent) 15% 75% / 55% 45% no-repeat,
+    radial-gradient(1px 1px at 22% 30%, rgb(220 236 248 / 0.7), transparent) 0 0 / 190px 170px,
+    radial-gradient(1.4px 1.4px at 70% 80%, rgb(156 199 233 / 0.55), transparent) 0 0 / 270px 230px;
+  animation: aurora-b 26s ease-in-out infinite alternate;
+}
+@keyframes aurora-a {
+  from { transform: translate3d(6%, -4%, 0); }
+  to { transform: translate3d(-16%, 12%, 0) scale(1.15); }
+}
+@keyframes aurora-b {
+  from { transform: translate3d(-5%, 5%, 0); }
+  to { transform: translate3d(9%, -9%, 0); }
+}
+
+.dark .bg-primary { background-image: linear-gradient(120deg, #1a5fa3, #2876bd); }
+
+/* Property types on the search page */
+.type-tile { transition: translate 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out; }
+.group:hover > .type-tile { translate: 0 -3px; }
+.type-tile-active {
+  background: color-mix(in srgb, var(--tone) 30%, var(--color-surface));
+  box-shadow: 0 0 0 2px var(--tone), 0 8px 20px color-mix(in srgb, var(--tone) 35%, transparent);
+}
+
+/* Rows of filters that scroll sideways on small screens */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Empty graph: faint guide lines, no invented values */
+.chart-empty {
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--color-line) calc(25% - 1px) 25%);
+}
+
+/* Cards that open something: small lift and a light blue halo */
+.glow-card {
+  transition: translate 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.glow-card:hover {
+  translate: 0 -2px;
+  border-color: var(--tone, var(--color-accent-deep));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--color-accent)) 24%, transparent), var(--shadow-md);
+}
+
+.glow-card:active { translate: 0 0; }
+
+/* A soft light under the pointer. --x and --y are set in AppShell. */
+.glow-card { position: relative; }
+.glow-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(180px circle at var(--x, 50%) var(--y, 0%), color-mix(in srgb, var(--tone, var(--color-accent)) 22%, transparent), transparent);
+  transition: opacity 200ms ease-out;
+}
+@media (hover: hover) {
+  .glow-card:hover::after { opacity: 1; }
+}
+
+/* Rows further down rise into place as they are scrolled to. Browsers without this simply show them. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 220px; }
+  }
+}
+@keyframes reveal {
+  from { opacity: 0.15; transform: translate3d(0, 56px, 0) scale(0.97); }
+}
+
+@keyframes grow-bar {
+  from { transform: scaleX(0); }
+}
+
+.grow-bar { transform-origin: left; animation: grow-bar 300ms cubic-bezier(0.2, 0, 0, 1) backwards; }
+
+@keyframes status-pulse {
+  from { opacity: 0.5; transform: scale(1); }
+  70%, to { opacity: 0; transform: scale(2.6); }
+}
+
+.status-pulse { animation: status-pulse 2.4s ease-out infinite; }
+
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+.skeleton {
+  display: block;
+  background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--color-surface) 65%, transparent) 50%, transparent 65%) 150% 0 / 200% 100% no-repeat var(--color-sunken);
+  animation: shimmer 1.4s linear infinite;
+}
 
 /* Jump-to-message highlight */
 @keyframes message-highlight {
@@ -90,6 +349,7 @@
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
+    animation-direction: normal !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

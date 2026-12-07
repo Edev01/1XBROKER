@@ -12,7 +12,7 @@
       // Set the theme before the first paint so dark mode never flashes white
       try {
         var saved = localStorage.getItem('datalou_theme')
-        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+        var dark = saved === 'dark'
         document.documentElement.classList.toggle('dark', dark)
       } catch (e) {}
     </script>

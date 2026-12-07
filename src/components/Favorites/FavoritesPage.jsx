@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Heart } from 'lucide-react'
+import { Heart, Search } from 'lucide-react'
 import PropertyModal from '../PropertyModal/PropertyModal'
 import PropertyCard, { PropertyGrid, PropertyGridSkeleton } from '../PropertyCard/PropertyCard'
-import { Button, EmptyState, Notice, Page, PageHeader } from '../ui'
+import { Button, Card, EmptyState, Notice, Page, PageBar, PageHeader } from '../ui'
 import { DURATION, EASE } from '../../lib/motion'
 import {
   PROPERTY_STATUS_SELECTABLE,
@@ -15,7 +15,7 @@ import {
 import { mapApiPropertyCard } from '../../utils/favorites'
 import { publishPropertyPatch, subscribePropertySync, syncPropertiesFromApi } from '../../utils/propertySync'
 
-const FavoritesPage = ({ user, setToast, onCount }) => {
+const FavoritesPage = ({ user, visible, setToast, onLoaded }) => {
   const navigate = useNavigate()
   const [favorites, setFavorites] = useState([])
   const [total, setTotal] = useState(0)
@@ -51,10 +51,18 @@ const FavoritesPage = ({ user, setToast, onCount }) => {
     loadFavorites()
   }, [loadFavorites, user?.id])
 
-  // The Search page shows this number. It stays unknown until the list has loaded.
+  // This page stays loaded in the background, so an earlier failure is tried again when it is opened
+  const wasVisible = useRef(visible)
   useEffect(() => {
-    onCount?.(loading || error ? null : total)
-  }, [onCount, loading, error, total])
+    const opened = visible && !wasVisible.current
+    wasVisible.current = visible
+    if (opened && error) loadFavorites()
+  }, [visible, error, loadFavorites])
+
+  // The dashboard shows these. Null until the list has loaded.
+  useEffect(() => {
+    onLoaded?.(loading ? null : error ? { failed: true } : { total, items: favorites })
+  }, [onLoaded, loading, error, total, favorites])
 
   // Live sync from Search Properties (status + favourite toggles)
   useEffect(() => {
@@ -83,7 +91,7 @@ const FavoritesPage = ({ user, setToast, onCount }) => {
             ))
           }
           if (patch.property) {
-            const card = { ...patch.property, id: patch.property.id ?? patch.propertyId, isFavourite: true }
+            const card = { favouritedAt: new Date().toISOString(), ...patch.property, id: patch.property.id ?? patch.propertyId, isFavourite: true }
             setTotal((t) => t + 1)
             return [card, ...prev]
           }
@@ -215,21 +223,28 @@ const FavoritesPage = ({ user, setToast, onCount }) => {
   }
 
   return (
-    <Page wide>
-      <PageHeader
-        title="Favourites"
-        description={!loading && !error && favorites.length ? `${total} saved listing${total === 1 ? '' : 's'}` : 'Listings you save with the heart are kept here.'}
-      />
+    <Page
+      wide
+      header={<PageHeader overlap icon={Heart} title="Favourites" description="Listings you save with the heart are kept here." />}
+    >
+      {!loading && !error && favorites.length ? (
+        <PageBar className="mb-8 !max-w-xl">
+          <p className="px-4 text-base"><span className="font-semibold">{total.toLocaleString('en-US')}</span> saved listing{total === 1 ? '' : 's'}</p>
+          <Button icon={Search} className="!h-11 !rounded-full max-sm:w-full" onClick={() => navigate('/search')}>Find more</Button>
+        </PageBar>
+      ) : null}
 
       {loading ? <PropertyGridSkeleton count={4} /> : error ? (
         <Notice tone="danger" title="Favourites could not be loaded" action={<Button size="sm" variant="secondary" onClick={loadFavorites}>Try again</Button>}>{error}</Notice>
       ) : !favorites.length ? (
-        <EmptyState
-          icon={Heart}
-          title="No favourites yet"
-          description="Search for a property and press the heart to save it."
-          action={<Button onClick={() => navigate('/search')}>Search properties</Button>}
-        />
+        <Card className="mx-auto max-w-4xl shadow-xl">
+          <EmptyState
+            icon={Heart}
+            title="No favourites yet"
+            description="Search for a property and press the heart to save it."
+            action={<Button onClick={() => navigate('/search')}>Search properties</Button>}
+          />
+        </Card>
       ) : (
         <PropertyGrid>
           <AnimatePresence initial={false}>

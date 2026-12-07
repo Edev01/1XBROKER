@@ -6,7 +6,7 @@ import { DURATION, EASE } from '../../lib/motion'
 import { Button } from './Button'
 
 /** Switches between views. Arrow keys move between tabs. `tabs` is a list of { id, label }. */
-export const Tabs = ({ tabs, value, onChange, label }) => {
+export const Tabs = ({ tabs, value, onChange, label, round = false }) => {
   const groupId = useId()
   const refs = useRef({})
 
@@ -21,7 +21,7 @@ export const Tabs = ({ tabs, value, onChange, label }) => {
   }
 
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="inline-flex gap-1 rounded-md bg-sunken p-1">
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cn('inline-flex gap-1 bg-sunken p-1', round ? 'rounded-full' : 'rounded-md')}>
       {tabs.map((tab) => {
         const active = tab.id === value
         return (
@@ -33,13 +33,13 @@ export const Tabs = ({ tabs, value, onChange, label }) => {
             aria-selected={active}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
-            className={cn('relative h-9 rounded-md px-4 text-sm font-medium', active ? 'text-ink' : 'text-muted hover:text-ink')}
+            className={cn('relative h-9 px-4 text-sm font-medium', round ? 'rounded-full' : 'rounded-md', active ? 'text-ink' : 'text-muted hover:text-ink')}
           >
             {active ? (
               <motion.span
                 layoutId={`${groupId}-pill`}
                 transition={{ duration: DURATION.base, ease: EASE }}
-                className="absolute inset-0 rounded-md bg-surface shadow-sm"
+                className={cn('absolute inset-0 bg-surface shadow-sm dark:bg-primary', round ? 'rounded-full' : 'rounded-md')}
               />
             ) : null}
             <span className="relative">{tab.label}</span>
@@ -83,7 +83,7 @@ export const Tooltip = ({ content, side = 'top', className, children }) => {
 }
 
 /** Counts up to `value`. Jumps straight there when motion is turned off. */
-export const AnimatedNumber = ({ value = 0, className }) => {
+export const AnimatedNumber = ({ value = 0, slow = false, className }) => {
   const reduceMotion = useReducedMotion()
   const shownRef = useRef(0)
   const [shown, setShown] = useState(0)
@@ -91,7 +91,7 @@ export const AnimatedNumber = ({ value = 0, className }) => {
   useEffect(() => {
     if (reduceMotion) return undefined
     const controls = animate(shownRef.current, value, {
-      duration: 0.3,
+      duration: slow ? 1.1 : 0.3,
       ease: EASE,
       onUpdate: (v) => {
         shownRef.current = v
@@ -99,7 +99,7 @@ export const AnimatedNumber = ({ value = 0, className }) => {
       },
     })
     return () => controls.stop()
-  }, [value, reduceMotion])
+  }, [value, slow, reduceMotion])
 
   return (
     <span className={cn('tabular-nums', className)}>

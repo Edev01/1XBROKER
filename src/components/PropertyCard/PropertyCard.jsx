@@ -1,9 +1,11 @@
 import { memo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Heart, MapPin, Phone, StickyNote } from 'lucide-react'
+import { Heart, MapPin, StickyNote } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import { STATUS_TONES, formatPrice, postedLabel, statusLabel } from '../../utils/propertyFormat'
+import { STATUS_TONES, formatPrice, noteOf, placeLabel, postedLabel, purposeLabel, sizeLabel, statusLabel } from '../../utils/propertyFormat'
 import { Badge, Card, SkeletonBlock } from '../ui'
+import { lookOf } from './propertyType'
+import TypeTile from './TypeTile'
 
 /** Fills with a small pop and a ring when a listing is saved. */
 export const HeartButton = ({ active, onToggle, className }) => (
@@ -35,92 +37,68 @@ export const HeartButton = ({ active, onToggle, className }) => (
   </button>
 )
 
-const sizeLabel = ({ area, areaUnit }) => (
-  Number(area) > 0 ? `${Number(area).toLocaleString('en-US')} ${areaUnit || ''}`.trim() : ''
-)
-
-const Fact = ({ label, value }) => (value ? (
-  <div className="min-w-0">
-    <dt className="text-xs text-muted">{label}</dt>
-    <dd className="truncate text-sm text-ink" title={value}>{value}</dd>
-  </div>
-) : null)
-
-/** `order` staggers the first cards of a new list. Leave it out to show the card at once. */
+/**
+ * Price first, then what it is and where. A click anywhere opens the details.
+ * `order` staggers the first cards of a new list.
+ */
 const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, asBudget = false, order }) => {
-  const note = String(p.comments?.[0]?.comment || p.comments?.[0]?.text || '').trim()
-  const place = p.city && !String(p.location || '').toLowerCase().includes(p.city.toLowerCase())
-    ? [p.location, p.city].filter(Boolean).join(', ')
-    : p.location || p.city
-  const reference = p.whatsappMessageId ?? p.seqInChat
+  const note = noteOf(p)
+  const place = placeLabel(p)
   const price = formatPrice(p.price, p.purpose, p.priceFormatted, asBudget)
+  const status = String(p.status || 'AVAILABLE').toUpperCase()
 
   return (
     <Card
       as="article"
-      interactive
-      style={order != null && order < 12 ? { animationDelay: `${order * 30}ms` } : undefined}
-      className={cn('relative flex h-full flex-col p-4', order != null && order < 12 && 'card-enter')}
+      onClick={() => onSelect(p)}
+      style={{ '--tone': lookOf(p).tone, ...(order != null && order < 12 ? { animationDelay: `${order * 30}ms` } : {}) }}
+      className={cn('tone-card glow-card relative flex h-full cursor-pointer flex-col p-6', order != null && order < 12 && 'card-enter')}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-muted">For {p.purpose === 'Buy' ? 'sale' : String(p.purpose || 'sale').toLowerCase()}</span>
-        <Badge tone={STATUS_TONES[String(p.status || 'AVAILABLE').toUpperCase()]}>{statusLabel(p.status)}</Badge>
+      <div className="flex items-center gap-3">
+        <TypeTile property={p} />
+        <span className="min-w-0 flex-1 truncate text-sm text-muted">{purposeLabel(p)}</span>
+        {status === 'AVAILABLE' ? null : <Badge tone={STATUS_TONES[status]}>{statusLabel(p.status)}</Badge>}
+        <HeartButton active={favorited} onToggle={() => onToggleFavorite?.(p)} className="z-10 -mr-2" />
       </div>
 
-      <p className="mt-3 truncate text-xl font-semibold text-ink" title={price}>{price}</p>
-      <h3 className="mt-0.5 text-sm font-medium text-ink">
-        <button type="button" onClick={() => onSelect(p)} className="max-w-full truncate text-left after:absolute after:inset-0 after:rounded-2xl">
-          {p.title}
-        </button>
+      <p className="mt-6 truncate text-[1.75rem] leading-9 font-semibold tracking-tight text-ink" title={price}>{price}</p>
+      <h3 className="mt-1 text-base font-medium text-ink">
+        {/* For the keyboard. The click reaches the card. */}
+        <button type="button" className="line-clamp-2 text-left">{p.title}</button>
       </h3>
-      <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+      <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
         <MapPin className="size-4 shrink-0" aria-hidden="true" />
         <span className="truncate" title={place}>{place || 'Location not given'}</span>
       </p>
-
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-3">
-        <Fact label="Type" value={[p.type, p.subType].filter(Boolean).join(', ')} />
-        <Fact label="Size" value={sizeLabel(p)} />
-        <Fact label="Posted" value={postedLabel(p.scrapedAt)} />
-        <Fact label="Group" value={p.chatName} />
-      </dl>
-
       {note ? (
-        <p className="mt-3 flex items-start gap-1.5 text-sm text-ink" title={note}>
-          <StickyNote className="mt-0.5 size-4 shrink-0 text-warning" aria-label="Your note" />
-          <span className="line-clamp-2">{note}</span>
+        <p className="mt-3 flex items-center gap-1.5 text-sm text-ink" title={note}>
+          <StickyNote className="size-4 shrink-0 text-warning" aria-label="Your note" />
+          <span className="truncate">{note}</span>
         </p>
       ) : null}
 
-      <div className="-mb-2 -mr-2 mt-auto flex items-center justify-between gap-2 pt-3">
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-sm text-ink">
-            <Phone className="size-4 shrink-0 text-muted" aria-hidden="true" />
-            <span className="truncate tabular-nums">{p.phone || 'No number given'}</span>
-          </span>
-          {reference != null && reference !== '' ? <span className="block truncate text-xs text-muted">Ref {reference}</span> : null}
-        </span>
-        <HeartButton active={favorited} onToggle={() => onToggleFavorite?.(p)} className="z-10" />
-      </div>
+      <p className="mt-auto flex justify-between gap-3 pt-6 text-sm text-muted">
+        <span className="truncate">{sizeLabel(p)}</span>
+        <span className="shrink-0">{postedLabel(p.scrapedAt)}</span>
+      </p>
     </Card>
   )
 })
 PropertyCard.displayName = 'PropertyCard'
 
 export const PropertyGrid = (props) => (
-  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" {...props} />
+  <div className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2 xl:grid-cols-3" {...props} />
 )
 
-export const PropertyGridSkeleton = ({ count = 8 }) => (
+export const PropertyGridSkeleton = ({ count = 6 }) => (
   <div role="status" aria-label="Loading properties">
     <PropertyGrid>
       {Array.from({ length: count }, (_, index) => (
-        <Card key={index} className="space-y-3 p-4">
-          <SkeletonBlock className="h-4 w-20" />
-          <SkeletonBlock className="h-7 w-32" />
+        <Card key={index} className="space-y-4 p-6">
+          <SkeletonBlock className="size-12" />
+          <SkeletonBlock className="h-8 w-40" />
+          <SkeletonBlock className="h-5 w-52 max-w-full" />
           <SkeletonBlock className="h-4 w-44 max-w-full" />
-          <SkeletonBlock className="h-20 w-full" />
-          <SkeletonBlock className="h-9 w-36" />
         </Card>
       ))}
     </PropertyGrid>

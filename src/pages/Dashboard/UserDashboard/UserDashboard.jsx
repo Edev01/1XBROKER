@@ -1,22 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { CreditCard, Flag, Heart, KeyRound, LifeBuoy, MessagesSquare, QrCode, Search } from 'lucide-react'
+import { CreditCard, Flag, Heart, KeyRound, LayoutDashboard, LifeBuoy, MessagesSquare, QrCode, Search } from 'lucide-react'
 import AppShell from '../../../components/layout/AppShell'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../../components/PropertyFilters/PropertyFilters'
 import QRConnect from '../../../components/QRConnect/QRConnect'
 import MessagesPage from '../../../features/messages/MessagesPage'
-import HomeHeader from '../../../features/home/HomeHeader'
-import { useHomeStats } from '../../../features/home/useHomeStats'
+import AgentDashboard from '../../../features/dashboard/AgentDashboard'
+import { addSavedSearch, describeSearch, isSearchSaved, markSearchSeen, readSavedSearches, removeSavedSearch } from '../../../features/dashboard/searchStore'
 import ResetPassword from '../../../components/ResetPassword/ResetPassword'
 import Complaints from '../../../components/Complaints/Complaints'
 import FavoritesPage from '../../../components/Favorites/FavoritesPage'
 import { Button, Modal, PageHeader } from '../../../components/ui'
 import Results from '../../Results/Results'
-import { billingApi, isWhatsAppConnected, qrApi, scrapedChatsApi } from '../../../api'
+import { billingApi, isWhatsAppConnected, qrApi } from '../../../api'
 import { useBillingSync } from '../../../hooks/useBillingSync'
 import { getSubscriptionInfo } from '../../../utils/subscription'
 
 const PAGES = {
+  '/dashboard': 'Dashboard',
   '/search': 'Search',
   '/favourites': 'Favourites',
   '/flagged': 'Flagged prices',
@@ -26,6 +27,7 @@ const PAGES = {
   '/account/password': 'Change password',
 }
 
+const WHATSAPP_CHECK_MS = 60 * 1000
 const SUB_PROMPT_KEY = 'datalou_sub_prompt_dismissed'
 const FLAGGED_FILTERS = { ...DEFAULT_FILTERS, priceFlagged: true, status: 'ALL', sortBy: 'Newest First' }
 
@@ -101,18 +103,17 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
   const [filters, setFilters] = useState(readSavedFilters)
   // Kept while visiting other pages, so Back returns to the same results
   const [committedFilters, setCommittedFilters] = useState(null)
-  const searchScrollRef = useRef(null)
+  const searchScrollRef = useRef(0)
   const [paying, setPaying] = useState(false)
-  const [favouriteCount, setFavouriteCount] = useState(null)
+  const [favourites, setFavourites] = useState(null)
+  const [favouritesKey, setFavouritesKey] = useState(0)
+  const [savedSearches, setSavedSearches] = useState(() => readSavedSearches(user?.id))
+  const [whatsappDetails, setWhatsappDetails] = useState(null)
+  const [whatsappCheckFailed, setWhatsappCheckFailed] = useState(false)
   const mainRef = useRef(null)
 
   const subInfo = getSubscriptionInfo(user)
   const locked = subInfo.isExpired
-
-  // Home figures load on the first visit to Search, not on every page
-  const [visitedSearch, setVisitedSearch] = useState(onSearch)
-  if (onSearch && !visitedSearch) setVisitedSearch(true)
-  const homeStats = useHomeStats(visitedSearch && !locked)
 
   useBillingSync({ onUserUpdate, setToast })
 
@@ -133,51 +134,84 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
     document.title = pageTitle ? `${pageTitle} | Datalou` : 'Datalou'
   }, [pageTitle])
 
-  // Each page starts at the top
-  useEffect(() => {
+  // Each page starts at the top, except Search, which returns to where the agent was
+  useLayoutEffect(() => {
+    mainRef.current?.scrollTo(0, onSearch ? searchScrollRef.current : 0)
+  }, [path, onSearch])
+
+  const toTop = () => {
+    searchScrollRef.current = 0
     mainRef.current?.scrollTo(0, 0)
-  }, [path])
+  }
 
   useEffect(() => {
     localStorage.setItem('property_search_filters', JSON.stringify(filters))
   }, [filters])
 
-  // The old /results address can carry filters in its history state
+  // The dashboard and the old /results address pass filters in the history state.
+  // Each entry is used once, so Back returns to the agent's latest results.
+  const usedEntriesRef = useRef(new Set())
   useEffect(() => {
     const incoming = location.state?.filters
-    if (!incoming || typeof incoming !== 'object') return
+    if (!incoming || typeof incoming !== 'object' || usedEntriesRef.current.has(location.key)) return
+    usedEntriesRef.current.add(location.key)
     const normalized = withDefaults(incoming)
-    setFilters(normalized)
+    // The form has no status field, so a status must not carry over to the next search
+    setFilters({ ...normalized, status: 'ALL' })
+    searchScrollRef.current = 0
     setCommittedFilters(normalized)
-  }, [location.state])
+    setSavedSearches(markSearchSeen(user?.id, normalized))
+  }, [location.state, location.key, user?.id])
 
+  // The WhatsApp page checks for itself while it is open
+  const onWhatsApp = path === '/whatsapp'
   useEffect(() => {
-    if (!user?.id || locked) return
-    qrApi.warmQrSession({ userId: user.id, force: false })
-    scrapedChatsApi.prefetchMonitoredChats({ userId: user.id, force: false })
-    scrapedChatsApi.prefetchAllChats({ userId: user.id, force: false })
-  }, [user?.id, locked])
-
-  useEffect(() => {
-    if (!user?.id || locked) return undefined
+    if (!user?.id || locked || onWhatsApp) return undefined
     let active = true
-    qrApi.getPrefetchedConnectionStatus(user.id)
-      .then((response) => {
+    const check = async () => {
+      if (document.hidden) return
+      try {
+        const response = await qrApi.getConnectionStatus()
         if (!active) return
         const connected = isWhatsAppConnected(response)
         setWhatsappConnected(connected)
-        onUserUpdate?.((current) => (current ? { ...current, whatsappConnected: connected } : current))
-      })
-      .catch(() => {
-        if (active) setWhatsappConnected(false)
-      })
-    return () => { active = false }
-  }, [user?.id, locked, onUserUpdate])
+        setWhatsappDetails(response?.data || response)
+        setWhatsappCheckFailed(false)
+        onUserUpdate?.((current) => (current && current.whatsappConnected !== connected ? { ...current, whatsappConnected: connected } : current))
+      } catch {
+        if (active) setWhatsappCheckFailed(true)
+      }
+    }
+    check()
+    const timer = setInterval(check, WHATSAPP_CHECK_MS)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [user?.id, locked, onWhatsApp, onUserUpdate])
 
+  // The server doesn't say when the link was last up, so this browser remembers when it last saw it
+  const seenKey = `datalou_whatsapp_seen_${user?.id}`
+  useEffect(() => {
+    if (!isWhatsAppConnected(whatsappDetails)) return
+    try { localStorage.setItem(seenKey, String(Date.now())) } catch { /* nothing to show later */ }
+  }, [whatsappDetails, seenKey])
+
+  // Offered once per visit
+  const whatsappOfferedRef = useRef(false)
   useEffect(() => {
     if (whatsappConnected) setShowWhatsappModal(false)
-    else if (whatsappConnected === false && onSearch && !locked) setShowWhatsappModal(true)
+    else if (whatsappConnected === false && onSearch && !locked && !whatsappOfferedRef.current) {
+      whatsappOfferedRef.current = true
+      setShowWhatsappModal(true)
+    }
   }, [onSearch, whatsappConnected, locked])
+
+  // Search opens with listings already on screen
+  useEffect(() => {
+    if (onSearch && !locked && !location.state?.filters) setCommittedFilters((current) => current || withDefaults(filters))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- typing must not start a search
+  }, [onSearch, locked, location.state])
 
   const handlePasswordChanged = () => {
     setShowFirstLoginPrompt(false)
@@ -186,20 +220,46 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
 
   const handleSearch = (applied) => {
     const normalized = withDefaults(applied)
+    toTop()
     setFilters(normalized)
     setCommittedFilters(normalized)
+    setSavedSearches(markSearchSeen(user?.id, normalized))
   }
 
-  const clearSearchResults = useCallback(() => setCommittedFilters(null), [])
+  const removeSearch = (search) => {
+    setSavedSearches(removeSavedSearch(user?.id, search.filters))
+    setToast({ type: 'info', message: `Removed saved search: ${describeSearch(search.filters).title}` })
+  }
+
+  const searchSaved = Boolean(committedFilters && isSearchSaved(savedSearches, committedFilters))
+  const toggleSaved = () => {
+    if (searchSaved) {
+      removeSearch({ filters: committedFilters })
+      return
+    }
+    try {
+      setSavedSearches(addSavedSearch(user?.id, committedFilters))
+      setToast({ type: 'success', message: 'Search saved. New matches will show on your dashboard.' })
+    } catch (err) {
+      setToast({ type: 'error', message: err.message || 'The search was not saved' })
+    }
+  }
+
+  const startFreshSearch = useCallback(() => {
+    searchScrollRef.current = 0
+    setFilters(DEFAULT_FILTERS)
+    setCommittedFilters(withDefaults(DEFAULT_FILTERS))
+  }, [])
 
   if (!pageTitle) {
-    return <Navigate to={{ pathname: '/search', search: path === '/' ? location.search : '' }} state={location.state} replace />
+    return <Navigate to={{ pathname: '/dashboard', search: path === '/' ? location.search : '' }} state={location.state} replace />
   }
 
   const navGroups = [
     [
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       // Choosing Search while already there starts a fresh search
-      { to: '/search', label: 'Search', icon: Search, onSelect: onSearch ? clearSearchResults : undefined },
+      { to: '/search', label: 'Search', icon: Search, onSelect: onSearch ? startFreshSearch : undefined },
       { to: '/favourites', label: 'Favourites', icon: Heart },
       { to: '/flagged', label: 'Flagged prices', icon: Flag },
     ],
@@ -221,7 +281,7 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
 
   return (
     <AppShell
-      home="/search"
+      home="/dashboard"
       groups={navGroups}
       user={user}
       theme={theme}
@@ -245,7 +305,8 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
         ref={mainRef}
         id="main"
         tabIndex={-1}
-        className={`min-h-0 flex-1 ${onSearch && committedFilters && !locked ? 'flex flex-col overflow-hidden' : path === '/messages' && !locked ? 'overflow-hidden' : 'overflow-y-auto'}`}
+        onScroll={(event) => { if (onSearch) searchScrollRef.current = event.currentTarget.scrollTop }}
+        className={`relative min-h-0 flex-1 ${path === '/messages' && !locked ? 'overflow-hidden' : 'overflow-y-auto'}`}
       >
         {locked && path !== '/account/password' ? (
           <PaymentRequired user={user} subInfo={subInfo} paying={paying} onPay={startPay} />
@@ -253,29 +314,35 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
 
         {!locked ? (
           <>
-            <div className={onSearch ? (committedFilters ? 'flex min-h-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden' : undefined) : 'hidden'}>
-              {committedFilters ? null : <HomeHeader user={user} stats={homeStats} favouriteCount={favouriteCount} />}
+            {path === '/dashboard' ? (
+              <AgentDashboard
+                user={user}
+                favourites={favourites}
+                savedSearches={savedSearches}
+                onRemoveSearch={removeSearch}
+                whatsapp={{ connected: whatsappConnected, details: whatsappDetails, checkFailed: whatsappCheckFailed, seenAt: Number(localStorage.getItem(seenKey)) }}
+                onNewSearch={startFreshSearch}
+                onReload={() => setFavouritesKey((key) => key + 1)}
+                setToast={setToast}
+              />
+            ) : null}
+
+            <div hidden={!onSearch}>
               <PropertyFilters
                 filters={filters}
                 setFilters={setFilters}
                 onSearch={handleSearch}
-                compactHero={Boolean(committedFilters)}
-                onClearResults={committedFilters ? clearSearchResults : undefined}
+                saved={searchSaved}
+                onToggleSaved={committedFilters ? toggleSaved : undefined}
               />
-              {committedFilters ? (
-                <div ref={searchScrollRef} className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-                  <Results seedFilters={committedFilters} scrollParentRef={searchScrollRef} />
-                </div>
-              ) : null}
+              {committedFilters ? <Results filters={committedFilters} favourites={favourites?.items} setToast={setToast} /> : null}
             </div>
 
-            {/* Stays mounted: leaving this component releases the WhatsApp session */}
-            <section hidden={path !== '/whatsapp'} aria-label="WhatsApp connection">
-              <QRConnect onConnectionChange={setWhatsappConnected} />
-            </section>
+            {/* Opening it claims a WhatsApp session, leaving gives an unused one back */}
+            {onWhatsApp ? <QRConnect onConnectionChange={setWhatsappConnected} onDetails={setWhatsappDetails} /> : null}
 
             <section hidden={path !== '/favourites'} aria-label="Favourites">
-              <FavoritesPage user={user} setToast={setToast} onCount={setFavouriteCount} />
+              <FavoritesPage key={favouritesKey} user={user} visible={path === '/favourites'} setToast={setToast} onLoaded={setFavourites} />
             </section>
 
             {path === '/messages' ? (
@@ -283,11 +350,9 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
             ) : null}
             {path === '/support' ? <Complaints user={user} setToast={setToast} /> : null}
             {path === '/flagged' ? (
-              <div className="page-enter">
-                <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
-                  <PageHeader title="Flagged prices" description="Listings whose price looks wrong. Check the original message before you share them." />
-                </div>
-                <Results seedFilters={FLAGGED_FILTERS} />
+              <div>
+                <PageHeader icon={Flag} title="Flagged prices" description="Listings whose price looks wrong. Check the original message before you share them." />
+                <div className="content-enter"><Results filters={FLAGGED_FILTERS} favourites={favourites?.items} setToast={setToast} /></div>
               </div>
             ) : null}
           </>

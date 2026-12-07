@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { BadgeCheck, CircleX, Gift, Search, UserRound, UserPlus, Users, Wallet } from 'lucide-react'
-import { ActionMenu, Badge, Button, Card, EmptyState, Page, PageHeader, Pagination, SkeletonBlock, Table } from '../../../components/ui'
+import { ActionMenu, Badge, Button, Card, EmptyState, Page, PageBar, PageHeader, Pagination, SkeletonBlock, Table } from '../../../components/ui'
 import { getAdminDaysLeft } from '../../../utils/subscription'
 import { BILLING_ACTIONS } from './billingActions'
 import { billingBadge, daysLeftText, formatCount, formatDate } from './userFormat'
@@ -17,7 +17,9 @@ const DaysLeft = ({ user }) => {
 }
 
 const AdminUsers = ({ users, loading, onNavigate, onBillingAction }) => {
-  const [term, setTerm] = useState('')
+  // The dashboard's search box passes what was typed
+  const passedTerm = useLocation().state?.term
+  const [term, setTerm] = useState(passedTerm || '')
   const [page, setPage] = useState(1)
   const query = term.trim().toLowerCase()
   const found = users.filter((u) => `${u.fullName} ${u.email}`.toLowerCase().includes(query))
@@ -71,26 +73,24 @@ const AdminUsers = ({ users, loading, onNavigate, onBillingAction }) => {
   ]
 
   return (
-    <Page>
-      <PageHeader
-        title="Users"
-        description={loading ? 'Loading accounts…' : `${users.length} account${users.length === 1 ? '' : 's'}`}
-        actions={<Button icon={UserPlus} onClick={() => onNavigate('/admin/users/new')}>Create user</Button>}
-      />
-      <label className="relative mb-4 block max-w-sm">
-        <span className="sr-only">Search users</span>
-        <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted" aria-hidden="true" />
-        <input
-          type="search"
-          value={term}
-          onChange={(event) => {
-            setTerm(event.target.value)
-            setPage(1)
-          }}
-          placeholder="Search by name or email"
-          className="h-11 w-full rounded-md border border-line-strong bg-surface pl-9 pr-3 text-sm placeholder:text-muted hover:border-ink"
-        />
-      </label>
+    <Page header={<PageHeader overlap icon={Users} title="Users" description={loading ? 'Loading accounts…' : `${users.length} account${users.length === 1 ? '' : 's'}`} />}>
+      <PageBar className="mb-8">
+        <label className="relative min-w-48 flex-1">
+          <span className="sr-only">Search users</span>
+          <Search className="pointer-events-none absolute left-4 top-3.5 size-5 text-muted" aria-hidden="true" />
+          <input
+            type="search"
+            value={term}
+            onChange={(event) => {
+              setTerm(event.target.value)
+              setPage(1)
+            }}
+            placeholder="Search by name or email"
+            className="h-12 w-full rounded-full bg-transparent pl-12 pr-3 text-base placeholder:text-muted"
+          />
+        </label>
+        <Button icon={UserPlus} className="!h-12 !rounded-full max-sm:w-full" onClick={() => onNavigate('/admin/users/new')}>Create user</Button>
+      </PageBar>
 
       {loading ? (
         <Card role="status" aria-label="Loading users" className="space-y-5 p-5">{[1, 2, 3, 4, 5].map((n) => <SkeletonBlock key={n} className="h-9" />)}</Card>

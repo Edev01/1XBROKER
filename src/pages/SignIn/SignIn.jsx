@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleAlert } from 'lucide-react'
-import { API_ENDPOINTS, isWhatsAppConnected, qrApi, scrapedChatsApi } from '../../api'
+import { API_ENDPOINTS, isWhatsAppConnected } from '../../api'
 import { Button, Input, PasswordInput } from '../../components/ui'
 import logo from '../../assets/datalou-logo.png'
 
@@ -53,14 +53,6 @@ const readSession = (body, typedEmail) => {
   }
 }
 
-/** Start loading WhatsApp data in the background. Signing in doesn't wait for it. */
-const warmUp = ({ id, role, token, billing }) => {
-  if (role === 'admin' || !id || billing?.paywall) return
-  scrapedChatsApi.prefetchMonitoredChats({ userId: id, token, force: true })
-  scrapedChatsApi.prefetchAllChats({ userId: id, token, force: true })
-  qrApi.warmQrSession({ userId: id, token, force: true }).catch(() => {})
-}
-
 const SignIn = ({ onSignIn }) => {
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
@@ -89,7 +81,6 @@ const SignIn = ({ onSignIn }) => {
       const session = readSession(await requestSignIn({ email, password: form.password }), email)
       if (!session.token) throw new Error('The server did not complete the sign in. Try again.')
       localStorage.setItem('authToken', session.token)
-      warmUp(session)
       onSignIn(session)
     } catch (err) {
       setFormError(err.message)

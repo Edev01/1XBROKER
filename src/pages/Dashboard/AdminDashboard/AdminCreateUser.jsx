@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { UserPlus } from 'lucide-react'
 import { adminApi } from '../../../api'
 import { Button, Card, Input, Notice, Page, PageHeader, PasswordInput } from '../../../components/ui'
 
@@ -59,9 +60,8 @@ const AdminCreateUser = ({ setToast, onUserCreated }) => {
   const field = (name) => ({ name, value: form[name], onChange: handleChange, error: errors[name] })
 
   return (
-    <Page>
-      <PageHeader title="Create user" description="Add an agent to Datalou and give them a temporary password." />
-      <Card className="max-w-xl p-6">
+    <Page header={<PageHeader overlap icon={UserPlus} title="Create user" description="Add an agent to Datalou and give them a temporary password." />}>
+      <Card className="mx-auto max-w-xl p-6 shadow-xl sm:p-8">
         <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-5">
           {serverError ? (
             <Notice tone="danger" title="User not created">{serverError}</Notice>

@@ -61,6 +61,7 @@ const NewUsersChart = ({ users }) => {
 
   return (
     <Section
+      className="h-full"
       title="New users"
       description={`${count(total)} in the last ${RANGES.find((r) => r.id === range).label}`}
       actions={<Tabs label="Period" tabs={RANGES} value={range} onChange={setRange} />}

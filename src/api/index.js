@@ -1,4 +1,5 @@
 import { API_BASE_URL as BASE_URL } from '../config'
+import { withRetry } from '../lib/retry'
 
 export const API_ENDPOINTS = {
  adminSignup: `${BASE_URL}/api/auth/admin/signup`,
@@ -134,7 +135,7 @@ const persistBillingOnUser = (billing) => {
  } catch (_) {}
 }
 
-export const apiRequest = async (url, options = {}) => {
+const sendRequest = async (url, options = {}) => {
  const token = localStorage.getItem('authToken')
  if (token && isJwtExpired(token)) {
  notifyUnauthorized(url)
@@ -172,6 +173,13 @@ export const apiRequest = async (url, options = {}) => {
  return payload
 }
 
+// Payment and WhatsApp linking have their own polling, so they are never repeated here
+const isRepeatable = (url, { method = 'GET' }) => method === 'GET' && !/\/api\/(billing|qr)\b/.test(url)
+
+export const apiRequest = (url, options = {}) => (
+ isRepeatable(url, options) ? withRetry(() => sendRequest(url, options)) : sendRequest(url, options)
+)
+
 export const getLoggedInUserId = () => {
  try {
  const saved = localStorage.getItem('currentUser')
@@ -185,8 +193,10 @@ export const getLoggedInUserId = () => {
  return null
 }
 
-const QR_BOOTSTRAP_TTL_MS = 45000
+const QR_BOOTSTRAP_TTL_MS = 10000
 const QR_READY_TTL_MS = 5 * 60 * 1000
+// WhatsApp replaces its codes often, so an older one can no longer be scanned
+const QR_CODE_TTL_MS = 20 * 1000
 const MONITORED_BOOTSTRAP_TTL_MS = 45000
 const CHATS_TAB_CACHE_TTL_MS = 10 * 60 * 1000
 export const CHATS_PAGE_SIZE = 20
@@ -508,7 +518,7 @@ export const qrApi = {
   } catch (err) {
    // Admins cannot claim a WhatsApp slot (backend returns 404) — ignore
    console.warn('[qr] POST /api/qr/claim failed', { userId, error: err?.message || err })
-   return null
+   return { failed: true, message: err?.message || '' }
   }
  },
  /** Leave Connect / close tab: release waiting claim only (linked sessions stay). */
@@ -564,7 +574,8 @@ export const qrApi = {
  getReadyState: (userId = getLoggedInUserId()) => {
  if (!userId || !qrReadyCache) return null
  if (qrReadyCache.userId !== String(userId)) return null
- if (Date.now() - qrReadyCache.updatedAt > QR_READY_TTL_MS) return null
+ const age = Date.now() - qrReadyCache.updatedAt
+ if (age > (qrReadyCache.connected ? QR_READY_TTL_MS : QR_CODE_TTL_MS)) return null
  return qrReadyCache
  },
  warmQrSession: async ({ userId = getLoggedInUserId(), token = '', force = false } = {}) => {
@@ -902,6 +913,13 @@ const buildPropertyFilterPayload = (filters = {}) => {
  return payload
 }
 
+/** The server has no Marla unit. 1 Marla = 225 sq ft. */
+const withServerArea = (filters = {}) => {
+ if (filters.areaUnit !== 'Marla') return filters
+ const convert = (value) => (value === '' || value == null ? value : String(Math.round(Number(value) * 225)))
+ return { ...filters, areaUnit: 'Sq. Ft.', areaMin: convert(filters.areaMin), areaMax: convert(filters.areaMax) }
+}
+
 export const propertyApi = {
  getStatuses: () => apiRequest(API_ENDPOINTS.propertyStatuses),
  suggestPlaces: (q, { limit = 18, signal, filters = {} } = {}) => {
@@ -942,17 +960,20 @@ export const propertyApi = {
     signal,
   })
  },
- filterProperties: (filters) => {
+ filterProperties: (givenFilters, { signal } = {}) => {
+ const filters = withServerArea(givenFilters)
  const userId = getLoggedInUserId()
  const normalizedFilters = buildPropertyFilterPayload(filters)
 
- return apiRequest(API_ENDPOINTS.filterProperties, {
+ // A POST, but it only reads
+ return withRetry(() => sendRequest(API_ENDPOINTS.filterProperties, {
+ signal,
  method: 'POST',
  body: JSON.stringify({
  filters: normalizedFilters,
  ...(userId ? { userId } : {}),
  }),
- })
+ }))
  },
  updateStatus: (propertyId, status) => {
  const normalizedId = Number(propertyId)
@@ -1038,7 +1059,8 @@ const ML_SEARCH_PATH = '/api/dashboard-search'
 const ML_SEARCH_URL = `${BASE_URL.replace(/\/$/, '')}${ML_SEARCH_PATH}`
 
 export const mlSearchApi = {
- dashboardSearch: (filters = {}) => {
+ dashboardSearch: (givenFilters = {}, { signal } = {}) => {
+ const filters = withServerArea(givenFilters)
  const userId = getLoggedInUserId()
  const token = localStorage.getItem('authToken')
  if (token && isJwtExpired(token)) {
@@ -1091,7 +1113,8 @@ export const mlSearchApi = {
  if (filters.afterId) payload.afterId = filters.afterId
  if (filters.skipCount) payload.skipCount = true
 
- return fetch(ML_SEARCH_URL, {
+ return withRetry(() => fetch(ML_SEARCH_URL, {
+ signal,
  method: 'POST',
  headers: buildHeaders(),
  body: JSON.stringify(payload),
@@ -1106,7 +1129,7 @@ export const mlSearchApi = {
  throw err
  }
  return data
- })
+ }))
  },
 };
 

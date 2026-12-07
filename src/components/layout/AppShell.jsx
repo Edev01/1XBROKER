@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { useId, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { LogOut, Menu, Moon, Sun, WalletCards, X } from 'lucide-react'
 import logo from '../../assets/datalou-logo.png'
 import mark from '../../assets/datalou-mark.png'
@@ -12,9 +13,28 @@ const ITEM =
 const QUIET = 'text-slate-300 hover:bg-steel/60 hover:text-white'
 
 /**
+ * Which way the last tab change went: 1 down the menu, -1 up, 0 before the first change.
+ * The new page arrives from that side.
+ */
+const useTabChange = (groups) => {
+  const path = useLocation().pathname.replace(/(.)\/+$/, '$1')
+  const [last, setLast] = useState({ path, direction: 0 })
+  if (last.path === path) return last
+  const items = groups.flat()
+  const place = (p) => items.reduce((best, { to }, i) => (
+    (p === to || p.startsWith(`${to}/`)) && to.length > (items[best]?.to.length ?? 0) ? i : best
+  ), -1)
+  const next = { path, direction: place(path) < place(last.path) ? -1 : 1 }
+  setLast(next)
+  return next
+}
+
+/**
  * Sidebar contents. `rail` hides the text between 768 and 1024px, leaving icons with tooltips.
  */
 const SidebarContent = ({ home, groups, user, theme, onToggleTheme, onSignOut, onPay, paying, rail, onNavigate, onClose }) => {
+  const pillId = useId()
+  const reduceMotion = useReducedMotion()
   const text = rail ? 'hidden lg:block' : 'block'
   const base = cn(ITEM, rail && 'justify-center lg:justify-start')
   const item = cn(base, QUIET)
@@ -36,7 +56,7 @@ const SidebarContent = ({ home, groups, user, theme, onToggleTheme, onSignOut, o
         ) : null}
       </div>
 
-      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      <nav aria-label="Main" className="isolate min-h-0 flex-1 overflow-y-auto px-3 py-2">
         {groups.map((group, index) => (
           <ul key={group[0].to} className={cn('space-y-1', index > 0 && 'mt-3 border-t border-steel/70 pt-3')}>
             {group.map(({ to, label, icon: Icon, end, onSelect }) => (
@@ -49,12 +69,20 @@ const SidebarContent = ({ home, groups, user, theme, onToggleTheme, onSignOut, o
                     onSelect?.()
                     onNavigate?.()
                   }}
-                  className={({ isActive }) => cn(base, isActive ? 'bg-steel text-white' : QUIET)}
+                  className={({ isActive }) => cn(base, 'relative', isActive ? 'text-white' : QUIET)}
                 >
                   {({ isActive }) => (
                     <>
-                      <Icon className={cn('size-5 shrink-0', isActive && 'text-accent')} aria-hidden="true" />
-                      <span className={cn(text, rail && 'max-lg:sr-only max-lg:block')}>{label}</span>
+                      {isActive ? (
+                        <motion.span
+                          layoutId={pillId}
+                          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
+                          className="nav-pill absolute inset-0 -z-10 rounded-md"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <Icon className={cn('relative size-5 shrink-0', isActive && 'nav-icon text-accent')} aria-hidden="true" />
+                      <span className={cn('relative', text, rail && 'max-lg:sr-only max-lg:block')}>{label}</span>
                     </>
                   )}
                 </NavLink>
@@ -88,12 +116,22 @@ const SidebarContent = ({ home, groups, user, theme, onToggleTheme, onSignOut, o
   )
 }
 
+/** Moves the soft light on the card under the pointer. Written straight to the card, so nothing re-renders. */
+const followLight = (event) => {
+  const card = event.target.closest?.('.glow-card')
+  if (!card) return
+  const box = card.getBoundingClientRect()
+  card.style.setProperty('--x', `${event.clientX - box.left}px`)
+  card.style.setProperty('--y', `${event.clientY - box.top}px`)
+}
+
 /** Fixed navy sidebar on desktop, icon rail on tablet, slide-in menu on phones. */
 const AppShell = ({ children, onSignOut, ...sidebar }) => {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { path, direction } = useTabChange(sidebar.groups)
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-canvas text-ink md:flex-row">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-sidebar text-ink md:flex-row">
       <a href="#main" className="sr-only z-[100] rounded-md bg-surface px-4 py-2 text-sm font-medium text-ink focus:not-sr-only focus:absolute focus:left-4 focus:top-4">
         Skip to content
       </a>
@@ -120,7 +158,14 @@ const AppShell = ({ children, onSignOut, ...sidebar }) => {
         />
       </Drawer>
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+      <div
+        style={{ '--enter': direction || 1 }}
+        onPointerMove={followLight}
+        className="page-frame flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:my-2.5 md:mr-2.5 md:rounded-[20px]"
+      >
+        {children}
+        {direction ? <span key={path} className="tab-sweep" aria-hidden="true" /> : null}
+      </div>
     </div>
   )
 }

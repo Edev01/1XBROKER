@@ -23,14 +23,27 @@ export const Badge = ({ tone = 'neutral', className, ...props }) => (
   <span className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium', TONES[tone], className)} {...props} />
 )
 
-export const PageHeader = ({ title, description, actions }) => (
-  <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <h1 className="text-2xl font-semibold text-ink">{title}</h1>
-      {description ? <p className="mt-1 max-w-prose text-sm text-muted">{description}</p> : null}
+/** Banner across the top of a page, the same one as on Search. `overlap` leaves room for content that floats over its edge. */
+export const PageHeader = ({ icon: Icon, title, description, back, badge, overlap = false }) => (
+  <div className={cn('on-navy relative bg-navy px-4 pt-10 text-center text-white dark:bg-transparent', overlap ? 'pb-20' : 'pb-10')}>
+    <div className="hero-backdrop pointer-events-none absolute inset-0 overflow-hidden dark:[mask-image:linear-gradient(#000_45%,transparent)]" aria-hidden="true" />
+    <div className="relative">
+      {back}
+      {Icon ? (
+        <span className="banner-icon mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl border border-white/15 bg-white/10" aria-hidden="true">
+          <Icon className="size-7 text-[#9cc7e9]" strokeWidth={1.75} />
+        </span>
+      ) : null}
+      <h1 className="banner-enter break-words text-2xl font-semibold tracking-tight sm:text-[2rem] sm:leading-10">{title}</h1>
+      {description ? <p style={{ '--step': 1 }} className="banner-enter mx-auto mt-2 max-w-xl break-words text-base text-slate-200">{description}</p> : null}
+      {badge ? <div style={{ '--step': 2 }} className="banner-enter mt-3">{badge}</div> : null}
     </div>
-    {actions}
   </div>
+)
+
+/** Rounded bar of controls that floats over the edge of the banner, like the search bar. */
+export const PageBar = ({ className, ...props }) => (
+  <div className={cn('mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 rounded-3xl border border-line bg-surface p-2 shadow-xl sm:rounded-full', className)} {...props} />
 )
 
 /** Tells people what is missing and what to do next. */
@@ -44,13 +57,20 @@ export const EmptyState = ({ icon: Icon, title, description, action }) => (
 )
 
 export const SkeletonBlock = ({ className }) => (
-  <div className={cn('animate-pulse rounded-md bg-sunken', className)} aria-hidden="true" />
+  <div className={cn('skeleton rounded-md', className)} aria-hidden="true" />
 )
 
-/** Standard page width and the gentle entrance every screen shares. */
-export const Page = ({ wide = false, className, ...props }) => (
-  <div className={cn('page-enter mx-auto w-full p-4 sm:p-6 lg:p-8', wide ? 'max-w-[1600px]' : 'max-w-6xl', className)} {...props} />
-)
+/** Standard page width and the gentle entrance every screen shares. With a `header`, the content floats over its lower edge. */
+export const Page = ({ wide = false, header, className, ...props }) => {
+  const width = cn('mx-auto w-full p-4 sm:p-6 lg:p-8', wide ? 'max-w-[1600px]' : 'max-w-6xl')
+  if (!header) return <div className={cn('page-enter', width, className)} {...props} />
+  return (
+    <div>
+      {header}
+      <div className={cn('content-enter relative -mt-14 !pt-4', width, className)} {...props} />
+    </div>
+  )
+}
 
 /** Titled block of content. */
 export const Section = ({ title, description, actions, className, children }) => (

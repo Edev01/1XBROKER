@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ChartNoAxesColumn } from 'lucide-react'
 import { adminApi } from '../../../api'
 import ApiHitsRangeBar from '../../../components/ApiHitsRangeBar/ApiHitsRangeBar'
-import { Notice, Page, PageHeader, SkeletonBlock, StatStrip } from '../../../components/ui'
+import { Card, Notice, Page, PageHeader, SkeletonBlock, StatStrip } from '../../../components/ui'
 import { monthStartYmd, pktYmd, usageOptsFromRange } from '../../../utils/apiHitsRange'
 import UsageTable from './UsageTable'
+import { dailyRows, monthlyRows } from './usageSeries'
+
+const RequestsGraph = lazy(() => import('./AdminCharts').then((m) => ({ default: m.RequestsGraph })))
 
 const AdminUsage = ({ users }) => {
   const [preset, setPreset] = useState('month')
@@ -33,9 +37,10 @@ const AdminUsage = ({ users }) => {
   }, [preset, from, to, userId])
 
   return (
-    <Page>
-      <PageHeader title="Usage" description="AI requests made to read WhatsApp messages. Dates are in Pakistan time." />
-      <ApiHitsRangeBar {...{ preset, from, to, userId, users }} onPreset={setPreset} onFrom={setFrom} onTo={setTo} onUserId={setUserId} />
+    <Page header={<PageHeader overlap icon={ChartNoAxesColumn} title="Usage" description="AI requests made to read WhatsApp messages. Dates are in Pakistan time." />}>
+      <Card className="mx-auto w-fit max-w-full p-5 shadow-xl">
+        <ApiHitsRangeBar {...{ preset, from, to, userId, users }} onPreset={setPreset} onFrom={setFrom} onTo={setTo} onUserId={setUserId} />
+      </Card>
       {error ? <Notice tone="danger" title="Usage could not be loaded" className="mt-6">{error}</Notice> : (
         <div className="mt-6 space-y-8">
           <StatStrip
@@ -48,6 +53,9 @@ const AdminUsage = ({ users }) => {
           />
           {loading ? <SkeletonBlock className="h-64 rounded-2xl" /> : (
             <>
+              <Suspense fallback={<SkeletonBlock className="h-80 rounded-2xl" />}>
+                <RequestsGraph rows={dailyRows(usage) || monthlyRows(usage)} description={dailyRows(usage) ? 'Per day in the selected dates' : 'Per month'} />
+              </Suspense>
               {usage?.custom || usage?.grain === 'day' ? (
                 <section>
                   <h2 className="mb-3 text-base font-semibold">Selected dates</h2>

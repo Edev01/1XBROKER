@@ -110,18 +110,22 @@ const AdminUserDetail = ({ userId, setToast, onBillingChanged }) => {
   const phone = String(user.bound_whatsapp_phone || '').replace(/^\+/, '')
 
   return (
-    <Page className="space-y-6">
-      <div>
-        <Link to="/admin/users" className="mb-4 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-link hover:underline">
-          <ArrowLeft className="size-4" aria-hidden="true" /> All users
-        </Link>
+    <Page
+      className="space-y-6"
+      header={(
         <PageHeader
+          overlap
           title={detail ? name : 'User details'}
           description={user.email}
-          actions={detail ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
+          badge={detail ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
+          back={(
+            <Link to="/admin/users" className="mb-4 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-[#9cc7e9] hover:underline">
+              <ArrowLeft className="size-4" aria-hidden="true" /> All users
+            </Link>
+          )}
         />
-      </div>
-
+      )}
+    >
       {error ? <Notice tone="danger" title={detail ? 'That did not work' : 'This user could not be loaded'}>{error}</Notice> : null}
 
       {!detail ? (loading ? (
