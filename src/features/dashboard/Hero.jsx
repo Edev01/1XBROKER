@@ -2,18 +2,10 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { cn } from '../../lib/cn'
 import { DURATION, EASE } from '../../lib/motion'
-
-const greeting = (hour) => {
-  if (hour >= 5 && hour < 12) return 'Good morning'
-  return hour >= 12 && hour < 17 ? 'Good afternoon' : 'Good evening'
-}
-
-const firstName = (user) => String(user?.fullName || user?.name || '').trim().split(/\s+/)[0]
+import { greetingFor, longDate } from './greeting'
 
 /** Full-width night banner. `art` is drawn behind the text, `bar` floats over the lower edge. */
 export const Hero = ({ user, art, bar, tall = false, children }) => {
-  const now = new Date()
-  const name = firstName(user)
   return (
     <>
       {/* "dark" keeps the banner's text and colours the same in light mode */}
@@ -22,10 +14,10 @@ export const Hero = ({ user, art, bar, tall = false, children }) => {
         {art}
         <div className={cn('relative mx-auto max-w-[1600px] px-5 pt-9 sm:px-8 sm:pb-20 lg:px-12', tall ? 'pb-40' : 'pb-20')}>
           <p className="banner-enter text-sm text-brand-200">
-            {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            {longDate()}
           </p>
           <h1 style={{ '--step': 1 }} className="banner-enter mt-1 text-2xl font-semibold tracking-tight sm:text-[2rem] sm:leading-10">
-            {greeting(now.getHours())}{name ? `, ${name}` : ''}
+            {greetingFor(user)}
           </h1>
           <div style={{ '--step': 2 }} className="banner-enter">{children}</div>
         </div>

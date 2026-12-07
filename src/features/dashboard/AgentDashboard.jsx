@@ -1,16 +1,16 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CalendarPlus, Flag, Flame, Heart, MessagesSquare, Search } from 'lucide-react'
-import { AnimatedNumber, Button, Notice, SkeletonBlock, StatStrip } from '../../components/ui'
+import { Button, Notice, SkeletonBlock, StatStrip } from '../../components/ui'
 import { formatPriceRangeLabel } from '../../components/PropertyFilters/PropertyFilters'
 import LocationSuggestInput from '../../components/ui/LocationSuggestInput'
-import CityNight from './CityNight'
-import { Hero, HERO_BAR, HERO_BUTTON, HERO_FIELD, RotatingHint } from './Hero'
+import { HERO_BAR, HERO_BUTTON, HERO_FIELD, RotatingHint } from './Hero'
 import LatestListings from './LatestListings'
 import { Panel, QuickActions } from './Panel'
 import PeriodSwitch from './PeriodSwitch'
 import SavedSearches from './SavedSearches'
 import { StatCard } from './StatCard'
+import TownHero from './TownHero'
 import WhatsAppStatus from './WhatsAppStatus'
 import { postedLabel } from '../../utils/propertyFormat'
 import { coveredFrom, dayLabel, dayNumber, marketView, periodCount, topAreas } from './feedStats'
@@ -156,19 +156,11 @@ const AgentDashboard = ({ user, favourites, savedSearches, onRemoveSearch, whats
 
   return (
     <div>
-      <Hero user={user} tall art={<CityNight count={count || 0} period={period.id} />} bar={<HeroSearch areas={trending?.areas} />}>
-        <div className="mt-5 min-h-32" aria-live="polite">
-          {count == null ? (rows.length && data.busy ? <p className="text-lg">Counting the listings posted {period.text}…</p> : null) : (
-            <>
-              <p className="flex flex-wrap items-end gap-x-4 gap-y-1">
-                <span className="hero-number text-7xl font-semibold tracking-tighter sm:text-8xl"><AnimatedNumber value={count} slow />{capped ? '+' : ''}</span>{' '}
-                <span className="max-w-40 pb-1.5 text-lg leading-6">new {count === 1 ? 'property' : 'properties'} {period.text}</span>
-              </p>
-              {posted.delta ? <p className="mt-3 text-sm text-brand-200">{n(Math.abs(posted.delta))} {posted.delta > 0 ? 'more' : 'fewer'} than {period.before}</p> : null}
-            </>
-          )}
-        </div>
-      </Hero>
+      <TownHero
+        key={period.id} user={user} rows={rows} period={period} now={now}
+        total={count} suffix={capped ? '+' : ''} delta={posted.delta} loading={!finished || noRows}
+        bar={<HeroSearch areas={trending?.areas} />}
+      />
 
       <div className="content-enter mx-auto w-full max-w-[1600px] space-y-4 px-4 pb-6 pt-8 sm:space-y-6 sm:px-6 lg:px-8 lg:pb-8">
         <div className="pointer-events-none sticky top-3 z-20 flex justify-center"><PeriodSwitch period={period} onChange={setPeriod} /></div>

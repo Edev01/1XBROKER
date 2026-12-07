@@ -70,13 +70,20 @@ const TYPES = [
   ['Flat', /flat|apartment|portion|penthouse|studio/i],
   ['Commercial', /commercial|shop|office|warehouse|factory|building|plaza/i],
 ]
+/** Place in the list of types, also its colour in every graph. 4 is anything else. */
+export const typeSlot = (type) => {
+  const slot = TYPES.findIndex(([, pattern]) => pattern.test(type))
+  return slot < 0 ? TYPES.length : slot
+}
+/** The moment a day number begins in Pakistan. */
+export const dayStart = (day) => day * DAY_MS - PKT_MS
 const CRORE = 1e7
 const PRICES = [
   ['Under 50 Lakh', 0.5 * CRORE], ['50 Lakh to 1 Cr', CRORE], ['1 to 2 Crore', 2 * CRORE],
   ['2 to 5 Crore', 5 * CRORE], ['5 to 10 Crore', 10 * CRORE], ['Over 10 Crore', Infinity],
 ]
-const middle = (prices) => (prices.length ? prices.sort((a, b) => a - b)[Math.floor(prices.length / 2)] : null)
-const isSale = (row) => row.purpose === 'SALE' || row.purpose === 'BUY'
+export const middle = (prices) => (prices.length ? prices.sort((a, b) => a - b)[Math.floor(prices.length / 2)] : null)
+export const isSale = (row) => row.purpose === 'SALE' || row.purpose === 'BUY'
 
 /**
  * Everything the graphs need for the last `days` days. When nothing arrived in the last 30 days,
@@ -107,10 +114,7 @@ export const marketView = (rows, from, days, now = Date.now()) => {
       else if (row.purpose === 'RENT') slot.rent += 1
     }
     if (row.purpose === 'RENT' && row.price > 0) rents.push(row.price)
-    if (row.type) {
-      const slot = TYPES.findIndex(([, pattern]) => pattern.test(row.type))
-      types[slot < 0 ? TYPES.length : slot].count += 1
-    }
+    if (row.type) types[typeSlot(row.type)].count += 1
     if (isSale(row) && row.price > 0) {
       prices[PRICES.findIndex(([, below]) => row.price < below)].count += 1
       salePrices.push(row.price)
