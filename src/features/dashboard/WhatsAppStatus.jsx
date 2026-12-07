@@ -21,8 +21,11 @@ const when = (time) => {
   return `${date} (${days} day${days === 1 ? '' : 's'} ago)`
 }
 
-/** `connected` is true, false, or null while it is still being checked. */
-const WhatsAppStatus = ({ connected, details, checkFailed, seenAt, newestListing, order }) => {
+/**
+ * `connected` is true, false, or null while it is still being checked.
+ * `syncedAt` is when this app last got listings from the server, not when a WhatsApp message last arrived.
+ */
+const WhatsAppStatus = ({ connected, details, checkFailed, seenAt, syncedAt, newestListing, order }) => {
   const linked = details ? isWhatsAppConnected(details) : checkFailed ? null : connected
   if (linked == null) {
     return (
@@ -38,9 +41,12 @@ const WhatsAppStatus = ({ connected, details, checkFailed, seenAt, newestListing
   const health = extractWhatsAppHealth(details)
   // The server keeps two dates and either can be the older one
   const lastMessage = Math.max(...[health.lastInboundAt, health.lastPostedAt].map(timeOf))
+  const lastListing = timeOf(newestListing)
   const facts = [
-    ['Last message', lastMessage],
-    ['Last new listing', timeOf(newestListing)],
+    ['Last sync', timeOf(syncedAt)],
+    // Listings come from messages, so a message date older than the newest listing is out of date
+    lastMessage >= lastListing ? ['Last message', lastMessage] : null,
+    ['Last new listing', lastListing],
     // Only worth saying once the link is gone
     linked ? null : ['Last seen connected', timeOf(seenAt)],
   ].filter((fact) => fact?.[1])

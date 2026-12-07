@@ -244,7 +244,7 @@ const AgentDashboard = ({ user, favourites, savedSearches, onRemoveSearch, whats
             ]}
           />
           <SavedSearches searches={savedSearches} onRemove={onRemoveSearch} order={8} />
-          <WhatsAppStatus {...whatsapp} newestListing={rows[0]?.time} order={9} />
+          <WhatsAppStatus {...whatsapp} syncedAt={checkedAt} newestListing={rows[0]?.time} order={9} />
         </div>
       </div>
     </div>
