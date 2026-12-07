@@ -1,14 +1,7 @@
-import { dayNumber, dayStart, isSale, middle, typeSlot } from './feedStats'
+import { coveredFrom, dayNumber, dayStart, isSale, middle, typeSlot } from './feedStats'
+import { DISTRICTS, LOTS } from './townLayout'
 
 export const TYPE_NAMES = ['House', 'Plot', 'Flat', 'Commercial', 'Other']
-export const SIDE = 5
-export const DISTRICTS = 6
-const LOTS = SIDE * SIDE
-
-/** Lots of one neighbourhood from the middle outwards, so a quiet area is a small cluster. */
-const LOT_ORDER = Array.from({ length: LOTS }, (_, k) => ({ i: k % SIDE, j: Math.floor(k / SIDE) }))
-  .map((lot, k) => ({ ...lot, far: Math.hypot(lot.i - 2, lot.j - 2) + ((k * 7) % 11) / 40 }))
-  .sort((a, b) => a.far - b.far)
 
 /** Buildings are taller for higher prices, compared with the same type and purpose only. */
 const withHeights = (items) => {
@@ -28,8 +21,9 @@ const withHeights = (items) => {
 /**
  * The busiest areas of the period as neighbourhoods, with the newest listings of each as buildings.
  * With nothing in the period, it moves back to end on the day of the newest listing, and `moved` says so.
+ * `ready` is false while some of those days are still loading.
  */
-export const townView = (rows, days, now = Date.now()) => {
+export const townView = (rows, complete, days, now = Date.now()) => {
   const today = dayNumber(now)
   const dated = rows.filter((r) => r.time <= now)
   const within = (end) => dated.filter((r) => dayNumber(r.time) > end - days && dayNumber(r.time) <= end)
@@ -52,7 +46,7 @@ export const townView = (rows, days, now = Date.now()) => {
   const districts = busiest.map((area) => ({
     ...area,
     items: [...area.rows].sort((a, b) => b.time - a.time).slice(0, LOTS).reverse()
-      .map((row, k) => ({ ...row, slot: typeSlot(row.type), lot: LOT_ORDER[k] })),
+      .map((row) => ({ ...row, slot: typeSlot(row.type) })),
     sale: area.rows.filter(isSale).length,
     rent: area.rows.filter((r) => r.purpose === 'RENT').length,
     medianPrice: middle(area.rows.filter((r) => isSale(r) && r.price > 0).map((r) => r.price)),
@@ -62,11 +56,13 @@ export const townView = (rows, days, now = Date.now()) => {
   districts.forEach((d) => d.items.forEach((item) => { item.tall = heightOf(item) }))
 
   return {
+    ready: coveredFrom(rows, complete) <= end - days + 1,
     moved,
     end,
     startMs: dayStart(end - days + 1),
     endMs: moved ? dayStart(end + 1) : now,
     times: inside.map((r) => r.time),
+    newestId: districts.flatMap((d) => d.items).reduce((best, item) => (item.time > (best?.time ?? -Infinity) ? item : best), null)?.id,
     districts,
     areaCount: areas.size,
   }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bookmark, ChevronDown, ClipboardList, LayoutGrid, Search, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { TYPE_LOOKS } from '../PropertyCard/propertyType'
-import { Button } from '../ui'
+import { Button, PageHeader } from '../ui'
 import DropdownPortal from '../ui/DropdownPortal'
 import LocationSuggestInput from '../ui/LocationSuggestInput'
 
@@ -198,11 +198,7 @@ const PropertyFilters = ({ filters, setFilters, onSearch, saved = false, onToggl
 
   return (
     <>
-      <div className="on-navy relative bg-navy px-4 pb-20 pt-10 dark:bg-transparent text-center text-white sm:pt-12">
-        <div className="hero-backdrop pointer-events-none absolute inset-0 overflow-hidden dark:[mask-image:linear-gradient(#000_45%,transparent)]" aria-hidden="true" />
-        <h1 className="banner-enter relative text-2xl font-semibold tracking-tight sm:text-[2rem] sm:leading-10">Find the right property</h1>
-        <p style={{ '--step': 1 }} className="banner-enter relative mt-2 text-base text-slate-200">Every listing from your WhatsApp groups, in one place.</p>
-      </div>
+      <PageHeader overlap icon={Search} title="Find the right property" description="Every listing from your WhatsApp groups, in one place." />
 
       {/* Floats over the listings while they scroll */}
       <div className="pointer-events-none sticky top-0 z-30 -mt-14 px-4 py-4 sm:px-6">

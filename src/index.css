@@ -59,14 +59,6 @@
   box-shadow: none;
 }
 
-/* Diagonal bands taken from the logo. Sign-in and loading screens only. */
-.brand-bands {
-  background-color: var(--color-navy);
-  background-image:
-    linear-gradient(135deg, #1d3b61 0 9%, transparent 9% 13%, #0c2141 13% 20%, transparent 20%),
-    linear-gradient(315deg, #37618f 0 7%, transparent 7% 10%, #1d3b61 10% 16%, transparent 16% 19%, #0c2141 19% 25%, transparent 25%);
-}
-
 /* Screens and results arrive with one short movement */
 @keyframes rise-in {
   from { opacity: 0; transform: translateY(8px); }
@@ -89,7 +81,6 @@
 
 .page-enter { animation: tab-in 380ms cubic-bezier(0.16, 1, 0.3, 1); }
 .banner-enter { --travel: 22px; animation: tab-in 420ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--step, 0) * 55ms) backwards; }
-.banner-icon { animation: icon-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
 .content-enter { --travel: 44px; animation: tab-in 480ms cubic-bezier(0.16, 1, 0.3, 1) 90ms backwards; }
 
 /* One diagonal band of the logo's light blue crosses the page */
@@ -114,78 +105,6 @@
 }
 .nav-icon { animation: icon-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .card-enter { animation: rise-in 240ms cubic-bezier(0.2, 0, 0, 1) backwards; }
-
-/* Dashboard banner: dot grid under two slow, soft lights */
-@keyframes hero-drift {
-  to { transform: translate3d(-12%, 10%, 0) scale(1.15); }
-}
-
-.hero-backdrop::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgb(156 199 233 / 0.28) 1px, transparent 1.5px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to left, #000, transparent 75%);
-}
-
-.hero-backdrop::after {
-  content: '';
-  position: absolute;
-  inset: -40% -10% -40% 30%;
-  background:
-    radial-gradient(closest-side, rgb(55 97 143 / 0.75), transparent) 70% 30% / 70% 80% no-repeat,
-    radial-gradient(closest-side, rgb(127 172 207 / 0.28), transparent) 20% 80% / 60% 70% no-repeat;
-  animation: hero-drift 14s ease-in-out infinite alternate;
-}
-
-/* Dark mode: the light blue of the logo, brighter against the night */
-.dark .hero-backdrop::after {
-  background:
-    radial-gradient(closest-side, rgb(47 128 205 / 0.55), transparent) 75% 20% / 70% 90% no-repeat,
-    radial-gradient(closest-side, rgb(156 199 233 / 0.26), transparent) 15% 90% / 65% 80% no-repeat,
-    radial-gradient(closest-side, rgb(32 168 190 / 0.3), transparent) 100% 100% / 50% 70% no-repeat;
-}
-
-/* Dashboard banner: a night city. Each lit window stands for new listings. */
-.city-building { fill: color-mix(in srgb, var(--color-brand-500) 26%, var(--color-navy)); }
-.city-building:nth-of-type(even) { fill: color-mix(in srgb, var(--color-brand-500) 38%, var(--color-navy)); }
-.city-pane { fill: rgb(255 255 255 / 0.07); }
-.city-lit { fill: #ffd27a; animation: light-up 420ms ease-out var(--lit) backwards; }
-.city-flicker { animation: light-up 420ms ease-out var(--lit) backwards, window-off 11s linear var(--wait) infinite; }
-.city-star { fill: #dcecf8; animation: twinkle 4.5s ease-in-out infinite alternate; }
-.city-moon { fill: #e8f2fa; animation: moon-float 9s ease-in-out infinite alternate; }
-.city-halo { fill: rgb(156 199 233 / 0.1); }
-.city-comet { fill: none; stroke: #dcecf8; stroke-width: 1.6; stroke-linecap: round; opacity: 0; animation: comet 9s ease-in 2.5s infinite; }
-.city-pin { fill: var(--color-accent); }
-.city-ring { fill: none; stroke: var(--color-accent); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: status-pulse 2.8s ease-out infinite; }
-.hero-number { background: linear-gradient(100deg, #fff 35%, #9cc7e9 75%, #7faccf); background-clip: text; line-height: 1; padding-bottom: 0.06em; -webkit-text-fill-color: transparent; }
-
-@keyframes light-up {
-  from { opacity: 0; }
-  55% { opacity: 1; fill: #fff3d1; }
-}
-@keyframes moon-float {
-  to { transform: translateY(5px); }
-}
-@keyframes comet {
-  0% { opacity: 0; transform: translate(0, 0); }
-  2% { opacity: 1; }
-  9%, 100% { opacity: 0; transform: translate(190px, 66px); }
-}
-@keyframes window-off {
-  0%, 78%, 100% { opacity: 1; }
-  80%, 98% { opacity: 0.12; }
-}
-@keyframes twinkle {
-  from { opacity: 0.25; }
-}
-
-/* Busiest hours clock */
-.clock-bar { stroke: var(--color-series-1); stroke-dasharray: 1; animation: draw-bar 420ms ease-out backwards; }
-@keyframes draw-bar {
-  from { stroke-dashoffset: 1; }
-}
 
 /* Key figures and shortcuts each carry one colour, set as --tone */
 .tone-card { background-image: radial-gradient(130% 90% at 100% 0%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 65%); }
@@ -334,8 +253,8 @@
   animation: shimmer 1.4s linear infinite;
 }
 
-/* Dashboard banner: the market as a small town. Day in the light theme, night in the dark one. */
-.town-stage {
+/* The town. Day in the light theme, night in the dark one. */
+:root {
   --town-rule: rgb(4 19 45 / 0.14);
   --town-land: #c9dcc6;
   --town-land-hover: #b9d2b5;
@@ -346,10 +265,10 @@
   --town-pane: #7d9dbd;
   --town-tree: #5f9472;
   --town-tree-light: #7fb08e;
-  --town-sky: linear-gradient(180deg, #c3dcf0, #e6f0f8 70%, var(--color-canvas));
-  background: var(--town-sky);
+  --town-window: rgb(255 255 255 / 0.55);
+  --town-sky: linear-gradient(180deg, #b9d7ee, #e3eff8 72%, #f5f7fa);
 }
-.dark .town-stage {
+.dark {
   --town-rule: rgb(156 199 233 / 0.2);
   --town-land: #12375a;
   --town-land-hover: #194670;
@@ -360,13 +279,16 @@
   --town-pane: #ffd27a;
   --town-tree: #1d5f66;
   --town-tree-light: #2a7a7c;
+  --town-window: rgb(255 220 150 / 0.75);
   --town-sky: linear-gradient(180deg, #04132d, #0b2a50 65%, transparent);
 }
+.town-stage { background: var(--town-sky); }
 .town-scrim { display: none; }
 @media (min-width: 64rem) {
-  .town-scrim { display: block; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: var(--town-sky); mask-image: linear-gradient(to right, #000 22rem, transparent 34rem); }
+  .town-scrim { display: block; position: absolute; inset: 0; z-index: 5; opacity: 0; pointer-events: none; background: var(--town-sky); mask-image: linear-gradient(to right, #000 22rem, transparent 34rem); transition: opacity 500ms ease-out; }
+  .town-scrim-on { opacity: 1; }
 }
-.town-camera { transform-origin: 0 0; transition: transform 800ms cubic-bezier(0.3, 0, 0.1, 1); }
+.town-camera { transform-origin: 0 0; transition: transform 900ms cubic-bezier(0.45, 0, 0.1, 1); }
 .town-slab-left { fill: color-mix(in srgb, var(--town-road) 80%, #04132d); }
 .town-slab-right { fill: color-mix(in srgb, var(--town-road) 65%, #04132d); }
 .town-road { fill: var(--town-road); }
@@ -386,42 +308,146 @@
 .town-tree { fill: var(--town-tree); }
 .town-tree-light { fill: var(--town-tree-light); }
 .town-tree, .town-tree-light, .town-trunk, .town-shadow { pointer-events: none; }
-.town-district { transition: opacity 400ms ease-out; }
+
+/* The top layer lets clicks through to the land, except on buildings and signs */
+.town-top { pointer-events: none; }
+.town-top .town-building, .town-top .town-sign { pointer-events: auto; }
+.town-district { transition: opacity 500ms ease-out; }
 .town-away { opacity: 0.3; }
 .town-building, .town-rise { transform-box: fill-box; transform-origin: 50% 100%; }
 .town-building { transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 180ms ease-out; }
-.town-building:hover { transform: translateY(-2px); }
-.town-rise { animation: town-rise 460ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+/* Lights up instead of moving, because a building that moves away from the pointer flickers */
+.town-building:hover .town-wall-left, .town-building:hover .town-wall-right { fill: color-mix(in srgb, var(--tone) 35%, var(--town-left)); }
+.town-rise { animation: town-rise 480ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
 .town-dim { opacity: 0.16; }
-.town-hidden { opacity: 0; transform: scaleY(0); pointer-events: none; }
+.town-top .town-hidden { opacity: 0; transform: scaleY(0); pointer-events: none; }
 .town-chosen { fill: none; stroke: var(--color-ink); stroke-width: 1.2; }
-.town-pin { fill: var(--color-ink); pointer-events: none; }
-.town-sign rect, .town-sign path { fill: var(--color-navy); }
+.town-pin { fill: var(--color-ink); }
+.town-pin-move { transition: transform 380ms cubic-bezier(0.34, 1.2, 0.64, 1); }
+.town-pin-bob { animation: town-bob 1.6s ease-in-out infinite alternate; }
+.town-beacon { fill: var(--color-danger); }
+.town-beacon-ring { fill: none; stroke: var(--color-danger); stroke-width: 1.6; transform-box: fill-box; transform-origin: center; animation: beacon 2.2s ease-out infinite; }
+.town-signs { transition: opacity 300ms ease-out 450ms; }
+.town-signs-away { opacity: 0; transition: opacity 120ms ease-out; }
+.town-top .town-signs-away .town-sign { pointer-events: none; }
+.town-sign { transform-box: fill-box; transform-origin: 50% 100%; animation: sign-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.town-sign rect, .town-sign path { fill: var(--color-navy); transition: fill 150ms ease-out; }
+.town-sign:hover rect, .town-sign:hover path { fill: var(--color-steel); }
 .dark .town-sign rect, .dark .town-sign path { fill: #e0edf7; }
+.dark .town-sign:hover rect, .dark .town-sign:hover path { fill: #fff; }
 .town-sign text { fill: #fff; font-size: 9px; font-weight: 500; }
 .town-sign .town-sign-count { fill: #9cc7e9; font-weight: 600; }
 .dark .town-sign text, .dark .town-sign .town-sign-count { fill: #04132d; }
-.town-area { transition: background-color 150ms ease-out; }
+.town-area { transition: background-color 150ms ease-out, translate 150ms ease-out; }
 .town-area:hover { background-color: color-mix(in srgb, var(--color-surface) 60%, transparent); }
-.town-car { fill: var(--color-danger); opacity: 0; animation: town-drive 13s linear 2s infinite; pointer-events: none; }
-.town-car-late { fill: #f2f7fc; animation-duration: 11s; animation-delay: 6s; }
+.town-side { animation: side-in 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.town-nav { animation: nav-in 380ms cubic-bezier(0.34, 1.4, 0.64, 1) 350ms backwards; }
+.town-car { opacity: 0; animation: town-drive linear infinite; }
+.town-beam { fill: #ffe6a8; opacity: 0; }
+.dark .town-beam { opacity: 0.45; }
 @keyframes town-rise {
   from { transform: scaleY(0); opacity: 0; }
 }
+@keyframes town-bob {
+  to { transform: translateY(-3px); }
+}
+@keyframes sign-in {
+  from { transform: scale(0); opacity: 0; }
+}
+@keyframes side-in {
+  from { transform: translate3d(0, 14px, 0); opacity: 0; }
+}
+@keyframes nav-in {
+  from { transform: translate3d(0, -12px, 0); opacity: 0; }
+}
+@keyframes beacon {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(5); opacity: 0; }
+}
 @keyframes town-drive {
   0% { transform: translate(var(--from)); opacity: 0; }
-  4%, 56% { opacity: 1; }
-  60%, 100% { transform: translate(var(--to)); opacity: 0; }
+  3%, 67% { opacity: 1; }
+  70%, 100% { transform: translate(var(--to)); opacity: 0; }
 }
-/* The area names are in the list above the town on small screens, where signs would be too small to read */
-@media (max-width: 63.99rem) {
-  .town-sign { display: none; }
+/* On smaller screens the signs would be too small to read. The list beside the town has the same names */
+@media (max-width: 79.99rem) {
+  .town-signs { display: none; }
 }
 .town-range { appearance: none; background: transparent; cursor: pointer; }
 .town-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--color-link) var(--done), var(--town-rule) var(--done)); }
 .town-range::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--color-link) var(--done), var(--town-rule) var(--done)); }
 .town-range::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; border: 3px solid var(--color-link); background: var(--color-surface); }
 .town-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--color-link); background: var(--color-surface); }
+
+/* The sky behind every banner */
+.sky-cloud { position: absolute; left: 0; width: 100%; animation: drift linear infinite; }
+.sky-cloud path { fill: rgb(255 255 255 / 0.65); }
+.sky-star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #dcecf8; animation: twinkle 3.6s ease-in-out infinite alternate; }
+.sky-star:nth-child(3n) { width: 3px; height: 3px; }
+.sky-moon { position: absolute; top: 20px; right: 46%; width: 34px; fill: #e8f2fa; filter: drop-shadow(0 0 14px rgb(156 199 233 / 0.55)); }
+.sky-comet { position: absolute; top: 6%; left: 38%; width: 90px; height: 2px; border-radius: 1px; opacity: 0; background: linear-gradient(to right, transparent, #dcecf8); animation: comet 11s ease-in 3s infinite; }
+@keyframes drift {
+  from { transform: translate3d(-160px, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+@keyframes twinkle {
+  to { opacity: 0.2; }
+}
+@keyframes comet {
+  0% { transform: rotate(18deg) translateX(0); opacity: 0; }
+  2% { opacity: 1; }
+  9%, 100% { transform: rotate(18deg) translateX(340px); opacity: 0; }
+}
+
+/* Small neighbourhoods beside the title of a page */
+.island { display: none; }
+@media (min-width: 80rem) {
+  .island { display: block; position: absolute; top: 50%; width: clamp(200px, 20vw, 310px); translate: 0 -54%; animation: float 7s ease-in-out infinite alternate; }
+  .island-left { left: 2.5%; animation-delay: -3s; }
+  .island-right { right: 2.5%; }
+}
+.island-sign { transform-box: fill-box; transform-origin: 50% 100%; animation: sign-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards, town-bob 2s ease-in-out infinite alternate; }
+.island-sign > path, .island-sign > circle { fill: var(--color-navy); }
+.island-sign > svg { color: #fff; }
+.dark .island-sign > path, .dark .island-sign > circle { fill: #e0edf7; }
+.dark .island-sign > svg { color: #04132d; }
+@keyframes float {
+  from { transform: translate3d(0, 5px, 0); }
+  to { transform: translate3d(0, -5px, 0); }
+}
+
+/* Graphs wait until they are on screen, then build up once */
+.graph .graph-rise, .graph .graph-number, .graph .town-rise, .graph .dial-ray { animation-play-state: paused; }
+.graph-on .graph-rise, .graph-on .graph-number, .graph-on .town-rise, .graph-on .dial-ray { animation-play-state: running; }
+.graph-rise { animation: graph-rise 620ms cubic-bezier(0.3, 1.25, 0.5, 1) backwards; }
+.graph-number { animation: graph-number 260ms ease-out backwards; }
+.graph-part { transition: opacity 160ms ease-out; }
+.graph-focus { fill: var(--color-sunken); opacity: 0.75; }
+.graph-ground { stroke: var(--color-line-strong); stroke-width: 2; stroke-linecap: round; }
+.graph-water { fill: color-mix(in srgb, var(--color-series-1) 13%, transparent); }
+.graph-waves path { fill: none; stroke: var(--color-surface); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 34 56; opacity: 0.55; animation: waves 6s linear infinite; }
+.tower-side { filter: brightness(0.72); }
+.tower-top { filter: brightness(1.22); }
+.tower-window { fill: var(--town-window); }
+.street-roof { fill: color-mix(in srgb, var(--color-series-1) 62%, #04132d); }
+.street-door { fill: color-mix(in srgb, var(--color-series-1) 45%, #04132d); }
+.bar-windows { background: repeating-linear-gradient(to right, transparent 0 7px, var(--town-window) 7px 11px) 0 50% / 100% 5px no-repeat, var(--color-series-1); }
+.dial-ray { fill: none; stroke: var(--color-series-1); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; transition: stroke 150ms ease-out; animation: draw-ray 480ms ease-out backwards; }
+.dial-ray-on { stroke: var(--color-series-2); }
+.dial-now { fill: #fff; stroke: var(--color-navy); stroke-width: 2; }
+.dial-now-ring { fill: none; stroke: var(--color-ink); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: status-pulse 2.8s ease-out infinite; }
+@keyframes graph-rise {
+  from { transform: scaleY(0); }
+}
+@keyframes graph-number {
+  from { opacity: 0; }
+}
+@keyframes draw-ray {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes waves {
+  to { stroke-dashoffset: -90; }
+}
 
 /* Jump-to-message highlight */
 @keyframes message-highlight {

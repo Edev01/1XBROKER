@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { formatPriceRangeLabel } from '../../components/PropertyFilters/PropertyFilters'
 import { AnimatedNumber, IconButton, SkeletonBlock } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { formatPrice, postedLabel } from '../../utils/propertyFormat'
 import { SERIES, n } from './chartTheme'
 import { dayLabel, isSale } from './feedStats'
-import { greetingFor, longDate } from './greeting'
 import Town from './Town'
+import TownStage from './TownStage'
+import { createLayout } from './townLayout'
 import { TYPE_NAMES, townView } from './townStats'
 
-const STEPS = { day: 24, week: 28, month: 30 }
-const TICK_MS = 230
+/** The slider's positions, and how long a full replay takes. */
+const STEPS = 200
+const REPLAY_MS = 8000
 
 const momentLabel = (ms, hourly) => new Date(ms).toLocaleString('en-GB', {
   timeZone: 'Asia/Karachi',
@@ -36,7 +38,7 @@ const AreaList = ({ districts, counts, areaCount, onOpen }) => (
   </div>
 )
 
-const AreaDetails = ({ area, count, items, item, onSelect, onClose }) => {
+const AreaDetails = ({ area, count, items, item, onSelect }) => {
   const index = items.indexOf(item)
   const facts = [
     ['For sale', n(area.sale)],
@@ -47,11 +49,7 @@ const AreaDetails = ({ area, count, items, item, onSelect, onClose }) => {
   const purpose = item && (item.purpose === 'RENT' ? ' for rent' : isSale(item) ? ' for sale' : '')
   return (
     <section aria-label={area.name} className="rounded-2xl border border-line bg-surface p-4 shadow-lg">
-      {/* Focus moves here with the camera, so the keyboard carries on from the same place */}
-      <button type="button" autoFocus onClick={onClose} className="-ml-1 flex h-9 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-link hover:underline">
-        <ArrowLeft className="size-4" aria-hidden="true" />All areas
-      </button>
-      <h2 className="mt-1 text-xl font-semibold tracking-tight text-ink">{area.name}</h2>
+      <h2 className="text-xl font-semibold tracking-tight text-ink">{area.name}</h2>
       <p className="text-sm text-muted">{area.city ? `${area.city}, ` : ''}{n(count)} new listing{count === 1 ? '' : 's'}{area.rows.length > area.items.length ? `, newest ${area.items.length} shown` : ''}</p>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         {facts.map(([label, value]) => <div key={label}><dt className="text-muted">{label}</dt><dd className="font-semibold text-ink">{value}</dd></div>)}
@@ -77,125 +75,120 @@ const AreaDetails = ({ area, count, items, item, onSelect, onClose }) => {
 /**
  * Dashboard banner: the agent's busiest areas as a small town. Every building is one listing.
  * Give it the period as `key`, so a new period starts with the whole town in view.
- * `total` is null until it is known.
+ * `total` is null until it is known. `complete` and `loading` say whether more listings are on their way.
  */
-const TownHero = ({ user, rows, period, now, total, suffix = '', delta, loading, bar }) => {
-  const view = useMemo(() => townView(rows, period.days, now), [rows, period.days, now])
-  const { districts, startMs, endMs, moved } = view
-  const steps = STEPS[period.id]
-  const [step, setStep] = useState(steps)
+const TownHero = ({ user, rows, complete, period, now, total, suffix = '', delta, loading, bar }) => {
+  const [arrange] = useState(createLayout)
+  const view = useMemo(() => townView(rows, complete, period.days, now), [rows, complete, period.days, now])
+  // The town is built once, when all of it is known. Building it page by page would tear it down again each time.
+  const [built, setBuilt] = useState(false)
+  if (!built && rows.length && (view.ready || !loading)) setBuilt(true)
+  const districts = useMemo(() => (built ? arrange(view.districts) : []), [built, arrange, view])
+  const { startMs, endMs, moved } = view
+  const [step, setStep] = useState(STEPS)
   const [playing, setPlaying] = useState(false)
   const [openKey, setOpenKey] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const [type, setType] = useState(null)
 
+  // Follows the clock, so a slow computer skips ahead instead of playing slowly
   useEffect(() => {
     if (!playing) return undefined
-    if (step >= steps) {
-      setPlaying(false)
-      return undefined
+    let frame
+    let began
+    let from
+    const tick = (time) => {
+      if (began == null) began = time
+      setStep((current) => {
+        if (from == null) from = current
+        return Math.min(STEPS, Math.max(current, Math.floor(from + ((time - began) / REPLAY_MS) * STEPS)))
+      })
+      frame = requestAnimationFrame(tick)
     }
-    const timer = setTimeout(() => setStep(step + 1), TICK_MS)
-    return () => clearTimeout(timer)
-  }, [playing, step, steps])
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [playing])
+  if (playing && step >= STEPS) setPlaying(false)
 
-  const whole = step >= steps
-  const cutoff = whole ? Infinity : startMs + ((endMs - startMs) * step) / steps
-  const counts = districts.map((d) => (whole ? d.rows.length : d.rows.filter((r) => r.time <= cutoff).length))
-  const area = districts.find((d) => d.key === openKey)
+  const whole = step >= STEPS
+  const cutoff = whole ? Infinity : startMs + ((endMs - startMs) * step) / STEPS
+  const counts = useMemo(() => districts.map((d) => (cutoff === Infinity ? d.rows.length : d.rows.filter((r) => r.time <= cutoff).length)), [districts, cutoff])
+  const index = districts.findIndex((d) => d.key === openKey)
+  const area = districts[index]
   const items = area ? area.items.filter((item) => item.time <= cutoff) : []
   const item = items.find(({ id }) => id === selectedId) || items[items.length - 1]
   const types = TYPE_NAMES.map((name, slot) => ({ name, slot })).filter(({ slot }) => districts.some((d) => d.items.some((i) => i.slot === slot)))
 
-  const pick = useMemo(() => (key, id = null) => {
+  const pick = useCallback((key, id = null) => {
     setOpenKey(key)
     setSelectedId(id)
   }, [])
-  const close = () => pick(null)
-
-  // On the window, because clicking a building leaves nothing focused
-  useEffect(() => {
-    if (!openKey) return undefined
-    const onKey = (event) => { if (event.key === 'Escape') pick(null) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [openKey, pick])
+  const close = useCallback(() => pick(null), [pick])
 
   const hourly = period.days === 1
   const until = dayLabel(view.end, { day: 'numeric', month: 'short', year: 'numeric' })
   const moment = momentLabel(Math.min(cutoff, endMs - 1), hourly)
   const past = whole ? null : view.times.filter((time) => time <= cutoff).length
-  const shown = past ?? (moved ? view.times.length : total)
+  const shown = past ?? (moved ? (built ? view.times.length : null) : total)
   const span = moved ? (hourly ? `on ${until}` : `in the ${period.days} days to ${until}`) : period.text
 
-  return (
+  const headline = (
     <>
-      <section aria-label="Your market as a town" className="town-stage relative overflow-hidden text-ink">
-        {/* Keeps the figures readable when the camera moves in */}
-        {area ? <div className="town-scrim" aria-hidden="true" /> : null}
-        <div className="mx-auto max-w-[1600px] px-5 pb-14 pt-7 sm:px-8 lg:px-12">
-          <div className="grid gap-x-8 lg:min-h-[37rem] lg:grid-cols-[21rem_minmax(0,1fr)]">
-            {/* On small screens the town comes between the figures and the details of an area */}
-            <div className="contents lg:relative lg:z-10 lg:block lg:min-w-0">
-              <div className="relative z-10 min-w-0">
-                <p className="text-sm text-muted">{longDate()}</p>
-                <h1 className="mt-1 text-2xl font-semibold tracking-tight">{greetingFor(user)}</h1>
-                <div className="mt-4 min-h-24">
-                  {shown == null ? (loading ? <SkeletonBlock className="h-14 w-48" /> : null) : (
-                    <p>
-                      <span className="block text-6xl font-semibold leading-none tracking-tighter">{whole ? <AnimatedNumber value={shown} slow /> : <span className="tabular-nums">{n(shown)}</span>}{whole && !moved ? suffix : ''}</span>{' '}
-                      <span className="mt-2 block text-base">new {shown === 1 ? 'property' : 'properties'} {whole ? span : `by ${moment}`}</span>
-                    </p>
-                  )}
-                  {whole && !moved && delta ? <p className="mt-1 text-sm text-muted">{n(Math.abs(delta))} {delta > 0 ? 'more' : 'fewer'} than {period.before}</p> : null}
-                  {moved ? <p className="mt-1 text-sm text-muted">Nothing was posted {period.text}, so the town shows the last active {period.label.toLowerCase()}.</p> : null}
-                </div>
-              </div>
-              <div className={cn('relative z-10 mt-4 min-w-0', area && 'order-last')}>
-                {area ? <AreaDetails key={area.key} area={area} count={counts[districts.indexOf(area)]} items={items} item={item} onSelect={setSelectedId} onClose={close} />
-                  : districts.length ? <AreaList districts={districts} counts={counts} areaCount={view.areaCount} onOpen={pick} />
-                    : loading ? <p className="text-sm text-muted">Building your town…</p>
-                      : <p className="text-sm text-muted">Your town is empty. It fills up as listings arrive from your <Link to="/messages" className="font-medium text-link underline underline-offset-2">WhatsApp groups</Link>.</p>}
-              </div>
-            </div>
-            <div className="relative mt-6 min-w-0 self-center lg:mt-0">
-              <Town districts={districts} counts={counts} cutoff={cutoff} type={type} openKey={area?.key} selectedId={item?.id} onPick={pick} />
-              {districts.length && !area ? <p className="mt-3 text-sm text-muted lg:absolute lg:-bottom-6 lg:left-0 lg:mt-0 lg:w-60">Each building is one listing. Within a type, taller means a higher price.</p> : null}
-            </div>
-          </div>
-
-          {districts.length ? (
-            <div className="relative z-10 mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-2xl border border-line bg-surface p-2 pr-3 shadow-sm">
-              <div className="flex min-w-0 flex-1 basis-80 items-center gap-3">
-                <button
-                  type="button"
-                  aria-label={playing ? 'Pause' : 'Watch the town fill up'}
-                  title={playing ? 'Pause' : 'Watch the town fill up'}
-                  onClick={() => { if (!playing && whole) setStep(0); setPlaying(!playing) }}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:bg-primary-hover active:scale-95"
-                >
-                  {playing ? <Pause className="size-5" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 size-5" fill="currentColor" aria-hidden="true" />}
-                </button>
-                <input
-                  type="range" min="0" max={steps} value={step} aria-label="Show the town as it was" aria-valuetext={whole && !moved ? 'Now' : moment}
-                  onChange={(event) => { setPlaying(false); setStep(Number(event.target.value)) }}
-                  className="town-range h-11 min-w-0 flex-1" style={{ '--done': `${(step / steps) * 100}%` }}
-                />
-                <span className="w-24 shrink-0 text-sm font-medium tabular-nums">{whole && !moved ? 'Now' : moment}</span>
-              </div>
-              <div role="group" aria-label="Highlight a type" className="flex flex-wrap gap-1">
-                {types.map(({ name, slot }) => (
-                  <button key={name} type="button" aria-pressed={type === slot} onClick={() => setType(type === slot ? null : slot)} className={cn('town-area flex h-10 items-center gap-2 rounded-full px-2 text-sm sm:px-3', type === slot ? 'bg-sunken font-medium text-ink' : 'text-muted')}>
-                    <span className="size-3 rounded-sm" style={{ background: SERIES[slot] }} aria-hidden="true" />{name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </section>
-      <div className="content-enter relative z-30 -mt-9 px-4 sm:px-6">{bar}</div>
+      {shown == null ? (loading ? <SkeletonBlock className="h-14 w-48" /> : null) : (
+        <p>
+          <span className="block text-6xl font-semibold leading-none tracking-tighter">{whole ? <AnimatedNumber value={shown} slow /> : <span className="tabular-nums">{n(shown)}</span>}{whole && !moved ? suffix : ''}</span>{' '}
+          <span className="mt-2 block text-base">new {shown === 1 ? 'property' : 'properties'} {whole ? span : `by ${moment}`}</span>
+        </p>
+      )}
+      {whole && !moved && delta ? <p className="mt-1 text-sm text-muted">{n(Math.abs(delta))} {delta > 0 ? 'more' : 'fewer'} than {period.before}</p> : null}
+      {moved && built ? <p className="mt-1 text-sm text-muted">Nothing was posted {period.text}, so the town shows the last active {period.label.toLowerCase()}.</p> : null}
     </>
+  )
+
+  let side = <AreaList districts={districts} counts={counts} areaCount={view.areaCount} onOpen={pick} />
+  if (area) side = <AreaDetails area={area} count={counts[index]} items={items} item={item} onSelect={setSelectedId} />
+  else if (!districts.length) {
+    side = loading ? <p role="status" className="text-sm text-muted">Building your town…</p>
+      : <p className="text-sm text-muted">Your town is empty. It fills up as listings arrive from your <Link to="/messages" className="font-medium text-link underline underline-offset-2">WhatsApp groups</Link>.</p>
+  }
+
+  const controls = districts.length ? (
+    <div className="town-side relative z-10 mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-2xl border border-line bg-surface p-2 pr-3 shadow-sm">
+      <div className="flex min-w-0 flex-1 basis-80 items-center gap-3">
+        <button
+          type="button"
+          aria-label={playing ? 'Pause' : 'Watch the town fill up'}
+          title={playing ? 'Pause' : 'Watch the town fill up'}
+          onClick={() => { if (!playing && whole) setStep(0); setPlaying(!playing) }}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:bg-primary-hover active:scale-95"
+        >
+          {playing ? <Pause className="size-5" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 size-5" fill="currentColor" aria-hidden="true" />}
+        </button>
+        <input
+          type="range" min="0" max={STEPS} value={step} aria-label="Show the town as it was" aria-valuetext={whole && !moved ? 'Now' : moment}
+          onChange={(event) => { setPlaying(false); setStep(Number(event.target.value)) }}
+          className="town-range h-11 min-w-0 flex-1" style={{ '--done': `${(step / STEPS) * 100}%` }}
+        />
+        <span className="w-24 shrink-0 text-sm font-medium tabular-nums">{whole && !moved ? 'Now' : moment}</span>
+      </div>
+      <div role="group" aria-label="Highlight a type" className="flex flex-wrap gap-1">
+        {types.map(({ name, slot }) => (
+          <button key={name} type="button" aria-pressed={type === slot} onClick={() => setType(type === slot ? null : slot)} className={cn('town-area flex h-10 items-center gap-2 rounded-full px-2 text-sm sm:px-3', type === slot ? 'bg-sunken font-medium text-ink' : 'text-muted')}>
+            <span className="size-3 rounded-sm" style={{ background: SERIES[slot] }} aria-hidden="true" />{name}
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : null
+
+  return (
+    <TownStage
+      label="Your market as a town" user={user} headline={headline} side={side} controls={controls} bar={bar}
+      town={<Town districts={districts} counts={counts} cutoff={cutoff} type={type} openKey={openKey} selectedId={item?.id} newestId={whole ? view.newestId : null} onPick={pick} />}
+      caption={districts.length ? 'Each building is one listing. Within a type, taller means a higher price. The light marks the newest.' : null}
+      open={area} backLabel="Back to all areas" onBack={close}
+      onStep={districts.length > 1 ? (by) => pick(districts[(index + by + districts.length) % districts.length].key) : null}
+    />
   )
 }
 

@@ -6,6 +6,8 @@ const PKT_MS = 5 * 36e5
 export const dayNumber = (ms) => Math.floor((ms + PKT_MS) / DAY_MS)
 
 const timeOfDay = (ms) => (ms + PKT_MS) % DAY_MS
+/** 13.5 is half past one in the afternoon in Pakistan. */
+export const hourOfDay = (ms) => timeOfDay(ms) / 36e5
 
 export const dayLabel = (day, options = { day: 'numeric', month: 'short' }) => (
   new Date(day * DAY_MS).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' })
@@ -99,8 +101,8 @@ export const marketView = (rows, from, days, now = Date.now()) => {
   const start = Math.min(end, Math.max(wanted, from))
   const inside = rows.filter((r) => dayNumber(r.time) >= start && dayNumber(r.time) <= end)
 
-  const series = Array.from({ length: end - start + 1 }, (_, i) => ({ day: start + i, count: 0, sale: 0, rent: 0 }))
-  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0, sale: 0, rent: 0 }))
+  const series = Array.from({ length: end - start + 1 }, (_, i) => ({ day: start + i, count: 0, sale: 0, rent: 0, types: [0, 0, 0, 0, 0] }))
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0, sale: 0, rent: 0, types: [0, 0, 0, 0, 0] }))
   const types = [...TYPES.map(([name]) => name), 'Other'].map((name, slot) => ({ name: name === 'Commercial' || name === 'Other' ? name : `${name}s`, slot, count: 0 }))
   const prices = PRICES.map(([name]) => ({ name, count: 0 }))
   const salePrices = []
@@ -110,6 +112,7 @@ export const marketView = (rows, from, days, now = Date.now()) => {
     const hour = hours[Math.floor(timeOfDay(row.time) / 36e5)]
     for (const slot of [day, hour]) {
       slot.count += 1
+      slot.types[typeSlot(row.type)] += 1
       if (isSale(row)) slot.sale += 1
       else if (row.purpose === 'RENT') slot.rent += 1
     }

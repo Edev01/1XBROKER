@@ -1,4 +1,6 @@
 import { cn } from '../../lib/cn'
+import Island from '../town/Island'
+import Sky from '../town/Sky'
 
 export const Card = ({ as: Tag = 'div', interactive = false, className, ...props }) => (
   <Tag
@@ -23,23 +25,27 @@ export const Badge = ({ tone = 'neutral', className, ...props }) => (
   <span className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium', TONES[tone], className)} {...props} />
 )
 
-/** Banner across the top of a page, the same one as on Search. `overlap` leaves room for content that floats over its edge. */
-export const PageHeader = ({ icon: Icon, title, description, back, badge, overlap = false }) => (
-  <div className={cn('on-navy relative bg-navy px-4 pt-10 text-center text-white dark:bg-transparent', overlap ? 'pb-20' : 'pb-10')}>
-    <div className="hero-backdrop pointer-events-none absolute inset-0 overflow-hidden dark:[mask-image:linear-gradient(#000_45%,transparent)]" aria-hidden="true" />
-    <div className="relative">
-      {back}
-      {Icon ? (
-        <span className="banner-icon mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl border border-white/15 bg-white/10" aria-hidden="true">
-          <Icon className="size-7 text-[#9cc7e9]" strokeWidth={1.75} />
-        </span>
-      ) : null}
-      <h1 className="banner-enter break-words text-2xl font-semibold tracking-tight sm:text-[2rem] sm:leading-10">{title}</h1>
-      {description ? <p style={{ '--step': 1 }} className="banner-enter mx-auto mt-2 max-w-xl break-words text-base text-slate-200">{description}</p> : null}
-      {badge ? <div style={{ '--step': 2 }} className="banner-enter mt-3">{badge}</div> : null}
+/**
+ * Banner across the top of a page: open sky with small neighbourhoods that carry the page's icon.
+ * `overlap` leaves room for content that floats over its edge.
+ */
+export const PageHeader = ({ icon, title, description, back, badge, overlap = false }) => {
+  const name = icon?.displayName || 'page'
+  return (
+    <div className={cn('town-stage relative overflow-hidden px-4 pt-5 text-center text-ink xl:flex xl:min-h-72 xl:flex-col xl:justify-center xl:pt-8', overlap ? 'pb-20' : 'pb-10')}>
+      <Sky />
+      <Island name={`${name} left`} icon={icon} signs={1} className="island island-left" />
+      <Island name={`${name} right`} icon={icon} signs={2} className="island island-right" />
+      <div className="relative mx-auto max-w-xl xl:max-w-md">
+        <Island name={name} icon={icon} size={3} signs={1} className="mx-auto mb-1 h-28 xl:hidden" />
+        {back}
+        <h1 className="banner-enter break-words text-2xl font-semibold tracking-tight sm:text-[2rem] sm:leading-10">{title}</h1>
+        {description ? <p style={{ '--step': 1 }} className="banner-enter mt-2 break-words text-base text-muted">{description}</p> : null}
+        {badge ? <div style={{ '--step': 2 }} className="banner-enter mt-3">{badge}</div> : null}
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 /** Rounded bar of controls that floats over the edge of the banner, like the search bar. */
 export const PageBar = ({ className, ...props }) => (

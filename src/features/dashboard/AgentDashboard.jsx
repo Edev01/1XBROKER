@@ -157,7 +157,7 @@ const AgentDashboard = ({ user, favourites, savedSearches, onRemoveSearch, whats
   return (
     <div>
       <TownHero
-        key={period.id} user={user} rows={rows} period={period} now={now}
+        key={period.id} user={user} rows={rows} complete={complete} period={period} now={now}
         total={count} suffix={capped ? '+' : ''} delta={posted.delta} loading={!finished || noRows}
         bar={<HeroSearch areas={trending?.areas} />}
       />

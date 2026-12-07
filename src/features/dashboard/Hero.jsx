@@ -1,31 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { cn } from '../../lib/cn'
 import { DURATION, EASE } from '../../lib/motion'
-import { greetingFor, longDate } from './greeting'
-
-/** Full-width night banner. `art` is drawn behind the text, `bar` floats over the lower edge. */
-export const Hero = ({ user, art, bar, tall = false, children }) => {
-  return (
-    <>
-      {/* "dark" keeps the banner's text and colours the same in light mode */}
-      <section aria-label="Welcome" className={cn('dark relative bg-navy text-ink', tall && 'sm:min-h-[27rem]')}>
-        <div className="hero-backdrop pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true" />
-        {art}
-        <div className={cn('relative mx-auto max-w-[1600px] px-5 pt-9 sm:px-8 sm:pb-20 lg:px-12', tall ? 'pb-40' : 'pb-20')}>
-          <p className="banner-enter text-sm text-brand-200">
-            {longDate()}
-          </p>
-          <h1 style={{ '--step': 1 }} className="banner-enter mt-1 text-2xl font-semibold tracking-tight sm:text-[2rem] sm:leading-10">
-            {greetingFor(user)}
-          </h1>
-          <div style={{ '--step': 2 }} className="banner-enter">{children}</div>
-        </div>
-      </section>
-      <div className="content-enter relative z-30 -mt-9 px-4 sm:px-6">{bar}</div>
-    </>
-  )
-}
 
 /** Example searches that take turns inside an empty field. Still with reduced motion or while `paused`. */
 export const RotatingHint = ({ examples, paused }) => {

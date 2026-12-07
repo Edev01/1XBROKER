@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, UserRound } from 'lucide-react'
 import { adminApi } from '../../../api'
 import ApiHitsRangeBar from '../../../components/ApiHitsRangeBar/ApiHitsRangeBar'
 import { Badge, Button, ConfirmDialog, Input, Notice, Page, PageHeader, Section, SkeletonBlock, StatStrip, Table, Tabs } from '../../../components/ui'
@@ -115,11 +115,12 @@ const AdminUserDetail = ({ userId, setToast, onBillingChanged }) => {
       header={(
         <PageHeader
           overlap
+          icon={UserRound}
           title={detail ? name : 'User details'}
           description={user.email}
           badge={detail ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
           back={(
-            <Link to="/admin/users" className="mb-4 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-[#9cc7e9] hover:underline">
+            <Link to="/admin/users" className="mb-4 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-link hover:underline">
               <ArrowLeft className="size-4" aria-hidden="true" /> All users
             </Link>
           )}

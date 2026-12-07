@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, MapPin } from 'lucide-react'
 import { API_ENDPOINTS, isWhatsAppConnected } from '../../api'
 import { Button, Input, PasswordInput } from '../../components/ui'
 import logo from '../../assets/datalou-logo.png'
+import Island from '../../components/town/Island'
+import Sky from '../../components/town/Sky'
 
 const isTrueFlag = (value) => value === true || value === 1 || value === '1' || value === 'true'
 
@@ -90,12 +92,15 @@ const SignIn = ({ onSignIn }) => {
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink lg:flex-row">
-      <div className="brand-bands flex items-center px-6 py-10 lg:w-1/2 lg:px-16 xl:px-24">
-        <div className="max-w-md text-white">
-          <img src={logo} alt="Datalou" width="640" height="127" className="h-9 w-auto lg:h-14" />
-          <p className="mt-8 hidden text-2xl font-medium leading-snug lg:block">
+      {/* Always night here, because the logo is white */}
+      <div className="dark bg-navy lg:w-1/2">
+        <div className="town-stage relative flex h-full flex-col justify-center overflow-hidden px-6 py-8 text-ink lg:px-16 xl:px-24">
+          <Sky />
+          <img src={logo} alt="Datalou" width="640" height="127" className="relative h-9 w-auto self-start lg:h-12" />
+          <p className="relative mt-6 hidden max-w-md text-2xl font-medium leading-snug lg:block">
             Every listing from your WhatsApp groups, in one place you can search.
           </p>
+          <Island name="welcome home" icon={MapPin} size={6} signs={3} className="relative mx-auto mt-4 hidden w-full max-w-xl lg:block" />
         </div>
       </div>
 

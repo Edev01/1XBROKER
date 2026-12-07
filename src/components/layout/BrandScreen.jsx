@@ -1,11 +1,17 @@
 import logo from '../../assets/datalou-logo.png'
+import Island from '../town/Island'
+import Sky from '../town/Sky'
 
 /** Full-page navy screen with the logo. Used while loading and for setup problems. */
 const BrandScreen = ({ title, children }) => (
-  <div className="brand-bands flex min-h-dvh flex-col items-center justify-center px-6 text-center text-white">
-    <img src={logo} alt="Datalou" width="640" height="127" className="h-12 w-auto" />
-    {title ? <h1 className="mt-8 text-xl font-semibold">{title}</h1> : null}
-    {children ? <div className="mt-2 max-w-md text-sm leading-6 text-slate-300">{children}</div> : null}
+  <div className="dark bg-navy">
+    <div className="town-stage relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center text-white">
+      <Sky />
+      <Island name="welcome home" className="w-72" />
+      <img src={logo} alt="Datalou" width="640" height="127" className="relative mt-4 h-10 w-auto" />
+      {title ? <h1 className="relative mt-8 text-xl font-semibold">{title}</h1> : null}
+      {children ? <div className="relative mt-2 max-w-md text-sm leading-6 text-slate-300">{children}</div> : null}
+    </div>
   </div>
 )
 

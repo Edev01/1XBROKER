@@ -1,10 +1,9 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BadgeCheck, Building2, ChartNoAxesColumn, ChevronRight, Inbox, LifeBuoy, MessagesSquare, Search, Sparkles, UserPlus, Users, WalletCards } from 'lucide-react'
 import { COMPLAINT_STATUSES } from '../../../api'
-import { AnimatedNumber, Badge, EmptyState, Notice, SkeletonBlock } from '../../../components/ui'
-import CityNight from '../../../features/dashboard/CityNight'
-import { Hero, HERO_BAR, HERO_BUTTON, HERO_FIELD } from '../../../features/dashboard/Hero'
+import { Badge, EmptyState, Notice, SkeletonBlock } from '../../../components/ui'
+import { HERO_BAR, HERO_BUTTON, HERO_FIELD } from '../../../features/dashboard/Hero'
 import { Panel, PanelLink, QuickActions, StatusDot } from '../../../features/dashboard/Panel'
 import PeriodSwitch from '../../../features/dashboard/PeriodSwitch'
 import { StatCard } from '../../../features/dashboard/StatCard'
@@ -12,6 +11,7 @@ import { periodCount } from '../../../features/dashboard/feedStats'
 import { usePeriod } from '../../../features/dashboard/usePeriod'
 import { postedLabel } from '../../../utils/propertyFormat'
 import { getAdminDaysLeft } from '../../../utils/subscription'
+import AdminTown from './AdminTown'
 import NewUsersChart from './NewUsersChart'
 import { monthlyRows, usePeriodUsage } from './usageSeries'
 import { billingBadge, daysLeftText, formatCount, formatDate } from './userFormat'
@@ -32,11 +32,12 @@ const countDates = (values, days) => {
 
 /** Agents per billing status. The slot keeps each status in its own colour. */
 const plansOf = (agents) => {
-  const plans = ['Paid', 'Free access', 'Unpaid', 'Past due', 'Cancelled or other'].map((name, slot) => ({ name, slot, count: 0 }))
+  const plans = ['Paid', 'Free access', 'Unpaid', 'Past due', 'Cancelled or other'].map((name, slot) => ({ name, slot, count: 0, agents: [] }))
   agents.forEach((agent) => {
     const { label } = billingBadge(agent)
     const plan = plans.find(({ name }) => name === label) || plans[4]
     plan.count += 1
+    plan.agents.push(agent)
   })
   return plans.filter((plan) => plan.count)
 }
@@ -152,7 +153,8 @@ const AdminOverview = ({ user, users, usage, complaints, loading, checkedAt, ref
   const { days } = period
   const requests = usePeriodUsage(days)
 
-  const agents = users.filter((u) => u.role !== 'admin')
+  const agents = useMemo(() => users.filter((u) => u.role !== 'admin'), [users])
+  const plans = useMemo(() => plansOf(agents), [agents])
   const statusCount = (...names) => agents.filter((u) => names.includes(String(u.billingStatus).toLowerCase())).length
   const total = (key) => users.reduce((sum, u) => sum + u[key], 0)
   const due = needsPayment(agents)
@@ -175,17 +177,7 @@ const AdminOverview = ({ user, users, usage, complaints, loading, checkedAt, ref
 
   return (
     <div>
-      <Hero user={user} tall art={<CityNight count={hits || 0} period={period.id} unit={['an AI request', 'AI requests']} />} bar={<UserSearch />}>
-        <div className="mt-5 min-h-32" aria-live="polite">
-          {hits == null ? null : (
-            <p className="flex flex-wrap items-end gap-x-4 gap-y-1">
-              <span className="hero-number text-7xl font-semibold tracking-tighter sm:text-8xl"><AnimatedNumber value={hits} slow /></span>{' '}
-              <span className="max-w-40 pb-1.5 text-lg leading-6">AI request{hits === 1 ? '' : 's'} {period.text}</span>
-            </p>
-          )}
-          {loading ? null : <p className="mt-3 text-sm text-brand-200">{followUp}</p>}
-        </div>
-      </Hero>
+      <AdminTown user={user} plans={plans} hits={requests === undefined ? undefined : hits} period={period} followUp={followUp} loading={loading} bar={<UserSearch />} />
 
       <div className="content-enter mx-auto w-full max-w-[1600px] space-y-4 px-4 pb-6 pt-8 sm:space-y-6 sm:px-6 lg:px-8 lg:pb-8">
         <div className="pointer-events-none sticky top-3 z-20 flex justify-center"><PeriodSwitch period={period} onChange={setPeriod} /></div>
@@ -225,7 +217,7 @@ const AdminOverview = ({ user, users, usage, complaints, loading, checkedAt, ref
           <StatCard compact order={4} to="/admin/users" icon={Building2} label="Listings found" loading={loading} value={found} note={`From ${formatCount(total('monitoredChats'))} monitored chats`} />
         </section>
 
-        <div className="reveal">{drawn(<AgentPanels plans={plansOf(agents)} topAgents={topAgents} pipeline={pipeline} />, !loading)}</div>
+        <div className="reveal">{drawn(<AgentPanels plans={plans} topAgents={topAgents} pipeline={pipeline} />, !loading)}</div>
 
         <div className="reveal grid gap-4 sm:gap-6 lg:grid-cols-2">
           <div className="min-w-0">{drawn(<RequestsGraph rows={monthlyRows(usage)} description="All agents, per month" />, usage !== undefined)}</div>

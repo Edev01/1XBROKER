@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { BellOff, BellRing, Eraser, ListChecks, MessagesSquare, Pin, PinOff, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import Island from '../../components/town/Island'
+import Sky from '../../components/town/Sky'
 import { cn } from '../../lib/cn'
 import { contactLabel } from '../../lib/contact'
 import { ActionMenu, Badge, Button, Checkbox, EmptyState, IconButton, MenuPanel, Notice, SkeletonBlock, Tabs, pointOf } from '../../components/ui'
@@ -97,9 +99,9 @@ const ChatList = ({ inbox, className }) => {
 
   return (
     <section aria-label="Chats" className={cn('min-h-0 flex-col border-r border-line bg-surface', className)}>
-      {/* "dark" keeps the text light on navy in both themes */}
-      <div className="dark relative shrink-0 bg-navy p-4 pb-9 text-ink">
-        <div className="hero-backdrop pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true" />
+      <div className="town-stage relative shrink-0 overflow-hidden p-4 pb-9 text-ink">
+        <Sky />
+        <Island name="chats" icon={MessagesSquare} size={3} signs={1} className="absolute -top-2 right-14 h-20" />
         <div className="relative">
           <div className="flex items-start justify-between gap-2">
             <div>
