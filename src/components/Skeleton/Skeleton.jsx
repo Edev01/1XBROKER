@@ -7,7 +7,7 @@ export const Skeleton = ({
  height,
  animation = 'shimmer',
 }) => {
- const baseStyles = 'bg-slate-200 dark:bg-slate-700'
+ const baseStyles = 'bg-sunken dark:bg-slate-700'
  
  const variantStyles = {
  text: 'rounded',
@@ -83,7 +83,7 @@ export const TableSkeleton = ({ rows = 5 }) => (
  className="bg-ps-surface/80 backdrop-blur-sm rounded-2xl border border-ps-subtle shadow-sm overflow-hidden"
  >
  {/* Header */}
- <div className="flex items-center gap-4 px-6 py-4 border-b border-slate-100 dark:border-slate-700">
+ <div className="flex items-center gap-4 px-6 py-4 border-b border-line dark:border-slate-700">
  {[...Array(4)].map((_, i) => (
  <Skeleton key={i} variant="text" width={`${20 + Math.random() * 15}%`} height={14} />
  ))}
@@ -146,7 +146,7 @@ export const CardSkeleton = () => (
  <motion.div
  initial={{ opacity: 0, y: 10 }}
  animate={{ opacity: 1, y: 0 }}
- className="bg-ps-surface rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4"
+ className="bg-ps-surface rounded-2xl border border-line p-5 shadow-sm space-y-4"
  >
  {/* Top Badges */}
  <div className="flex gap-2">
@@ -172,7 +172,7 @@ export const CardSkeleton = () => (
  <Skeleton variant="text" width="90%" height={12} />
  </div>
  {/* Footer */}
- <div className="pt-3 border-t border-slate-100 flex justify-between items-center">
+ <div className="pt-3 border-t border-line flex justify-between items-center">
  <div className="space-y-1">
  <Skeleton variant="text" width={100} height={10} />
  <Skeleton variant="text" width={80} height={10} />

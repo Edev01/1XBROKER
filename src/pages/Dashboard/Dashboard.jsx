@@ -1,40 +1,11 @@
-import { useNavigate } from 'react-router-dom'
 import AdminDashboard from './AdminDashboard/AdminDashboard'
 import UserDashboard from './UserDashboard/UserDashboard'
 
-const Dashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setTheme }) => {
- const navigate = useNavigate()
-
- const handleSignOut = () => {
- onSignOut()
- navigate('/signin')
- }
-
- // Role check: admin role
- const isAdmin = user?.role === 'admin'
-
- if (isAdmin) {
- return (
- <AdminDashboard 
- user={user} 
- onSignOut={handleSignOut} 
- setToast={setToast} 
- theme={theme} 
- setTheme={setTheme} 
- />
- )
- }
-
- return (
- <UserDashboard 
- user={user} 
- onUserUpdate={onUserUpdate}
- onSignOut={handleSignOut} 
- setToast={setToast} 
- theme={theme} 
- setTheme={setTheme} 
- />
- )
-}
+/** Admins and agents get separate apps. Each redirects addresses it doesn't own to its home page. */
+const Dashboard = ({ onUserUpdate, ...props }) => (
+  props.user?.role === 'admin'
+    ? <AdminDashboard {...props} />
+    : <UserDashboard {...props} onUserUpdate={onUserUpdate} />
+)
 
 export default Dashboard

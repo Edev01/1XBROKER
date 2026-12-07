@@ -1,669 +1,366 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
-import AppBar from '../../../components/AppBar/AppBar'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { CreditCard, Flag, Heart, KeyRound, LifeBuoy, MessagesSquare, QrCode, Search } from 'lucide-react'
+import AppShell from '../../../components/layout/AppShell'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../../components/PropertyFilters/PropertyFilters'
 import QRConnect from '../../../components/QRConnect/QRConnect'
-import ScrapedChats from '../../../components/ScrapedChats/ScrapedChats'
+import MessagesPage from '../../../features/messages/MessagesPage'
+import HomeHeader from '../../../features/home/HomeHeader'
+import { useHomeStats } from '../../../features/home/useHomeStats'
 import ResetPassword from '../../../components/ResetPassword/ResetPassword'
 import Complaints from '../../../components/Complaints/Complaints'
 import FavoritesPage from '../../../components/Favorites/FavoritesPage'
+import { Button, Modal, PageHeader } from '../../../components/ui'
 import Results from '../../Results/Results'
-import { qrApi, scrapedChatsApi, isWhatsAppConnected, billingApi } from '../../../api'
+import { billingApi, isWhatsAppConnected, qrApi, scrapedChatsApi } from '../../../api'
+import { useBillingSync } from '../../../hooks/useBillingSync'
 import { getSubscriptionInfo } from '../../../utils/subscription'
 
-const ExpiredSubscriptionOverlay = ({ user, subInfo, setToast }) => {
- const [paying, setPaying] = useState(false)
- const pay = async () => {
-  setPaying(true)
-  try {
-   const payload = await billingApi.checkout()
-   const url = payload?.data?.url || payload?.url
-   if (!url) throw new Error(payload?.message || 'Checkout is not ready yet')
-   window.location.href = url
-  } catch (err) {
-   setToast?.({ type: 'error', message: err.message || 'Could not start payment' })
-   setPaying(false)
-  }
- }
- return (
- <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
- <div className="w-20 h-20 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 flex items-center justify-center mb-6 shadow-inner text-rose-500">
- <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
- </svg>
- </div>
-
- <h2 className="font-display mb-2 text-2xl font-semibold text-slate-900 dark:text-slate-100">
- Payment required
- </h2>
-
- <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mb-6 leading-relaxed">
- Your PropSync account is signed in, but search, WhatsApp, and chats stay locked until you subscribe for this month
- {subInfo.endDateStr ? <> (grace ended {subInfo.endDateStr})</> : null}.
- Monthly plan is <strong className="text-slate-700 dark:text-slate-200">PKR 7,000</strong>.
- </p>
-
- <div className="bg-ps-surface border border-slate-200 dark:border-slate-700 rounded-2xl p-5 max-w-sm w-full mb-6 text-left space-y-2.5 text-xs shadow-sm">
- <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
- <span>Account User:</span>
- <span className="font-bold text-slate-800 dark:text-slate-200">{user?.fullName || user?.name || user?.email}</span>
- </div>
- <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
- <span>Plan Name:</span>
- <span className="font-bold text-slate-800 dark:text-slate-200">PKR 7,000 / month</span>
- </div>
- <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
- <span>Access Status:</span>
- <span className="font-bold text-rose-500 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-900/50">{subInfo.status || 'Unpaid'}</span>
- </div>
- </div>
-
- <button
- onClick={pay}
- disabled={paying}
- className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-xs hover:shadow-lg hover:shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer shadow-md flex items-center gap-2 disabled:opacity-60"
- >
- {paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}
- </button>
- </div>
- )
+const PAGES = {
+  '/search': 'Search',
+  '/favourites': 'Favourites',
+  '/flagged': 'Flagged prices',
+  '/whatsapp': 'WhatsApp',
+  '/messages': 'Messages',
+  '/support': 'Support',
+  '/account/password': 'Change password',
 }
 
-/** App bar mega-menus. */
-const USER_APP_MENUS = [
- {
- id: 'searchMenu',
- label: 'Search',
- children: [
- { id: 'search', label: 'Search Properties' },
- { id: 'saved', label: 'Favorites' },
- { id: 'flaggedPrices', label: 'Flagged Prices' },
- ],
- },
- {
- id: 'whatsappMenu',
- label: 'WhatsApp',
- children: [
- { id: 'connect', label: 'WhatsApp Connect' },
- { id: 'scrapedChats', label: 'Scraped Chats' },
- ],
- },
- {
- id: 'moreMenu',
- label: 'More',
- children: [
- { id: 'complaints', label: 'Complaints' },
- { id: 'resetPassword', label: 'Reset Password' },
- ],
- },
-]
+const SUB_PROMPT_KEY = 'datalou_sub_prompt_dismissed'
+const FLAGGED_FILTERS = { ...DEFAULT_FILTERS, priceFlagged: true, status: 'ALL', sortBy: 'Newest First' }
+
+const withDefaults = (filters) => ({
+  ...DEFAULT_FILTERS,
+  ...filters,
+  status: filters?.status || 'ALL',
+  sortBy: filters?.sortBy || 'Newest First',
+})
+
+const readSavedFilters = () => {
+  try {
+    const merged = { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('property_search_filters') || '{}') }
+    // Migrate old "All" area unit → Sq. Ft. (area range needs a concrete unit)
+    if (!merged.areaUnit || merged.areaUnit === 'All') merged.areaUnit = 'Sq. Ft.'
+    return merged
+  } catch {
+    return DEFAULT_FILTERS
+  }
+}
+
+const wasPromptDismissed = () => {
+  try {
+    return sessionStorage.getItem(SUB_PROMPT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 const isFirstLoginUser = (user) => (
- user?.is_first_login === true ||
- user?.is_first_login === 1 ||
- user?.is_first_login === '1' ||
- user?.is_first_login === 'true' ||
- user?.isFirstLogin === true
+  user?.isFirstLogin === true || [true, 1, '1', 'true'].includes(user?.is_first_login)
 )
 
-const FirstLoginPasswordModal = ({ onChangePassword, onDismiss }) => (
- <div
- className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
- role="dialog"
- aria-modal="true"
- aria-labelledby="first-login-title"
- aria-describedby="first-login-description"
- >
- <div className="w-full max-w-md rounded-2xl border border-ps bg-ps-surface p-6 shadow-2xl dark:border-slate-700 sm:p-7">
- <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
- <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 11-4 0 2 2 0 014 0zm4 2a7 7 0 11-13.95 1M15 14l2 2 4-4" />
- </svg>
- </div>
+const days = (count) => `${count} day${count === 1 ? '' : 's'}`
 
- <h2 id="first-login-title" className="font-display text-xl font-semibold text-slate-900 dark:text-white">
- Change Your Temporary Password
- </h2>
- <p id="first-login-description" className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
- This is your first login. For account security, open Reset Password, enter your current password, and set a new password.
- </p>
-
- <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
- <button
- type="button"
- onClick={onDismiss}
- className="px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
- >
- Remind Me Later
- </button>
- <button
- type="button"
- onClick={onChangePassword}
- className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-600"
- >
- <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
- </svg>
- Change Password
- </button>
- </div>
- </div>
- </div>
+const PaymentRequired = ({ user, subInfo, paying, onPay }) => (
+  <div className="page-enter mx-auto flex max-w-lg flex-col items-start px-6 py-16">
+    <CreditCard className="size-8 text-link" strokeWidth={1.5} aria-hidden="true" />
+    <h1 className="mt-4 text-2xl font-semibold">Payment required</h1>
+    <p className="mt-2 text-sm leading-6 text-muted">
+      Search, WhatsApp and messages are locked until you pay for this month
+      {subInfo.endDateStr ? ` (your grace period ended ${subInfo.endDateStr})` : ''}.
+    </p>
+    <dl className="mt-6 w-full divide-y divide-line rounded-2xl border border-line bg-surface text-sm">
+      {[
+        ['Account', user?.fullName || user?.name || user?.email],
+        ['Plan', 'PKR 7,000 per month'],
+        ['Status', String(subInfo.status || 'unpaid').replace('_', ' ')],
+      ].map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-4 px-4 py-3">
+          <dt className="text-muted">{label}</dt>
+          <dd className="text-right font-medium first-letter:uppercase">{value}</dd>
+        </div>
+      ))}
+    </dl>
+    <Button size="lg" className="mt-6" loading={paying} onClick={onPay}>
+      {paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}
+    </Button>
+  </div>
 )
 
+const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggleTheme }) => {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const path = location.pathname.replace(/(.)\/+$/, '$1')
+  const pageTitle = PAGES[path]
+  const onSearch = path === '/search'
 
-const SubscriptionDueModal = ({ subInfo, paying, onPay, onDismiss }) => (
- <div
- className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
- role="dialog"
- aria-modal="true"
- aria-labelledby="subscription-due-title"
- aria-describedby="subscription-due-description"
- >
- <div className="w-full max-w-md rounded-2xl border border-ps bg-ps-surface p-6 shadow-2xl dark:border-slate-700 sm:p-7">
- <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
- <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
- </svg>
- </div>
+  const [showFirstLoginPrompt, setShowFirstLoginPrompt] = useState(() => isFirstLoginUser(user))
+  const [whatsappConnected, setWhatsappConnected] = useState(user?.whatsappConnected ?? null)
+  const [showWhatsappModal, setShowWhatsappModal] = useState(false)
+  const [subPromptDismissed, setSubPromptDismissed] = useState(wasPromptDismissed)
+  const [filters, setFilters] = useState(readSavedFilters)
+  // Kept while visiting other pages, so Back returns to the same results
+  const [committedFilters, setCommittedFilters] = useState(null)
+  const searchScrollRef = useRef(null)
+  const [paying, setPaying] = useState(false)
+  const [favouriteCount, setFavouriteCount] = useState(null)
+  const mainRef = useRef(null)
 
- <h2 id="subscription-due-title" className="font-display text-xl font-semibold text-slate-900 dark:text-white">
- Monthly subscription due
- </h2>
- <p id="subscription-due-description" className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
- Your monthly PropSync plan (<strong className="font-bold text-slate-800 dark:text-slate-100">PKR 7,000</strong>) needs renewal.
- {subInfo.daysLeft > 0 ? (
- <> You have <strong className="font-bold text-amber-700 dark:text-amber-300">{subInfo.daysLeft} grace day{subInfo.daysLeft === 1 ? '' : 's'} left</strong> before the portal locks — recharge to keep using the system.</>
- ) : (
- <> Recharge now to keep using search, WhatsApp, and chats.</>
- )}
- </p>
+  const subInfo = getSubscriptionInfo(user)
+  const locked = subInfo.isExpired
 
- <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
- <button
- type="button"
- onClick={onDismiss}
- className="px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
- >
- Remind Me Later
- </button>
- <button
- type="button"
- onClick={onPay}
- disabled={paying}
- className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-60"
- >
- {paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}
- </button>
- </div>
- </div>
- </div>
-)
+  // Home figures load on the first visit to Search, not on every page
+  const [visitedSearch, setVisitedSearch] = useState(onSearch)
+  if (onSearch && !visitedSearch) setVisitedSearch(true)
+  const homeStats = useHomeStats(visitedSearch && !locked)
 
-const WhatsAppRequiredModal = ({ onConnect, onDismiss }) => (
- <div
- className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
- role="dialog"
- aria-modal="true"
- aria-labelledby="whatsapp-required-title"
- aria-describedby="whatsapp-required-description"
- >
- <div className="w-full max-w-md rounded-2xl border border-ps bg-ps-surface p-6 shadow-2xl dark:border-slate-700 sm:p-7">
- <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
- <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
- <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
- </svg>
- </div>
+  useBillingSync({ onUserUpdate, setToast })
 
- <h2 id="whatsapp-required-title" className="font-display text-xl font-semibold text-slate-900 dark:text-white">
- Scan QR Code to Search Properties
- </h2>
- <p id="whatsapp-required-description" className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
- Your WhatsApp is not connected. Link your WhatsApp account by scanning the QR code to start searching property listings from scraped chats.
- </p>
-
- <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
- <button
- type="button"
- onClick={onDismiss}
- className="px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
- >
- Later
- </button>
- <button
- type="button"
- onClick={onConnect}
- className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-600"
- >
- <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
- </svg>
- Scan QR Code
- </button>
- </div>
- </div>
- </div>
-)
-
-const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, setTheme }) => {
- const location = useLocation()
- const [activeTab, setActiveTab] = useState(() => {
- return localStorage.getItem('user_active_tab') || 'scrapedChats'
- })
- const [searchAdvancedOpen, setSearchAdvancedOpen] = useState(false)
- const handleSearchAdvancedChange = useCallback((open) => {
-  setSearchAdvancedOpen(Boolean(open))
- }, [])
- const [showFirstLoginPrompt, setShowFirstLoginPrompt] = useState(() => isFirstLoginUser(user))
- const [whatsappConnected, setWhatsappConnected] = useState(user?.whatsappConnected ?? null)
- const [showWhatsappModal, setShowWhatsappModal] = useState(false)
- const [showSubscriptionPrompt, setShowSubscriptionPrompt] = useState(() => {
-  try {
-   return sessionStorage.getItem('propsync_sub_prompt_dismissed') !== '1'
-  } catch {
-   return true
-  }
- })
- const [filters, setFilters] = useState(() => {
- const saved = localStorage.getItem('property_search_filters')
- if (saved) {
- try {
- const parsed = JSON.parse(saved)
- const merged = { ...DEFAULT_FILTERS, ...parsed }
- // Migrate old "All" area unit → Sq. Ft. (area range needs a concrete unit)
- if (!merged.areaUnit || merged.areaUnit === 'All') merged.areaUnit = 'Sq. Ft.'
- return merged
- } catch {
- return DEFAULT_FILTERS
- }
- }
- return DEFAULT_FILTERS
- })
- // Keep filters + results on the same dashboard search screen
- const [committedFilters, setCommittedFilters] = useState(null)
- const hasSearchResults = Boolean(committedFilters)
- const searchScrollRef = useRef(null)
-
- const subInfo = getSubscriptionInfo(user)
- const [paying, setPaying] = useState(false)
- const startPay = async () => {
-  setPaying(true)
-  try {
-   const payload = await billingApi.checkout()
-   const url = payload?.data?.url || payload?.url
-   if (!url) throw new Error(payload?.message || 'Checkout is not ready yet')
-   window.location.href = url
-  } catch (err) {
-   setToast?.({ type: 'error', message: err.message || 'Could not start payment' })
-   setPaying(false)
-  }
- }
-
- useEffect(() => {
- localStorage.setItem('user_active_tab', activeTab)
- if (activeTab !== 'search') {
-  setSearchAdvancedOpen(false)
-  // Keep committedFilters so Search ↔ Favorites stay synced (status / heart).
- }
- }, [activeTab])
-
- useEffect(() => {
- localStorage.setItem('property_search_filters', JSON.stringify(filters))
- }, [filters])
-
- // Deep-link from old /results route → stay on dashboard search with results
- useEffect(() => {
-  const incoming = location.state?.filters
-  if (!incoming || typeof incoming !== 'object') return
-  const normalized = {
-   ...DEFAULT_FILTERS,
-   ...incoming,
-   status: incoming?.status || 'ALL',
-   sortBy: incoming?.sortBy || 'Newest First',
-  }
-  setFilters(normalized)
-  setCommittedFilters(normalized)
-  setActiveTab('search')
- }, [location.state])
-
- useEffect(() => {
- if (isFirstLoginUser(user)) {
- setShowFirstLoginPrompt(true)
- }
- }, [user])
-
- useEffect(() => {
-  let cancelled = false
-  const applyBilling = (billing) => {
-   if (!billing || cancelled) return
-   onUserUpdate?.((current) => {
-    if (!current) return current
-    // Don't let a stale unpaid /me response overwrite a fresher unlocked state
-    // (common race right after Safepay return + webhook).
-    const prev = current.billing
-    if (
-     prev
-     && (prev.allowed === true || String(prev.status || '').toLowerCase() === 'active')
-     && billing.allowed === false
-     && String(billing.status || '').toLowerCase() !== 'canceled'
-    ) {
-     return current
-    }
-    return { ...current, billing }
-   })
-  }
-  const onEvent = (event) => applyBilling(event.detail)
-  window.addEventListener('propsync-billing', onEvent)
-
-  const params = new URLSearchParams(location.search || '')
-  const billingFlag = String(params.get('billing') || '').toLowerCase()
-  const fromCheckout =
-   billingFlag === 'success'
-   || params.has('tracker')
-   || params.has('token')
-
-  const syncBilling = async () => {
-   if (fromCheckout && billingFlag !== 'cancel') {
+  const startPay = async () => {
+    setPaying(true)
     try {
-     const confirmed = await billingApi.confirm({
-      tracker: params.get('tracker') || params.get('token') || '',
-      reference: params.get('order_id') || params.get('reference') || '',
-     })
-     applyBilling(confirmed?.data || confirmed)
-    } catch (_) {
-     // Webhook may already have marked paid — fall through to polling /me.
+      const payload = await billingApi.checkout()
+      const url = payload?.data?.url || payload?.url
+      if (!url) throw new Error(payload?.message || 'Checkout is not ready yet')
+      window.location.href = url
+    } catch (err) {
+      setToast?.({ type: 'error', message: err.message || 'Could not start payment' })
+      setPaying(false)
     }
-
-    let unlocked = false
-    for (let i = 0; i < 8 && !cancelled; i += 1) {
-     try {
-      const me = await billingApi.me()
-      const billing = me?.data || me
-      applyBilling(billing)
-      if (
-       billing?.allowed === true
-       || String(billing?.status || '').toLowerCase() === 'active'
-       || billing?.paywall === false
-      ) {
-       unlocked = true
-       break
-      }
-     } catch (_) { /* retry */ }
-     await new Promise((r) => setTimeout(r, 900))
-    }
-
-    if (!cancelled && unlocked) {
-     setToast?.({ type: 'success', message: 'Payment received. Portal unlocked.' })
-    }
-
-    if (!cancelled && typeof window !== 'undefined' && window.history?.replaceState) {
-     try {
-      const url = new URL(window.location.href)
-      ;['billing', 'tracker', 'token', 'reference', 'order_id'].forEach((k) => url.searchParams.delete(k))
-      const qs = url.searchParams.toString()
-      window.history.replaceState({}, '', `${url.pathname}${qs ? `?${qs}` : ''}${url.hash || ''}`)
-     } catch (_) { /* ignore */ }
-    }
-    return
-   }
-
-   try {
-    const me = await billingApi.me()
-    applyBilling(me?.data || me)
-   } catch (_) { /* ignore */ }
   }
 
-  syncBilling()
-  return () => {
-   cancelled = true
-   window.removeEventListener('propsync-billing', onEvent)
+  useEffect(() => {
+    document.title = pageTitle ? `${pageTitle} | Datalou` : 'Datalou'
+  }, [pageTitle])
+
+  // Each page starts at the top
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0)
+  }, [path])
+
+  useEffect(() => {
+    localStorage.setItem('property_search_filters', JSON.stringify(filters))
+  }, [filters])
+
+  // The old /results address can carry filters in its history state
+  useEffect(() => {
+    const incoming = location.state?.filters
+    if (!incoming || typeof incoming !== 'object') return
+    const normalized = withDefaults(incoming)
+    setFilters(normalized)
+    setCommittedFilters(normalized)
+  }, [location.state])
+
+  useEffect(() => {
+    if (!user?.id || locked) return
+    qrApi.warmQrSession({ userId: user.id, force: false })
+    scrapedChatsApi.prefetchMonitoredChats({ userId: user.id, force: false })
+    scrapedChatsApi.prefetchAllChats({ userId: user.id, force: false })
+  }, [user?.id, locked])
+
+  useEffect(() => {
+    if (!user?.id || locked) return undefined
+    let active = true
+    qrApi.getPrefetchedConnectionStatus(user.id)
+      .then((response) => {
+        if (!active) return
+        const connected = isWhatsAppConnected(response)
+        setWhatsappConnected(connected)
+        onUserUpdate?.((current) => (current ? { ...current, whatsappConnected: connected } : current))
+      })
+      .catch(() => {
+        if (active) setWhatsappConnected(false)
+      })
+    return () => { active = false }
+  }, [user?.id, locked, onUserUpdate])
+
+  useEffect(() => {
+    if (whatsappConnected) setShowWhatsappModal(false)
+    else if (whatsappConnected === false && onSearch && !locked) setShowWhatsappModal(true)
+  }, [onSearch, whatsappConnected, locked])
+
+  const handlePasswordChanged = () => {
+    setShowFirstLoginPrompt(false)
+    onUserUpdate?.((current) => (current ? { ...current, is_first_login: false, isFirstLogin: false } : current))
   }
- }, [onUserUpdate, location.search, setToast])
 
- useEffect(() => {
- if (!user?.id || user?.role === 'admin' || subInfo.isExpired) return
-
- qrApi.warmQrSession({ userId: user.id, force: false })
- scrapedChatsApi.prefetchMonitoredChats({ userId: user.id, force: false })
- scrapedChatsApi.prefetchAllChats({ userId: user.id, force: false })
- }, [user?.id, user?.role, subInfo.isExpired])
-
- useEffect(() => {
- if (!user?.id || user?.role === 'admin' || subInfo.isExpired) return
-
- let active = true
-
- const resolveConnection = async () => {
- try {
- const response = await qrApi.getPrefetchedConnectionStatus(user.id)
- if (!active) return
- const connected = isWhatsAppConnected(response)
- setWhatsappConnected(connected)
- onUserUpdate?.((currentUser) => currentUser ? { ...currentUser, whatsappConnected: connected } : currentUser)
- } catch {
- if (!active) return
- setWhatsappConnected(false)
- }
- }
-
- resolveConnection()
-
- return () => {
- active = false
- }
- }, [user?.id, user?.role, subInfo.isExpired, onUserUpdate])
-
- useEffect(() => {
- if (whatsappConnected === false && activeTab === 'search' && !subInfo.isExpired) {
- setShowWhatsappModal(true)
- }
-
- if (whatsappConnected) {
- setShowWhatsappModal(false)
- }
- }, [activeTab, whatsappConnected, subInfo.isExpired])
-
- const openWhatsappConnect = () => {
- setActiveTab('connect')
- setShowWhatsappModal(false)
- }
-
- const openPasswordReset = () => {
- setActiveTab('resetPassword')
- setShowFirstLoginPrompt(false)
- }
-
- const handlePasswordChanged = () => {
- setShowFirstLoginPrompt(false)
- onUserUpdate?.((currentUser) => currentUser ? {
- ...currentUser,
- is_first_login: false,
- isFirstLogin: false
- } : currentUser)
- }
-
- const handleSearch = (appliedFilters) => {
- const normalized = {
- ...DEFAULT_FILTERS,
- ...appliedFilters,
- status: appliedFilters?.status || 'ALL',
- sortBy: appliedFilters?.sortBy || 'Newest First',
- }
- setFilters(normalized)
- setCommittedFilters(normalized)
- try {
-  localStorage.setItem('property_search_filters', JSON.stringify(normalized))
- } catch (_) {}
- }
-
- const clearSearchResults = useCallback(() => {
-  setCommittedFilters(null)
- }, [])
-
- const goDashboard = useCallback(() => {
-  setCommittedFilters(null)
-  setActiveTab('search')
- }, [])
-
- const goScrapedChats = useCallback(() => {
-  setActiveTab('scrapedChats')
- }, [])
-
- const handleNavigate = useCallback((id) => {
-  if (id === 'search') {
-   goDashboard()
-   return
+  const handleSearch = (applied) => {
+    const normalized = withDefaults(applied)
+    setFilters(normalized)
+    setCommittedFilters(normalized)
   }
-  setActiveTab(id)
- }, [goDashboard])
 
- return (
- <div className="flex h-screen w-full flex-col bg-ps-page text-slate-800 dark:text-slate-100 overflow-hidden transition-colors">
- <AppBar
- activeTab={activeTab}
- onNavigate={handleNavigate}
- onLogoClick={goScrapedChats}
- user={user}
- onSignOut={onSignOut}
- navMenus={USER_APP_MENUS}
- theme={theme}
- setTheme={setTheme}
- onPay={subInfo.canPay ? startPay : undefined}
- paying={paying}
- />
- <div className={`flex min-h-0 flex-1 flex-col overflow-hidden transition-colors ${activeTab === 'search' && !hasSearchResults ? 'bg-transparent' : 'bg-ps-page'}`}>
+  const clearSearchResults = useCallback(() => setCommittedFilters(null), [])
 
- {subInfo.canPay && !subInfo.isExpired ? (
- <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/50 dark:bg-amber-950/40">
-  <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
-   Subscription ending — {subInfo.daysLeft > 0 ? `${subInfo.daysLeft} grace day${subInfo.daysLeft === 1 ? '' : 's'} left` : 'grace ended'}. Recharge PKR 7,000 to keep using PropSync.
-  </p>
-  <button
-   type="button"
-   onClick={startPay}
-   disabled={paying}
-   className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
-  >
-   {paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}
-  </button>
- </div>
- ) : null}
- <main
- ref={activeTab === 'search' && !hasSearchResults ? searchScrollRef : undefined}
- className={`flex-1 min-h-0 ${
- activeTab === 'search'
- ? hasSearchResults
- ? 'flex flex-col overflow-hidden bg-ps-page'
- : searchAdvancedOpen
- ? 'flex flex-col overflow-y-auto bg-transparent'
- : 'flex flex-col overflow-hidden bg-transparent'
- : 'overflow-y-auto'
- }`}
- >
- {subInfo.isExpired && activeTab !== 'resetPassword' ? (
- <ExpiredSubscriptionOverlay user={user} subInfo={subInfo} setToast={setToast} />
- ) : null}
- {(activeTab === 'search' || hasSearchResults) && !subInfo.isExpired && (
- <div
-  hidden={activeTab !== 'search'}
-  className={
-   activeTab === 'search'
-    ? hasSearchResults
-      ? 'flex min-h-0 flex-1 flex-col'
-      : undefined
-    : 'hidden'
+  if (!pageTitle) {
+    return <Navigate to={{ pathname: '/search', search: path === '/' ? location.search : '' }} state={location.state} replace />
   }
- >
- {activeTab === 'search' && (
- <div className={hasSearchResults ? 'w-full shrink-0' : 'flex min-h-0 flex-1 flex-col'}>
- <PropertyFilters
- filters={filters}
- setFilters={setFilters}
- onSearch={handleSearch}
- onAdvancedChange={handleSearchAdvancedChange}
- compactHero={hasSearchResults}
- onClearResults={hasSearchResults ? clearSearchResults : undefined}
- />
- </div>
- )}
- {hasSearchResults && (
- <div ref={searchScrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
- <Results
- embedded
- seedFilters={committedFilters}
- onClearResults={clearSearchResults}
- scrollParentRef={searchScrollRef}
- user={user}
- onSignOut={onSignOut}
- theme={theme}
- setTheme={setTheme}
- />
- </div>
- )}
- </div>
- )}
- {!subInfo.isExpired && (
- <section hidden={activeTab !== 'connect'} aria-label="WhatsApp connection">
- <QRConnect onConnectionChange={setWhatsappConnected} />
- </section>
- )}
- {activeTab === 'scrapedChats' && !subInfo.isExpired && (
- <ScrapedChats
- setToast={setToast}
- onGoToConnect={() => setActiveTab('connect')}
- onBack={() => setActiveTab('search')}
- />
- )}
- {activeTab === 'resetPassword' && (
- <ResetPassword
- userEmail={user?.email}
- setToast={setToast}
- onPasswordChanged={handlePasswordChanged}
- />
- )}
- {activeTab === 'complaints' && !subInfo.isExpired && (
- <Complaints user={user} setToast={setToast} />
- )}
- <section hidden={activeTab !== 'saved' || subInfo.isExpired} aria-label="Favorites" className={activeTab === 'saved' && !subInfo.isExpired ? undefined : 'hidden'}>
- <FavoritesPage user={user} setToast={setToast} />
- </section>
- {activeTab === 'flaggedPrices' && !subInfo.isExpired && (
- <Results
-  embedded
-  seedFilters={{ ...DEFAULT_FILTERS, priceFlagged: true, status: 'ALL', sortBy: 'Newest First' }}
-  user={user}
-  onSignOut={onSignOut}
-  theme={theme}
-  setTheme={setTheme}
- />
- )}
- </main>
- </div>
- {showFirstLoginPrompt && (
- <FirstLoginPasswordModal
- onChangePassword={openPasswordReset}
- onDismiss={() => setShowFirstLoginPrompt(false)}
- />
- )}
- {!showFirstLoginPrompt && showSubscriptionPrompt && subInfo.canPay && !subInfo.isExpired && (
- <SubscriptionDueModal
- subInfo={subInfo}
- paying={paying}
- onPay={startPay}
- onDismiss={() => {
-  try { sessionStorage.setItem('propsync_sub_prompt_dismissed', '1') } catch {}
-  setShowSubscriptionPrompt(false)
- }}
- />
- )}
- {showWhatsappModal && (
- <WhatsAppRequiredModal
- onConnect={openWhatsappConnect}
- onDismiss={() => setShowWhatsappModal(false)}
- />
- )}
- </div>
-)
+
+  const navGroups = [
+    [
+      // Choosing Search while already there starts a fresh search
+      { to: '/search', label: 'Search', icon: Search, onSelect: onSearch ? clearSearchResults : undefined },
+      { to: '/favourites', label: 'Favourites', icon: Heart },
+      { to: '/flagged', label: 'Flagged prices', icon: Flag },
+    ],
+    [
+      { to: '/messages', label: 'Messages', icon: MessagesSquare },
+      { to: '/whatsapp', label: 'WhatsApp', icon: QrCode },
+    ],
+    [
+      { to: '/support', label: 'Support', icon: LifeBuoy },
+      { to: '/account/password', label: 'Change password', icon: KeyRound },
+    ],
+  ]
+
+  const showSubPrompt = !showFirstLoginPrompt && !subPromptDismissed && subInfo.canPay && !locked
+  const dismissSubPrompt = () => {
+    try { sessionStorage.setItem(SUB_PROMPT_KEY, '1') } catch { /* private mode */ }
+    setSubPromptDismissed(true)
+  }
+
+  return (
+    <AppShell
+      home="/search"
+      groups={navGroups}
+      user={user}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+      onSignOut={onSignOut}
+      onPay={subInfo.canPay ? startPay : undefined}
+      paying={paying}
+    >
+      {subInfo.canPay && !locked ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100">
+          <p className="text-sm">
+            {subInfo.daysLeft > 0
+              ? `Your subscription is due. ${days(subInfo.daysLeft)} left before your account locks.`
+              : 'Your subscription is due. Pay now to avoid losing access.'}
+          </p>
+          <Button size="sm" loading={paying} onClick={startPay}>{paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}</Button>
+        </div>
+      ) : null}
+
+      <main
+        ref={mainRef}
+        id="main"
+        tabIndex={-1}
+        className={`min-h-0 flex-1 ${onSearch && committedFilters && !locked ? 'flex flex-col overflow-hidden' : path === '/messages' && !locked ? 'overflow-hidden' : 'overflow-y-auto'}`}
+      >
+        {locked && path !== '/account/password' ? (
+          <PaymentRequired user={user} subInfo={subInfo} paying={paying} onPay={startPay} />
+        ) : null}
+
+        {!locked ? (
+          <>
+            <div className={onSearch ? (committedFilters ? 'flex min-h-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden' : undefined) : 'hidden'}>
+              {committedFilters ? null : <HomeHeader user={user} stats={homeStats} favouriteCount={favouriteCount} />}
+              <PropertyFilters
+                filters={filters}
+                setFilters={setFilters}
+                onSearch={handleSearch}
+                compactHero={Boolean(committedFilters)}
+                onClearResults={committedFilters ? clearSearchResults : undefined}
+              />
+              {committedFilters ? (
+                <div ref={searchScrollRef} className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                  <Results seedFilters={committedFilters} scrollParentRef={searchScrollRef} />
+                </div>
+              ) : null}
+            </div>
+
+            {/* Stays mounted: leaving this component releases the WhatsApp session */}
+            <section hidden={path !== '/whatsapp'} aria-label="WhatsApp connection">
+              <QRConnect onConnectionChange={setWhatsappConnected} />
+            </section>
+
+            <section hidden={path !== '/favourites'} aria-label="Favourites">
+              <FavoritesPage user={user} setToast={setToast} onCount={setFavouriteCount} />
+            </section>
+
+            {path === '/messages' ? (
+              <MessagesPage setToast={setToast} onGoToConnect={() => navigate('/whatsapp')} />
+            ) : null}
+            {path === '/support' ? <Complaints user={user} setToast={setToast} /> : null}
+            {path === '/flagged' ? (
+              <div className="page-enter">
+                <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+                  <PageHeader title="Flagged prices" description="Listings whose price looks wrong. Check the original message before you share them." />
+                </div>
+                <Results seedFilters={FLAGGED_FILTERS} />
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        {path === '/account/password' ? (
+          <ResetPassword userEmail={user?.email} setToast={setToast} onPasswordChanged={handlePasswordChanged} />
+        ) : null}
+      </main>
+
+      <Modal
+        open={showFirstLoginPrompt}
+        onClose={() => setShowFirstLoginPrompt(false)}
+        icon={KeyRound}
+        title="Change your temporary password"
+        description="This is your first time signing in. Set your own password to keep your account secure."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowFirstLoginPrompt(false)}>Remind me later</Button>
+            <Button
+              data-autofocus
+              onClick={() => {
+                setShowFirstLoginPrompt(false)
+                navigate('/account/password')
+              }}
+            >
+              Change password
+            </Button>
+          </>
+        }
+      />
+
+      <Modal
+        open={showSubPrompt}
+        onClose={dismissSubPrompt}
+        icon={CreditCard}
+        title="Your monthly subscription is due"
+        description={
+          subInfo.daysLeft > 0
+            ? `Your plan is PKR 7,000 per month. You have ${days(subInfo.daysLeft)} left before your account locks.`
+            : 'Your plan is PKR 7,000 per month. Pay now to keep using search, WhatsApp and messages.'
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={dismissSubPrompt}>Remind me later</Button>
+            <Button data-autofocus loading={paying} onClick={startPay}>{paying ? 'Opening Safepay…' : 'Pay PKR 7,000'}</Button>
+          </>
+        }
+      />
+
+      <Modal
+        open={showWhatsappModal && !showFirstLoginPrompt && !showSubPrompt}
+        onClose={() => setShowWhatsappModal(false)}
+        icon={QrCode}
+        title="Connect WhatsApp to search"
+        description="Datalou finds listings in your WhatsApp groups. Scan a QR code with your phone to link your account."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowWhatsappModal(false)}>Later</Button>
+            <Button
+              data-autofocus
+              onClick={() => {
+                setShowWhatsappModal(false)
+                navigate('/whatsapp')
+              }}
+            >
+              Connect WhatsApp
+            </Button>
+          </>
+        }
+      />
+    </AppShell>
+  )
 }
 
 export default UserDashboard

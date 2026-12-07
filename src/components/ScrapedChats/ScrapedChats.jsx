@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { io } from 'socket.io-client'
 import { scrapedChatsApi, CHATS_PAGE_SIZE, qrApi, getLoggedInUserId, extractWhatsAppHealth, needsWhatsAppRelink } from '../../api'
-import propsyncLogo from '../../assets/propsync-logo.png'
+import { API_BASE_URL } from '../../config'
+import logoMark from '../../assets/datalou-mark.png'
 
 const CHAT_SYNC_INTERVALS_MS = [30000, 90000, 150000]
 const CHAT_SYNC_SAME_HITS = 3
-const LIVE_API = 'https://cultural-looking-based-benefits.trycloudflare.com'
-const configuredApi = String(import.meta.env.VITE_SCRAPPER_URL || '').replace(/\/$/, '')
-const SOCKET_BASE_URL = configuredApi && !configuredApi.includes('mostly-absolute-shareware-constitution')
-  ? configuredApi
-  : LIVE_API
-
 const extractList = (payload) => {
  if (Array.isArray(payload)) return payload
  if (Array.isArray(payload?.data)) return payload.data
@@ -174,7 +169,7 @@ const HighlightMatchedText = ({ text = '', query = '' }) => {
  regex.test(part) ? (
  <mark
  key={i}
- className="bg-emerald-200 dark:bg-emerald-500/40 text-emerald-950 dark:text-emerald-100 font-bold px-0.5 rounded transition-colors"
+ className="bg-brand-200 dark:bg-brand-500/40 text-brand-950 dark:text-brand-100 font-bold px-0.5 rounded transition-colors"
  >
  {part}
  </mark>
@@ -194,36 +189,36 @@ const ChatAvatar = ({ chat }) => {
  <img
  src={chat.avatar}
  alt=""
- className="w-10 h-10 rounded-xl object-cover bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 shrink-0"
+ className="w-10 h-10 rounded-xl object-cover bg-sunken dark:bg-slate-700 border border-line dark:border-slate-700 shrink-0"
  onError={() => setFailed(true)}
  />
  )
  }
 
  return (
- <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-center text-sm font-black shrink-0">
+ <div className="w-10 h-10 rounded-xl bg-brand-100 dark:bg-brand-900/50 text-link dark:text-brand-300 border border-brand-200 dark:border-brand-900/60 flex items-center justify-center text-sm font-black shrink-0">
  {getInitial(chat?.name || chat?.jid)}
  </div>
  )
 }
 
 const StatBox = ({ label, value, sub }) => (
- <div className="bg-ps-surface rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm">
- <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</p>
- <p className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-1">{value}</p>
- {sub && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{sub}</p>}
+ <div className="bg-ps-surface rounded-2xl border border-line dark:border-slate-700 p-4 shadow-sm">
+ <p className="text-xs font-bold text-muted dark:text-slate-500">{label}</p>
+ <p className="text-2xl font-black text-ink dark:text-slate-100 mt-1">{value}</p>
+ {sub && <p className="text-xs text-muted dark:text-slate-400 mt-1 truncate">{sub}</p>}
  </div>
 )
 
 const EmptyState = ({ title, description }) => (
  <div className="text-center py-12 px-4">
- <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-700/70 mx-auto mb-3 flex items-center justify-center">
- <svg className="w-6 h-6 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+ <div className="w-12 h-12 rounded-2xl bg-sunken dark:bg-slate-700/70 mx-auto mb-3 flex items-center justify-center">
+ <svg className="w-6 h-6 text-muted dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 4v-4z" />
  </svg>
  </div>
- <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{title}</p>
- <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{description}</p>
+ <p className="text-sm font-bold text-ink dark:text-slate-300">{title}</p>
+ <p className="text-xs text-muted dark:text-slate-500 mt-1">{description}</p>
  </div>
 )
 
@@ -233,7 +228,7 @@ const ConfirmModal = ({ isOpen, title, message, confirmText = 'Delete', isLoadin
  return (
  <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
  <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" onClick={isLoading ? undefined : onCancel} />
- <div className="relative bg-ps-surface rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl max-w-md w-full p-6 space-y-4 z-10 animate-scaleUp">
+ <div className="relative bg-ps-surface rounded-2xl border border-line dark:border-slate-700 shadow-2xl max-w-md w-full p-6 space-y-4 z-10 animate-scaleUp">
  <div className="flex items-start gap-3.5">
  <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -241,17 +236,17 @@ const ConfirmModal = ({ isOpen, title, message, confirmText = 'Delete', isLoadin
  </svg>
  </div>
  <div>
- <h3 className="text-base font-black text-slate-900 dark:text-slate-100">{title}</h3>
- <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">{message}</p>
+ <h3 className="text-base font-black text-ink dark:text-slate-100">{title}</h3>
+ <p className="text-xs text-muted dark:text-slate-400 mt-1 leading-relaxed">{message}</p>
  </div>
  </div>
 
- <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-700">
+ <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-line dark:border-slate-700">
  <button
  type="button"
  disabled={isLoading}
  onClick={onCancel}
- className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
+ className="px-4 py-2 rounded-xl text-xs font-bold text-muted dark:text-slate-300 hover:bg-sunken dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer"
  >
  Cancel
  </button>
@@ -275,7 +270,7 @@ const ConfirmModal = ({ isOpen, title, message, confirmText = 'Delete', isLoadin
  )
 }
 
-const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
+const ScrapedChats = ({ setToast, onGoToConnect }) => {
  const messagesEndRef = useRef(null)
  const messagesContainerRef = useRef(null)
  const dropdownRef = useRef(null)
@@ -778,7 +773,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  setError('')
  } catch (err) {
  if (allChats.length === 0 && monitoredChats.length === 0) {
- setError(err.message || 'Failed to load scraped chats')
+ setError(err.message || 'Could not load your chats')
  }
  } finally {
  if (page === 1 && !append && allRefreshRef.current === job) {
@@ -1175,7 +1170,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
 
  let socket
  try {
-  socket = io(SOCKET_BASE_URL, {
+  socket = io(API_BASE_URL, {
    transports: ['polling', 'websocket'],
    reconnection: true,
   })
@@ -1646,7 +1641,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  const isSingle = jids.length === 1
  const title = isSingle ? `Delete "${chatName || 'Chat'}"?` : `Delete ${jids.length} Selected Chats?`
  const message = isSingle
- ? 'This chat and all of its scraped messages will be permanently deleted.'
+ ? 'This chat and all of its saved messages will be permanently deleted.'
  : `All ${jids.length} selected chats and their scraped messages will be permanently deleted.`
 
  setConfirmModal({
@@ -1696,7 +1691,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  setConfirmModal({
  isOpen: true,
  title: 'Delete Message?',
- message: 'This scraped message will be permanently deleted.',
+ message: 'This saved message will be permanently deleted.',
  confirmText: 'Delete Message',
  isLoading: false,
  onConfirm: () => executeDeleteMessages([message.id]),
@@ -1894,9 +1889,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  return (
  <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8 transition-colors">
  <div className="mb-5">
- <h1 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">Scraped Chats</h1>
- <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
- WhatsApp chats, monitored status, and scraped messages
+ <h1 className="font-display text-xl font-semibold text-ink dark:text-slate-100 sm:text-2xl">Messages</h1>
+ <p className="text-xs sm:text-sm text-muted dark:text-slate-400 mt-0.5">
+ Chats and saved messages from your linked WhatsApp
  </p>
  </div>
 
@@ -1906,7 +1901,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <p className="text-sm font-bold text-amber-900 dark:text-amber-200">New messages may not be saving</p>
  <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300/90">
  {scrapeHealth.message
- || 'WhatsApp is linked, but scraping is unhealthy. Relink WhatsApp to restore message capture.'}
+ || 'WhatsApp is linked, but new messages are not being saved. Relink WhatsApp to fix this.'}
  </p>
  </div>
  {typeof onGoToConnect === 'function' && (
@@ -1922,18 +1917,18 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  )}
 
  <div className="grid grid-cols-2 gap-3 mb-5">
- <StatBox label="Total chats" value={unfilteredAllChatsTotal || allChatsTotal || allChats.length} sub="Paginated from scraped chats API" />
- <StatBox label="Monitored" value={monitoredChatsTotal || monitoredCount} sub="Tracked by monitor API" />
- <StatBox label="Messages" value={messagesTotal} sub="From chats stats API" />
+ <StatBox label="Total chats" value={unfilteredAllChatsTotal || allChatsTotal || allChats.length} sub="In your linked WhatsApp" />
+ <StatBox label="Monitored" value={monitoredChatsTotal || monitoredCount} sub="Checked for listings" />
+ <StatBox label="Messages" value={messagesTotal} sub="Saved so far" />
  <StatBox
  label="Last sync"
  value={lastSyncedAt ? formatDateTime(lastSyncedAt) : 'Pending'}
  sub={
  lastSyncNote === 'same'
- ? 'Checked · no new chats'
+ ? 'No new chats'
  : lastSyncNote === 'new'
  ? 'New chats added'
- : 'Dashboard refresh time'
+ : 'Last time chats were checked'
  }
  />
  </div>
@@ -1947,17 +1942,17 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {/* Open simulator — same data/handlers, UI shell only */}
  <div className="mb-2 flex flex-col gap-3 rounded-2xl border border-ps bg-ps-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
  <div>
- <p className="text-sm font-bold text-slate-900 dark:text-slate-100">PropSync Simulator</p>
- <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
- <span className="sm:hidden">See the chats and messages.</span>
- <span className="hidden sm:inline">See the chats and messages in mobile view or web view.</span>
+ <p className="text-sm font-bold text-ink dark:text-slate-100">Your conversations</p>
+ <p className="mt-0.5 text-xs text-muted dark:text-slate-400">
+ <span className="sm:hidden">Read and manage your chats and messages.</span>
+ <span className="hidden sm:inline">Read and manage your chats and messages.</span>
  </p>
  </div>
  <div className="flex flex-wrap gap-2">
  {/* <button
  type="button"
  onClick={() => openSimulator('mobile')}
- className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-500 sm:flex-none"
+ className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white transition hover:bg-primary-hover sm:flex-none"
  >
  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -1973,7 +1968,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
  </svg>
- Open Web
+ Open messages
  </button>
  </div>
  </div>
@@ -1987,7 +1982,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  }`}
  role="dialog"
  aria-modal="true"
- aria-label="WhatsApp simulator"
+ aria-label="Messages"
  >
  <div
  className={
@@ -2002,7 +1997,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={closeSimulator}
- className="shrink-0 rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+ className="shrink-0 rounded-lg p-1.5 text-muted transition hover:bg-sunken hover:text-ink dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100"
  aria-label="Back"
  title="Back"
  >
@@ -2014,17 +2009,17 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={closeSimulator}
- className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left transition hover:bg-slate-100 dark:hover:bg-slate-800"
- aria-label="Close simulator"
+ className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left transition hover:bg-sunken dark:hover:bg-slate-800"
+ aria-label="Close messages"
  >
- <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 p-1">
- <img src={propsyncLogo} alt="" className="h-full w-full object-contain" />
+ <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary p-1">
+ <img src={logoMark} alt="" className="h-full w-full object-contain" />
  </span>
  <span className="min-w-0">
- <span className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
- {selectedJids.length > 0 ? `${selectedJids.length} selected` : 'PropSync · Web'}
+ <span className="block truncate text-sm font-bold text-ink dark:text-slate-100">
+ {selectedJids.length > 0 ? `${selectedJids.length} selected` : 'Messages'}
  </span>
- <span className="block truncate text-[11px] text-slate-500">Scraped chats simulator</span>
+ <span className="block truncate text-xs text-muted">Chats from your linked WhatsApp</span>
  </span>
  </button>
  </div>
@@ -2034,7 +2029,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  type="button"
  onClick={handleMonitorSelected}
  disabled={monitoringIds.length > 0}
- className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
+ className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
  >
  <svg className={`h-4 w-4 ${monitoringIds.length > 0 ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2047,7 +2042,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  type="button"
  onClick={handleUnmonitorSelected}
  disabled={monitoringIds.length > 0}
- className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-amber-500 disabled:opacity-60"
+ className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-500 disabled:opacity-60"
  >
  <svg className={`h-4 w-4 ${monitoringIds.length > 0 ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2061,7 +2056,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  type="button"
  onClick={() => promptDeleteChats(selectedJids)}
  disabled={deletingJids.length > 0}
- className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-rose-500 disabled:opacity-60"
+ className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-500 disabled:opacity-60"
  >
  <svg className={`h-4 w-4 ${deletingJids.length > 0 ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -2071,25 +2066,25 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={clearChatListSelection}
- className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+ className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-bold text-muted hover:bg-canvas dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
  >
  Clear
  </button>
- <span className="mx-0.5 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+ <span className="mx-0.5 h-5 w-px bg-sunken dark:bg-slate-700" aria-hidden="true" />
  </>
  )}
  {/* <button
  type="button"
  onClick={() => { setSimulatorMode('mobile'); setShowMobileMessages(false) }}
- className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+ className="rounded-lg border border-line px-2.5 py-1 text-xs font-bold text-muted hover:bg-canvas dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
  >
  Mobile
  </button> */}
  <button
  type="button"
  onClick={closeSimulator}
- className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-700"
- aria-label="Close simulator"
+ className="rounded-lg p-2 text-muted hover:bg-sunken hover:text-ink dark:hover:bg-slate-700"
+ aria-label="Close messages"
  >
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
  </button>
@@ -2098,12 +2093,12 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  ) : (
  <>
  {/* Phone status / notification bar — only for the desktop phone frame */}
- <div className="relative z-20 hidden shrink-0 items-center justify-between bg-ps-surface px-4 pb-1 pt-2.5 text-slate-900 sm:flex sm:rounded-t-[1.2rem]">
- <span className="text-[11px] font-semibold tracking-wide tabular-nums">
+ <div className="relative z-20 hidden shrink-0 items-center justify-between bg-ps-surface px-4 pb-1 pt-2.5 text-ink sm:flex sm:rounded-t-[1.2rem]">
+ <span className="text-xs font-semibold tabular-nums">
  {new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
  </span>
  <div className="pointer-events-none absolute left-1/2 top-1.5 h-[18px] w-[72px] -translate-x-1/2 rounded-full bg-slate-950" aria-hidden="true" />
- <div className="flex items-center gap-1.5 text-slate-800">
+ <div className="flex items-center gap-1.5 text-ink">
  <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 16h2v4H2v-4zm4-3h2v7H6v-7zm4-3h2v10h-2V10zm4-3h2v13h-2V7zm4-3h2v16h-2V4z" /></svg>
  <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C7.5 3 3.7 5.1 1.5 8.3l1.7 1.3C5 7.1 8.2 5.5 12 5.5s7 1.6 8.8 4.1l1.7-1.3C20.3 5.1 16.5 3 12 3zm0 5c-2.8 0-5.2 1.1-6.9 2.9l1.7 1.3C8.1 10.8 9.9 10 12 10s3.9.8 5.2 2.2l1.7-1.3C17.2 9.1 14.8 8 12 8zm0 5c-1.3 0-2.4.5-3.3 1.3L12 18l3.3-3.7c-.9-.8-2-1.3-3.3-1.3z" /></svg>
  <div className="flex items-center gap-0.5">
@@ -2115,22 +2110,22 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  </div>
  </div>
 
- {/* PropSync app header (list only) — same placement as WhatsApp mobile title */}
+ {/* App header (list only) — same placement as WhatsApp mobile title */}
  {!showMobileMessages && (
  <div className="flex shrink-0 items-center justify-between bg-ps-surface px-3.5 pb-2.5 pt-[max(0.85rem,env(safe-area-inset-top))] sm:pb-2 sm:pt-1">
  <div className="flex min-w-0 items-center gap-2">
- <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-500 to-sky-600 p-0.5">
- <img src={propsyncLogo} alt="" className="h-full w-full object-contain" />
+ <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary p-0.5">
+ <img src={logoMark} alt="" className="h-full w-full object-contain" />
  </div>
  {selectedJids.length > 0 ? (
  <div className="min-w-0">
- <span className="text-[17px] font-bold tracking-tight text-emerald-600">{selectedJids.length} selected</span>
+ <span className="text-[17px] font-bold tracking-tight text-link">{selectedJids.length} selected</span>
  </div>
  ) : (
- <span className="truncate text-[20px] font-bold tracking-tight text-emerald-600">PropSync</span>
+ <span className="truncate text-[20px] font-bold tracking-tight text-link">Messages</span>
  )}
  </div>
- <div className="flex items-center gap-0.5 text-slate-700">
+ <div className="flex items-center gap-0.5 text-ink">
  {selectedJids.length > 0 ? (
  <>
  {selectedUnmonitoredJids.length > 0 && (
@@ -2139,7 +2134,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  title={`Monitor ${selectedUnmonitoredJids.length} selected`}
  onClick={handleMonitorSelected}
  disabled={monitoringIds.length > 0}
- className="rounded-full p-1.5 text-emerald-600 transition-colors hover:bg-emerald-50 disabled:opacity-50"
+ className="rounded-full p-1.5 text-link transition-colors hover:bg-brand-50 disabled:opacity-50"
  >
  <svg className={`h-5 w-5 ${monitoringIds.length > 0 ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2174,7 +2169,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  type="button"
  title="Clear selection"
  onClick={clearChatListSelection}
- className="rounded-full p-1.5 text-slate-500 transition-colors hover:bg-slate-100"
+ className="rounded-full p-1.5 text-muted transition-colors hover:bg-sunken"
  aria-label="Clear selection"
  >
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
@@ -2190,8 +2185,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  disabled={loadingChats}
  className={`rounded-full border p-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
  loadingChats
- ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
- : 'border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-slate-100 active:scale-[0.96] active:bg-slate-200'
+ ? 'border-brand-300 bg-brand-50 text-link'
+ : 'border-line text-ink hover:border-brand-300 hover:bg-sunken active:scale-[0.96] active:bg-sunken'
  }`}
  >
  <svg className={`h-5 w-5 ${loadingChats ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2226,12 +2221,12 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  : (showMobileMessages ? 'hidden' : 'flex')
  }`}>
 
- <div className={`border-b border-slate-100 dark:border-slate-700 flex items-center justify-between gap-3 ${
+ <div className={`border-b border-line dark:border-slate-700 flex items-center justify-between gap-3 ${
  simulatorMode === 'mobile' ? 'hidden' : 'p-4'
  }`}>
  <div>
- <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">Chats</h2>
- <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+ <h2 className="text-sm font-black text-ink dark:text-slate-100">Chats</h2>
+ <p className="text-xs text-muted dark:text-slate-500 mt-0.5">
  {visibleChats.length} loaded
  {activeChatsTotal > 0 ? ` of ${activeChatsTotal}` : ''}
  {' · '}
@@ -2248,15 +2243,15 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  disabled={loadingChats}
  className={`rounded-xl border p-2 transition-colors cursor-pointer disabled:opacity-60 ${
  loadingChats
- ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
- : 'border-slate-200 bg-ps-input/40 text-slate-700 hover:border-emerald-300 active:scale-[0.96] dark:border-slate-700 dark:text-slate-300 dark:hover:border-emerald-700'
+ ? 'border-brand-300 bg-brand-50 text-link dark:border-brand-700 dark:bg-brand-950/60 dark:text-brand-400'
+ : 'border-line bg-ps-input/40 text-ink hover:border-brand-300 active:scale-[0.96] dark:border-slate-700 dark:text-slate-300 dark:hover:border-brand-700'
  }`}
  >
  <svg className={`h-4 w-4 ${loadingChats ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
  </svg>
  </button>
- <div className="bg-slate-100 bg-ps-input/70 rounded-xl p-1 flex">
+ <div className="bg-sunken bg-ps-input/70 rounded-xl p-1 flex">
  {[
  { id: 'all', label: 'All' },
  { id: 'monitored', label: 'Monitored' },
@@ -2265,14 +2260,14 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  key={item.id}
  type="button"
  onClick={() => handleFilterChange(item.id)}
- className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${chatFilter === item.id
- ? 'bg-ps-input text-emerald-700 dark:text-emerald-300 shadow-sm'
- : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+ className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${chatFilter === item.id
+ ? 'bg-ps-input text-link dark:text-brand-300 shadow-sm'
+ : 'text-muted dark:text-slate-400 hover:text-ink dark:hover:text-slate-100'
  }`}
  >
  {item.label}
  {filterLoading[item.id] && (
- <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse align-middle" />
+ <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-primary animate-pulse align-middle" />
  )}
  </button>
  ))}
@@ -2282,12 +2277,12 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  </div>
 
  {/* Search Bar inside Chats section */}
- <div className={`px-3 py-2 border-b border-slate-100 dark:border-slate-700 bg-ps-surface ${
+ <div className={`px-3 py-2 border-b border-line dark:border-slate-700 bg-ps-surface ${
  simulatorMode === 'mobile' ? 'pt-1' : 'px-4 py-2.5'
  }`}>
  <div className="relative w-full">
  <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
- <svg className="w-4 h-4 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 text-muted dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
  </svg>
  </span>
@@ -2296,27 +2291,27 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  value={searchTerm}
  onChange={event => setSearchTerm(event.target.value)}
  placeholder="Search chats (server)..."
- className={`w-full pl-9 pr-4 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent ${
+ className={`w-full pl-9 pr-4 text-xs text-ink dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent ${
  simulatorMode === 'mobile'
- ? 'rounded-full border-0 bg-slate-100 py-2.5'
- : 'rounded-xl border border-slate-200 dark:border-slate-700 bg-ps-page/60 py-2'
+ ? 'rounded-full border-0 bg-sunken py-2.5'
+ : 'rounded-xl border border-line dark:border-slate-700 bg-ps-page/60 py-2'
  }`}
  />
  </div>
  </div>
 
- <div className={`border-b border-slate-100 dark:border-slate-700 flex items-center justify-between gap-3 bg-ps-page/35 ${
+ <div className={`border-b border-line dark:border-slate-700 flex items-center justify-between gap-3 bg-ps-page/35 ${
  simulatorMode === 'mobile' ? 'px-3 py-2' : 'px-4 py-3'
  }`}>
  <button
  type="button"
  onClick={toggleVisibleSelection}
  disabled={visibleChats.length === 0}
- className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+ className="inline-flex items-center gap-2 text-xs font-bold text-muted dark:text-slate-300 hover:text-link dark:hover:text-brand-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
  >
  <span className={`w-4 h-4 rounded border flex items-center justify-center ${allVisibleSelected
- ? 'bg-emerald-600 border-emerald-600 text-white'
- : 'border-slate-300 dark:border-slate-600 bg-ps-surface'
+ ? 'bg-primary border-brand-600 text-white'
+ : 'border-line dark:border-slate-600 bg-ps-surface'
  }`}>
  {allVisibleSelected && (
  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
@@ -2326,7 +2321,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  </span>
  {allVisibleSelected ? 'Unselect visible' : 'Select visible'}
  </button>
- <p className="text-[11px] text-slate-400 dark:text-slate-500">
+ <p className="text-xs text-muted dark:text-slate-500">
  {visibleChats.length} loaded{activeChatsTotal > 0 ? ` of ${activeChatsTotal}` : ''} chats
  </p>
  </div>
@@ -2336,10 +2331,10 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <div className="p-4 space-y-3 animate-pulse">
  {[1, 2, 3].map(item => (
  <div key={item} className="flex items-center gap-3">
- <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700" />
+ <div className="w-10 h-10 rounded-xl bg-sunken dark:bg-slate-700" />
  <div className="flex-1 space-y-2">
- <div className="h-3.5 bg-slate-200 dark:bg-slate-700 rounded w-36" />
- <div className="h-2.5 bg-slate-100 dark:bg-slate-700/70 rounded w-48" />
+ <div className="h-3.5 bg-sunken dark:bg-slate-700 rounded w-36" />
+ <div className="h-2.5 bg-sunken dark:bg-slate-700/70 rounded w-48" />
  </div>
  </div>
  ))}
@@ -2350,7 +2345,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  description={chatFilter === 'monitored' ? 'No monitored chats yet' : 'Try another search'}
  />
  ) : (
- <div className="divide-y divide-slate-100 dark:divide-slate-700/70">
+ <div className="divide-y divide-line dark:divide-slate-700/70">
  {visibleChats.map(chat => {
  const isSelected = chat.jid === selectedChatId
  const isChecked = selectedJidSet.has(chat.jid)
@@ -2372,8 +2367,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  }
  }}
  className={`w-full text-left p-3.5 transition-all relative group cursor-pointer ${isSelected
- ? 'bg-emerald-50/80 dark:bg-emerald-950/30'
- : 'hover:bg-slate-50 dark:hover:bg-slate-700/40'
+ ? 'bg-brand-50/80 dark:bg-brand-950/30'
+ : 'hover:bg-canvas dark:hover:bg-slate-700/40'
  } ${isDropdownOpen ? 'z-30' : 'z-0'}`}
  >
  <div className="flex items-start gap-3">
@@ -2388,8 +2383,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  className={`mt-2 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${isChecked
  ? chat.isMonitored
  ? 'bg-rose-600 border-rose-600 text-white'
- : 'bg-emerald-600 border-emerald-600 text-white'
- : 'bg-ps-input border-slate-300 dark:border-slate-600 hover:border-emerald-500'
+ : 'bg-primary border-brand-600 text-white'
+ : 'bg-ps-input border-line dark:border-slate-600 hover:border-brand-500'
  }`}
  aria-label={`Select ${chat.name}`}
  >
@@ -2405,17 +2400,17 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {/* Top row: Name + Time */}
  <div className="flex items-start justify-between gap-2">
  <div className="min-w-0 flex items-center gap-1.5 flex-1">
- <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{chat.name}</p>
+ <p className="text-sm font-bold text-ink dark:text-slate-100 truncate">{chat.name}</p>
  </div>
  <div className="flex items-center gap-1 shrink-0">
  {isPinned && (
- <span title="Pinned chat" className="text-slate-400 dark:text-slate-400">
+ <span title="Pinned chat" className="text-muted dark:text-slate-400">
  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" fill="currentColor">
  <path d="M16 3H8C7.45 3 7 3.45 7 4V5.5C7 6.05 7.45 6.5 8 6.5H9V11.5L7.29 13.21C7.11 13.39 7 13.65 7 13.91V15.5C7 16.05 7.45 16.5 8 16.5H11V21C11 21.55 11.45 22 12 22C12.55 22 13 21.55 13 21V16.5H16C16.55 16.5 17 16.05 17 15.5V13.91C17 13.65 16.89 13.39 16.71 13.21L15 11.5V6.5H16C16.55 6.5 17 6.05 17 5.5V4C17 3.45 16.55 3 16 3Z" />
  </svg>
  </span>
  )}
- <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+ <p className="text-xs text-muted dark:text-slate-500 font-medium">
  {formatDateTime(chat.createdAt)}
  </p>
  </div>
@@ -2424,13 +2419,13 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {/* Bottom row: Status / JID + Dropdown Trigger Button */}
  <div className="mt-1.5 flex items-center justify-between gap-2">
  <div className="flex items-center gap-1.5 min-w-0">
- <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${chat.isMonitored
- ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50'
- : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
+ <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${chat.isMonitored
+ ? 'bg-success-100 dark:bg-success-950/60 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-900/50'
+ : 'bg-sunken dark:bg-slate-700 text-muted dark:text-slate-400'
  }`}>
  {chat.isMonitored ? '● Monitored' : 'New'}
  </span>
- <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate">{chat.jid}</p>
+ <p className="text-xs text-muted dark:text-slate-500 font-mono truncate">{chat.jid}</p>
  </div>
 
  {/* WhatsApp Web Context Dropdown Button */}
@@ -2441,8 +2436,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  onClick={(event) => handleOpenDropdown(event, chat)}
  className={`p-1.5 rounded-full transition-all cursor-pointer ${
  isDropdownOpen
- ? 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 opacity-100'
- : 'text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/80 opacity-70 group-hover:opacity-100'
+ ? 'bg-sunken dark:bg-slate-700 text-ink dark:text-slate-100 opacity-100'
+ : 'text-muted dark:text-slate-400 hover:text-ink dark:hover:text-slate-200 hover:bg-sunken/60 dark:hover:bg-slate-700/80 opacity-70 group-hover:opacity-100'
  }`}
  >
  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -2470,35 +2465,35 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  simulatorMode === 'mobile' && chatDropdownPos
  ? ''
  : `absolute right-0 ${dropdownPlacement === 'up' ? 'bottom-8 origin-bottom-right' : 'top-8 origin-top-right'}`
- } z-50 min-w-[196px] max-w-[calc(100vw-24px)] bg-ps-surface border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-fadeIn backdrop-blur-md`}
+ } z-50 min-w-[196px] max-w-[calc(100vw-24px)] bg-ps-surface border border-line dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-fadeIn backdrop-blur-md`}
  >
  {/* Select chat */}
  <button
  type="button"
  onClick={() => handleSelectChatFromDropdown(chat)}
  disabled={isMonitoring}
- className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left disabled:opacity-50"
+ className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left disabled:opacity-50"
  >
- <svg className={`w-4 h-4 shrink-0 ${isChecked ? 'text-emerald-600' : 'text-slate-400'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className={`w-4 h-4 shrink-0 ${isChecked ? 'text-link' : 'text-muted'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>{isChecked ? 'Deselect chat' : 'Select chat'}</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 1. Pin Chat / Unpin Chat */}
  <button
  type="button"
  onClick={() => togglePinChat(chat)}
- className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
  {isPinned ? (
- <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-slate-400 dark:text-slate-300" fill="currentColor">
+ <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-muted dark:text-slate-300" fill="currentColor">
  <path d="M2.71 3.29a1 1 0 0 0 0 1.41l2.43 2.43C5.05 7.37 5 7.68 5 8v1.5a1 1 0 0 0 1 1h.5v2.24l-1.71 1.71A1 1 0 0 0 4.5 15.15V16.5a1 1 0 0 0 1 1H11V21a1 1 0 0 0 2 0v-3.5h3.15l3.14 3.14a1 1 0 0 0 1.41-1.41L4.12 3.29a1 1 0 0 0-1.41 0ZM14 11.5V6.5h1.5a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8.5a1 1 0 0 0-.6.2l6.1 6.1Z" />
  </svg>
  ) : (
- <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-slate-400 dark:text-slate-300" fill="currentColor">
+ <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-muted dark:text-slate-300" fill="currentColor">
  <path d="M16 3H8C7.45 3 7 3.45 7 4V5.5C7 6.05 7.45 6.5 8 6.5H9V11.5L7.29 13.21C7.11 13.39 7 13.65 7 13.91V15.5C7 16.05 7.45 16.5 8 16.5H11V21C11 21.55 11.45 22 12 22C12.55 22 13 21.55 13 21V16.5H16C16.55 16.5 17 16.05 17 15.5V13.91C17 13.65 16.89 13.39 16.71 13.21L15 11.5V6.5H16C16.55 6.5 17 6.05 17 5.5V4C17 3.45 16.55 3 16 3Z" />
  </svg>
  )}
@@ -2509,9 +2504,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => handleToggleMonitorSingle(chat)}
- className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className={`w-4 h-4 shrink-0 ${chat.isMonitored ? 'text-amber-500' : 'text-emerald-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className={`w-4 h-4 shrink-0 ${chat.isMonitored ? 'text-amber-500' : 'text-brand-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>{chat.isMonitored ? 'Unmonitor' : 'Monitor'}</span>
@@ -2521,15 +2516,15 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => handleClearChatFromDropdown(chat)}
- className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
  </svg>
  <span>Clear chat</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 4. Delete Chat */}
  <button
@@ -2554,14 +2549,14 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
 
  {/* Bottom loader when fetching more chats on scroll */}
  {loadingMoreChats && (
- <div className="p-3.5 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50/60 /60 border-t border-slate-100 dark:border-slate-700/60">
- <div className="w-3.5 h-3.5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
- <span className="font-semibold text-[11px]">Loading next {CHATS_PAGE_SIZE} chats...</span>
+ <div className="p-3.5 flex items-center justify-center gap-2 text-xs text-muted dark:text-slate-400 bg-canvas/60 /60 border-t border-line dark:border-slate-700/60">
+ <div className="w-3.5 h-3.5 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
+ <span className="font-semibold text-xs">Loading next {CHATS_PAGE_SIZE} chats...</span>
  </div>
  )}
 
  {!hasMoreActiveChats && visibleChats.length > 0 && (
- <div className="py-3 text-center text-[10px] font-medium text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-700/40">
+ <div className="py-3 text-center text-xs font-medium text-muted dark:text-slate-500 border-t border-line dark:border-slate-700/40">
  {activeChatsTotal > 0
  ? `All ${activeChatsTotal} matching chats loaded`
  : `All ${visibleChats.length} chats loaded`}
@@ -2581,8 +2576,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {/* Active Chat Header */}
  <div className={`p-3.5 sm:p-4 border-b flex flex-row items-center justify-between gap-3 z-10 ${
  simulatorMode === 'mobile'
- ? 'border-emerald-700 bg-emerald-600 text-white pt-[max(0.95rem,env(safe-area-inset-top))] sm:pt-4'
- : 'border-slate-100 dark:border-slate-700 bg-ps-surface'
+ ? 'border-brand-700 bg-primary text-white pt-[max(0.95rem,env(safe-area-inset-top))] sm:pt-4'
+ : 'border-line dark:border-slate-700 bg-ps-surface'
  }`}>
  <div className="flex items-center gap-3 min-w-0">
  <button
@@ -2594,7 +2589,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  className={`p-1.5 -ml-1 rounded-xl transition-colors shrink-0 ${
  simulatorMode === 'mobile'
  ? 'text-white/95 hover:bg-white/10'
- : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700'
+ : 'text-muted hover:text-ink dark:text-slate-400 dark:hover:text-slate-100 hover:bg-sunken dark:hover:bg-slate-700'
  }`}
  aria-label="Back to chats"
  >
@@ -2605,12 +2600,12 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {selectedChat && <ChatAvatar chat={selectedChat} />}
  <div className="min-w-0">
  <h2 className={`text-sm font-black truncate ${
- simulatorMode === 'mobile' ? 'text-white' : 'text-slate-900 dark:text-slate-100'
+ simulatorMode === 'mobile' ? 'text-white' : 'text-ink dark:text-slate-100'
  }`}>
  {selectedChat ? selectedChat.name : 'Messages'}
  </h2>
- <p className={`text-[11px] font-mono truncate mt-0.5 ${
- simulatorMode === 'mobile' ? 'text-white/75' : 'text-slate-400 dark:text-slate-500'
+ <p className={`text-xs font-mono truncate mt-0.5 ${
+ simulatorMode === 'mobile' ? 'text-white/75' : 'text-muted dark:text-slate-500'
  }`}>
  {selectedChat ? selectedChat.jid : 'Select a chat to view conversation'}
  </p>
@@ -2633,8 +2628,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  ? 'bg-white/20 border-white/40 text-white'
  : 'border-white/25 text-white hover:bg-white/10')
  : (isSearchOpen
- ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400'
- : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700')
+ ? 'bg-brand-50 dark:bg-brand-950/60 border-brand-300 dark:border-brand-700 text-link dark:text-brand-400'
+ : 'border-line dark:border-slate-700 text-muted dark:text-slate-300 hover:bg-sunken dark:hover:bg-slate-700')
  }`}
  >
  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2651,7 +2646,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  className={`p-2 rounded-xl border transition-colors cursor-pointer disabled:opacity-60 ${
  simulatorMode === 'mobile'
  ? 'border-white/25 bg-white/10 text-white hover:bg-white/15'
- : 'border-slate-200 dark:border-slate-700 bg-ps-input/40 text-slate-700 dark:text-slate-300 hover:border-emerald-300 dark:hover:border-emerald-700'
+ : 'border-line dark:border-slate-700 bg-ps-input/40 text-ink dark:text-slate-300 hover:border-brand-300 dark:hover:border-brand-700'
  }`}
  >
  <svg className={`w-4 h-4 ${loadingMessages ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
@@ -2671,13 +2666,13 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  ? 'bg-white/25 border-white/40 text-white'
  : 'border-white/25 text-white hover:bg-white/10')
  : (chatHeaderMenuOpen
- ? 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 shadow-xs'
- : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700')
+ ? 'bg-sunken dark:bg-slate-700 border-line dark:border-slate-600 text-ink dark:text-slate-100 shadow-xs'
+ : 'border-line dark:border-slate-700 text-muted dark:text-slate-300 hover:bg-sunken dark:hover:bg-slate-700')
  }`}
  >
  {/* WhatsApp 3 Vertical Dots Icon */}
  <svg viewBox="0 0 24 24" className={`w-4 h-4 fill-current ${
- simulatorMode === 'mobile' ? 'text-white' : 'text-slate-600 dark:text-slate-300'
+ simulatorMode === 'mobile' ? 'text-white' : 'text-muted dark:text-slate-300'
  }`} fill="currentColor">
  <path d="M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
  </svg>
@@ -2685,7 +2680,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
 
  {/* 3-DOTS DROPDOWN MENU */}
  {chatHeaderMenuOpen && (
- <div className="absolute right-0 top-11 z-50 min-w-[220px] bg-ps-surface bg-ps-surface border border-slate-200 dark:border-slate-700/90 rounded-2xl shadow-2xl py-2 animate-scaleUp origin-top-right backdrop-blur-md">
+ <div className="absolute right-0 top-11 z-50 min-w-[220px] bg-ps-surface bg-ps-surface border border-line dark:border-slate-700/90 rounded-2xl shadow-2xl py-2 animate-scaleUp origin-top-right backdrop-blur-md">
  {/* 1. Search with icon */}
  <button
  type="button"
@@ -2693,9 +2688,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  setChatHeaderMenuOpen(false)
  setIsSearchOpen(true)
  }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
  </svg>
  <span>Search</span>
@@ -2709,23 +2704,23 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  setIsSelectionMode(true)
  setSelectedMessageIds([])
  }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>Select messages</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 3. Pin / Unpin chat */}
  <button
  type="button"
  onClick={() => { setChatHeaderMenuOpen(false); togglePinChat(selectedChat) }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-slate-400 dark:text-slate-300" fill="currentColor">
+ <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-muted dark:text-slate-300" fill="currentColor">
  <path d="M16 3H8C7.45 3 7 3.45 7 4V5.5C7 6.05 7.45 6.5 8 6.5H9V11.5L7.29 13.21C7.11 13.39 7 13.65 7 13.91V15.5C7 16.05 7.45 16.5 8 16.5H11V21C11 21.55 11.45 22 12 22C12.55 22 13 21.55 13 21V16.5H16C16.55 16.5 17 16.05 17 15.5V13.91C17 13.65 16.89 13.39 16.71 13.21L15 11.5V6.5H16C16.55 6.5 17 6.05 17 5.5V4C17 3.45 16.55 3 16 3Z" />
  </svg>
  <span>{pinnedJids.includes(selectedChat?.jid) ? 'Unpin chat' : 'Pin chat'}</span>
@@ -2735,23 +2730,23 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatHeaderMenuOpen(false); handleToggleMonitorSingle(selectedChat) }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className={`w-4 h-4 shrink-0 ${selectedChat?.isMonitored ? 'text-amber-500' : 'text-emerald-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className={`w-4 h-4 shrink-0 ${selectedChat?.isMonitored ? 'text-amber-500' : 'text-brand-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>{selectedChat?.isMonitored ? 'Unmonitor chat' : 'Monitor chat'}</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 5. Close chat with icon */}
  <button
  type="button"
  onClick={handleCloseChat}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
  </svg>
  <span>Close chat</span>
@@ -2764,15 +2759,15 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  setChatHeaderMenuOpen(false)
  promptClearChat(selectedChat)
  }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
  </svg>
  <span>Clear chat</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 7. Delete chat with icon */}
  <button
@@ -2811,10 +2806,10 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <div className="space-y-3 animate-pulse">
  {[1, 2, 3, 4].map(item => (
  <div key={item} className={`flex ${item % 2 === 0 ? 'justify-end' : 'justify-start'}`}>
- <div className="w-72 max-w-[80%] rounded-2xl bg-ps-surface border border-slate-200 dark:border-slate-700 p-4 space-y-2">
- <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-24" />
- <div className="h-3 bg-slate-100 dark:bg-slate-700/70 rounded w-full" />
- <div className="h-3 bg-slate-100 dark:bg-slate-700/70 rounded w-2/3" />
+ <div className="w-72 max-w-[80%] rounded-2xl bg-ps-surface border border-line dark:border-slate-700 p-4 space-y-2">
+ <div className="h-3 bg-sunken dark:bg-slate-700 rounded w-24" />
+ <div className="h-3 bg-sunken dark:bg-slate-700/70 rounded w-full" />
+ <div className="h-3 bg-sunken dark:bg-slate-700/70 rounded w-2/3" />
  </div>
  </div>
  ))}
@@ -2831,12 +2826,12 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {(loadingOlder || hasMoreOlder) && (
  <div className="flex justify-center py-1">
  {loadingOlder ? (
- <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+ <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
  ) : (
  <button
  type="button"
  onClick={() => loadOlderMessages()}
- className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 cursor-pointer"
+ className="text-xs font-bold text-link dark:text-brand-400 hover:text-brand-500 cursor-pointer"
  >
  Load older messages
  </button>
@@ -2859,9 +2854,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  className={`flex items-start gap-3 transition-all rounded-2xl p-1.5 ${
  message.fromMe ? 'justify-end' : 'justify-start'
  } ${
- isSelectionMode ? 'cursor-pointer hover:bg-slate-200/50 dark:hover:bg-slate-800/60' : ''
+ isSelectionMode ? 'cursor-pointer hover:bg-sunken/50 dark:hover:bg-slate-800/60' : ''
  } ${
- isMsgSelected ? 'bg-emerald-50/70 dark:bg-emerald-950/30 ring-2 ring-emerald-500/50' : ''
+ isMsgSelected ? 'bg-brand-50/70 dark:bg-brand-950/30 ring-2 ring-brand-500/50' : ''
  } ${
  isHighlighted ? 'whatsapp-highlight' : ''
  } group`}
@@ -2876,8 +2871,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  }}
  className={`mt-2 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
  isMsgSelected
- ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
- : 'bg-ps-input border-slate-300 dark:border-slate-600 hover:border-emerald-500'
+ ? 'bg-primary border-brand-600 text-white shadow-xs'
+ : 'bg-ps-input border-line dark:border-slate-600 hover:border-brand-500'
  }`}
  aria-label={`Select message ${message.id}`}
  >
@@ -2893,18 +2888,18 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  onContextMenu={(e) => handleMsgContextMenu(e, message)}
  className={`relative max-w-[86%] rounded-2xl border p-3 shadow-sm transition-all ${
  message.fromMe
- ? 'bg-emerald-600 border-emerald-600 text-white'
- : 'bg-ps-surface border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100'
- } ${isHighlighted ? 'ring-2 ring-emerald-400 dark:ring-emerald-400' : ''}`}>
+ ? 'bg-primary border-brand-600 text-white'
+ : 'bg-ps-surface border-line dark:border-slate-700 text-ink dark:text-slate-100'
+ } ${isHighlighted ? 'ring-2 ring-brand-400 dark:ring-brand-400' : ''}`}>
  <div className="flex items-center justify-between gap-4 mb-1.5">
- <p className={`text-[10px] font-bold truncate ${message.fromMe ? 'text-emerald-50' : 'text-slate-500 dark:text-slate-400'}`}>
+ <p className={`text-xs font-bold truncate ${message.fromMe ? 'text-brand-50' : 'text-muted dark:text-slate-400'}`}>
  {message.fromMe ? 'You' : message.senderName}
  </p>
  <div className="flex items-center gap-1.5">
- <p className={`text-[10px] shrink-0 tabular-nums ${message.fromMe ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'}`} title="Scraped message ID">
+ <p className={`text-xs shrink-0 tabular-nums ${message.fromMe ? 'text-brand-100' : 'text-muted dark:text-slate-500'}`} title="Reference number">
  ID {message.id}
  </p>
- <p className={`text-[10px] shrink-0 ${message.fromMe ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-500'}`}>
+ <p className={`text-xs shrink-0 ${message.fromMe ? 'text-brand-100' : 'text-muted dark:text-slate-500'}`}>
  {formatDateTime(message.createdAt)}
  </p>
  {!isSelectionMode && (
@@ -2916,7 +2911,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  promptDeleteMessage(message)
  }}
  className={`opacity-0 group-hover:opacity-100 p-0.5 rounded transition-opacity cursor-pointer ${
- message.fromMe ? 'text-emerald-200 hover:text-white' : 'text-slate-400 hover:text-rose-500'
+ message.fromMe ? 'text-brand-200 hover:text-white' : 'text-muted hover:text-rose-500'
  }`}
  >
  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2930,7 +2925,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {message.body || `[${message.type}]`}
  </p>
  {!message.fromMe && message.from && (
- <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-2 truncate">{message.from}</p>
+ <p className="text-xs text-muted dark:text-slate-500 font-mono mt-2 truncate">{message.from}</p>
  )}
  </div>
  </div>
@@ -2943,20 +2938,20 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
 
  {/* 📱 WHATSAPP WEB SELECTION ACTION BAR (Bottom Bar) */}
  {isSelectionMode && selectedChat && (
- <div className="p-3 bg-ps-surface bg-ps-surface border-t border-slate-200 dark:border-slate-700/80 shadow-lg flex items-center justify-between gap-3 animate-fadeIn z-20">
+ <div className="p-3 bg-ps-surface bg-ps-surface border-t border-line dark:border-slate-700/80 shadow-lg flex items-center justify-between gap-3 animate-fadeIn z-20">
  {/* Left: Cancel X + Selection Count */}
  <div className="flex items-center gap-3">
  <button
  type="button"
  title="Cancel selection"
  onClick={handleCancelSelectionMode}
- className="p-2 rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition-colors cursor-pointer"
+ className="p-2 rounded-full text-muted hover:text-ink dark:text-slate-400 dark:hover:text-slate-100 hover:bg-sunken dark:hover:bg-slate-700/80 transition-colors cursor-pointer"
  >
  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
  </svg>
  </button>
- <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+ <span className="text-xs sm:text-sm font-bold text-ink dark:text-slate-100">
  {selectedMessageIds.length} selected
  </span>
  </div>
@@ -2966,7 +2961,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={toggleSelectAllMessages}
- className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+ className="px-3 py-1.5 rounded-xl border border-line dark:border-slate-700 text-xs font-bold text-ink dark:text-slate-300 hover:bg-sunken dark:hover:bg-slate-700 transition-colors cursor-pointer"
  >
  {selectedMessageIds.length === messages.length ? 'Deselect All' : 'Select All'}
  </button>
@@ -2993,10 +2988,10 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <div className={`flex h-full flex-col animate-fadeIn bg-ps-page bg-ps-surface ${
  simulatorMode === 'mobile'
  ? 'z-30 w-full shrink-0 sm:absolute sm:inset-0 sm:z-40'
- : 'z-30 w-full shrink-0 border-l border-slate-200 shadow-xl dark:border-slate-700 sm:w-80 md:w-96'
+ : 'z-30 w-full shrink-0 border-l border-line shadow-xl dark:border-slate-700 sm:w-80 md:w-96'
  }`}>
  {/* Search Drawer Header */}
- <div className="p-4 border-b border-slate-100 dark:border-slate-700/80 flex items-center justify-between gap-3 bg-ps-surface bg-ps-page">
+ <div className="p-4 border-b border-line dark:border-slate-700/80 flex items-center justify-between gap-3 bg-ps-surface bg-ps-page">
  <div className="flex items-center gap-3">
  <button
  type="button"
@@ -3007,20 +3002,20 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  setSearchResults([])
  setHasMoreSearch(false)
  }}
- className="p-1.5 rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
+ className="p-1.5 rounded-full text-muted hover:text-ink dark:text-slate-400 dark:hover:text-slate-100 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
  >
  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
  </svg>
  </button>
- <h3 className="text-sm font-black text-slate-900 dark:text-slate-100">Search messages</h3>
+ <h3 className="text-sm font-black text-ink dark:text-slate-100">Search messages</h3>
  </div>
  </div>
 
  {/* Search Input Bar */}
- <div className="p-3 border-b border-slate-100 dark:border-slate-700/80 bg-ps-page/50">
+ <div className="p-3 border-b border-line dark:border-slate-700/80 bg-ps-page/50">
  <div className="relative w-full">
- <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
+ <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted dark:text-slate-500">
  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
  </svg>
@@ -3031,7 +3026,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  value={messageSearchQuery}
  onChange={(e) => setMessageSearchQuery(e.target.value)}
  placeholder="Search messages"
- className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-ps-surface text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all"
+ className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-line dark:border-slate-700 bg-ps-surface text-ink dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent transition-all"
  />
  <button
  type="button"
@@ -3042,7 +3037,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  setHasMoreSearch(false)
  searchInputRef.current?.focus()
  }}
- className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+ className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted hover:text-muted dark:hover:text-slate-200 cursor-pointer"
  >
  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -3053,22 +3048,22 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
 
  {/* Search Results List */}
  <div
- className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"
+ className="flex-1 overflow-y-auto divide-y divide-line dark:divide-slate-800"
  onScroll={handleSearchResultsScroll}
  >
  {!messageSearchQuery.trim() ? (
  <div className="text-center py-16 px-4">
- <div className="w-12 h-12 rounded-2xl bg-slate-100 /80 mx-auto mb-3 flex items-center justify-center text-slate-400 dark:text-slate-500">
+ <div className="w-12 h-12 rounded-2xl bg-sunken /80 mx-auto mb-3 flex items-center justify-center text-muted dark:text-slate-500">
  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
  </svg>
  </div>
- <p className="text-xs font-bold text-slate-700 dark:text-slate-300">Search messages</p>
- <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Search for messages within this chat</p>
+ <p className="text-xs font-bold text-ink dark:text-slate-300">Search messages</p>
+ <p className="text-xs text-muted dark:text-slate-500 mt-1">Search for messages within this chat</p>
  </div>
  ) : searchingMessages && searchResults.length === 0 ? (
  <div className="flex justify-center py-16">
- <span className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+ <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
  </div>
  ) : searchResults.length === 0 ? (
  <div className="text-center py-16 px-4 animate-fadeIn">
@@ -3077,8 +3072,8 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <path strokeLinecap="round" strokeLinejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  </div>
- <p className="text-xs font-bold text-slate-700 dark:text-slate-300">No message found</p>
- <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 truncate max-w-[200px] mx-auto">
+ <p className="text-xs font-bold text-ink dark:text-slate-300">No message found</p>
+ <p className="text-xs text-muted dark:text-slate-500 mt-1 truncate max-w-[200px] mx-auto">
  No messages match &ldquo;{messageSearchQuery}&rdquo;
  </p>
  </div>
@@ -3096,17 +3091,17 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  handleJumpToMessage(msg.id)
  }
  }}
- className="p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left group"
+ className="p-3.5 hover:bg-canvas dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left group"
  >
  <div className="flex items-center justify-between gap-2 mb-1">
- <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+ <span className="text-xs font-bold text-link dark:text-brand-400">
  {msg.fromMe ? 'You' : msg.senderName}
  </span>
- <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium tabular-nums">
+ <span className="text-xs text-muted dark:text-slate-500 font-medium tabular-nums">
  ID {msg.id} · {formatTimeOnly(msg.createdAt) || formatDateTime(msg.createdAt)}
  </span>
  </div>
- <p className="text-xs text-slate-700 dark:text-slate-200 line-clamp-2 leading-relaxed">
+ <p className="text-xs text-ink dark:text-slate-200 line-clamp-2 leading-relaxed">
  <HighlightMatchedText text={msg.body} query={messageSearchQuery} />
  </p>
  </div>
@@ -3114,7 +3109,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  {(loadingMoreSearch || hasMoreSearch) && (
  <div className="flex justify-center py-3">
  {loadingMoreSearch ? (
- <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+ <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
  ) : (
  <span className="h-1 w-1" aria-hidden />
  )}
@@ -3130,66 +3125,66 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  </div>
 
  {simulatorMode === 'mobile' && !showMobileMessages && (
- <nav className="shrink-0 border-t border-slate-200 bg-ps-surface px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 sm:rounded-b-[1.2rem]">
+ <nav className="shrink-0 border-t border-line bg-ps-surface px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 sm:rounded-b-[1.2rem]">
  <div className="grid grid-cols-3 gap-0.5 sm:grid-cols-4">
  <button
  type="button"
  onClick={() => handleFilterChange('all')}
  className={`flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 transition-colors ${
- chatFilter === 'all' ? 'text-emerald-600' : 'text-slate-500 hover:text-slate-700'
+ chatFilter === 'all' ? 'text-link' : 'text-muted hover:text-ink'
  }`}
  >
  <span className={`flex h-8 w-12 items-center justify-center rounded-full ${
- chatFilter === 'all' ? 'bg-emerald-100' : ''
+ chatFilter === 'all' ? 'bg-brand-100' : ''
  }`}>
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={chatFilter === 'all' ? 2.4 : 1.8}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
  </svg>
  </span>
- <span className="text-[10px] font-bold">All</span>
- {filterLoading.all && <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />}
+ <span className="text-xs font-bold">All</span>
+ {filterLoading.all && <span className="h-1 w-1 rounded-full bg-primary animate-pulse" />}
  </button>
  <button
  type="button"
  onClick={() => handleFilterChange('monitored')}
  className={`flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 transition-colors ${
- chatFilter === 'monitored' ? 'text-emerald-600' : 'text-slate-500 hover:text-slate-700'
+ chatFilter === 'monitored' ? 'text-link' : 'text-muted hover:text-ink'
  }`}
  >
  <span className={`flex h-8 w-12 items-center justify-center rounded-full ${
- chatFilter === 'monitored' ? 'bg-emerald-100' : ''
+ chatFilter === 'monitored' ? 'bg-brand-100' : ''
  }`}>
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={chatFilter === 'monitored' ? 2.4 : 1.8}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
  </svg>
  </span>
- <span className="text-[10px] font-bold">Monitored</span>
- {filterLoading.monitored && <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />}
+ <span className="text-xs font-bold">Monitored</span>
+ {filterLoading.monitored && <span className="h-1 w-1 rounded-full bg-primary animate-pulse" />}
  </button>
  <button
  type="button"
  onClick={() => { setSimulatorMode('web'); setShowMobileMessages(false) }}
- className="hidden flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-slate-500 transition-colors hover:text-slate-700 sm:flex"
+ className="hidden flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-muted transition-colors hover:text-ink sm:flex"
  >
  <span className="flex h-8 w-12 items-center justify-center rounded-full">
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
  </svg>
  </span>
- <span className="text-[10px] font-bold">Web</span>
+ <span className="text-xs font-bold">Web</span>
  </button>
  <button
  type="button"
  onClick={closeSimulator}
- className="flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-slate-500 transition-colors hover:text-rose-600"
- aria-label="Close simulator"
+ className="flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-muted transition-colors hover:text-rose-600"
+ aria-label="Close messages"
  >
  <span className="flex h-8 w-12 items-center justify-center rounded-full">
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
  </svg>
  </span>
- <span className="text-[10px] font-bold">Close</span>
+ <span className="text-xs font-bold">Close</span>
  </button>
  </div>
  <div className="mx-auto mt-1 mb-0.5 hidden h-1 w-24 rounded-full bg-slate-300/90 sm:block sm:mb-1" aria-hidden="true" />
@@ -3220,7 +3215,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <div
  ref={chatContextMenuRef}
  style={{ position: 'fixed', top: chatContextMenu.y, left: chatContextMenu.x, zIndex: 9999 }}
- className={`min-w-[230px] bg-ps-surface bg-ps-surface border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-scaleUp backdrop-blur-md ${
+ className={`min-w-[230px] bg-ps-surface bg-ps-surface border border-line dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-scaleUp backdrop-blur-md ${
  chatContextMenu.openUpward ? 'origin-bottom-left' : 'origin-top-left'
  }`}
  >
@@ -3228,9 +3223,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatContextMenu(p => ({ ...p, isOpen: false })); setIsSearchOpen(true) }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
  </svg>
  <span>Search</span>
@@ -3240,23 +3235,23 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatContextMenu(p => ({ ...p, isOpen: false })); setIsSelectionMode(true); setSelectedMessageIds([]) }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>Select messages</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 3. Pin / Unpin */}
  <button
  type="button"
  onClick={() => { setChatContextMenu(p => ({ ...p, isOpen: false })); togglePinChat(selectedChat) }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-slate-400 dark:text-slate-300" fill="currentColor">
+ <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-muted dark:text-slate-300" fill="currentColor">
  <path d="M16 3H8C7.45 3 7 3.45 7 4V5.5C7 6.05 7.45 6.5 8 6.5H9V11.5L7.29 13.21C7.11 13.39 7 13.65 7 13.91V15.5C7 16.05 7.45 16.5 8 16.5H11V21C11 21.55 11.45 22 12 22C12.55 22 13 21.55 13 21V16.5H16C16.55 16.5 17 16.05 17 15.5V13.91C17 13.65 16.89 13.39 16.71 13.21L15 11.5V6.5H16C16.55 6.5 17 6.05 17 5.5V4C17 3.45 16.55 3 16 3Z" />
  </svg>
  <span>{pinnedJids.includes(selectedChat.jid) ? 'Unpin chat' : 'Pin chat'}</span>
@@ -3266,23 +3261,23 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatContextMenu(p => ({ ...p, isOpen: false })); handleToggleMonitorSingle(selectedChat) }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className={`w-4 h-4 shrink-0 ${selectedChat.isMonitored ? 'text-amber-500' : 'text-emerald-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className={`w-4 h-4 shrink-0 ${selectedChat.isMonitored ? 'text-amber-500' : 'text-brand-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>{selectedChat.isMonitored ? 'Unmonitor chat' : 'Monitor chat'}</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 5. Close chat */}
  <button
  type="button"
  onClick={() => { setChatContextMenu(p => ({ ...p, isOpen: false })); handleCloseChat() }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
  </svg>
  <span>Close chat</span>
@@ -3292,15 +3287,15 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatContextMenu(p => ({ ...p, isOpen: false })); promptClearChat(selectedChat) }}
- className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3.5 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
  </svg>
  <span>Clear chat</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+ <div className="my-1 border-t border-line dark:border-slate-700/70" />
 
  {/* 7. Delete chat */}
  <button
@@ -3325,7 +3320,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <div
  ref={chatListCtxMenuRef}
  style={{ position: 'fixed', top: chatListContextMenu.y, left: chatListContextMenu.x, zIndex: 9999 }}
- className={`min-w-[210px] bg-ps-surface bg-ps-surface border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-scaleUp backdrop-blur-md ${
+ className={`min-w-[210px] bg-ps-surface bg-ps-surface border border-line dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-scaleUp backdrop-blur-md ${
  chatListContextMenu.openUpward ? 'origin-bottom-left' : 'origin-top-left'
  }`}
  >
@@ -3333,9 +3328,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatListContextMenu(p => ({ ...p, isOpen: false })); togglePinChat(c) }}
- className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-slate-400" fill="currentColor">
+ <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-current text-muted" fill="currentColor">
  <path d="M16 3H8C7.45 3 7 3.45 7 4V5.5C7 6.05 7.45 6.5 8 6.5H9V11.5L7.29 13.21C7.11 13.39 7 13.65 7 13.91V15.5C7 16.05 7.45 16.5 8 16.5H11V21C11 21.55 11.45 22 12 22C12.55 22 13 21.55 13 21V16.5H16C16.55 16.5 17 16.05 17 15.5V13.91C17 13.65 16.89 13.39 16.71 13.21L15 11.5V6.5H16C16.55 6.5 17 6.05 17 5.5V4C17 3.45 16.55 3 16 3Z" />
  </svg>
  <span>{isPinnedCtx ? 'Unpin chat' : 'Pin chat'}</span>
@@ -3345,9 +3340,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatListContextMenu(p => ({ ...p, isOpen: false })); handleToggleMonitorSingle(c) }}
- className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className={`w-4 h-4 shrink-0 ${c.isMonitored ? 'text-amber-500' : 'text-emerald-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className={`w-4 h-4 shrink-0 ${c.isMonitored ? 'text-amber-500' : 'text-brand-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>{c.isMonitored ? 'Unmonitor' : 'Monitor'}</span>
@@ -3357,15 +3352,15 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <button
  type="button"
  onClick={() => { setChatListContextMenu(p => ({ ...p, isOpen: false })); handleClearChatFromDropdown(c) }}
- className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
  </svg>
  <span>Clear chat</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/60" />
+ <div className="my-1 border-t border-line dark:border-slate-700/60" />
 
  {/* Delete chat */}
  <button
@@ -3387,7 +3382,7 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  <div
  ref={msgCtxMenuRef}
  style={{ position: 'fixed', top: msgContextMenu.y, left: msgContextMenu.x, zIndex: 9999 }}
- className={`min-w-[190px] bg-ps-surface bg-ps-surface border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-scaleUp backdrop-blur-md ${
+ className={`min-w-[190px] bg-ps-surface bg-ps-surface border border-line dark:border-slate-700/80 rounded-2xl shadow-2xl py-1.5 animate-scaleUp backdrop-blur-md ${
  msgContextMenu.openUpward ? 'origin-bottom-left' : 'origin-top-left'
  }`}
  >
@@ -3401,9 +3396,9 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  }
  setMsgContextMenu(p => ({ ...p, isOpen: false }))
  }}
- className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
  </svg>
  <span>Copy text</span>
@@ -3417,15 +3412,15 @@ const ScrapedChats = ({ setToast, onGoToConnect, onBack }) => {
  toggleSelectMessage(msgContextMenu.message.id)
  setMsgContextMenu(p => ({ ...p, isOpen: false }))
  }}
- className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
+ className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-semibold text-ink dark:text-slate-200 hover:bg-sunken dark:hover:bg-slate-700/70 transition-colors cursor-pointer text-left"
  >
- <svg className="w-4 h-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+ <svg className="w-4 h-4 shrink-0 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
  </svg>
  <span>Select message</span>
  </button>
 
- <div className="my-1 border-t border-slate-100 dark:border-slate-700/60" />
+ <div className="my-1 border-t border-line dark:border-slate-700/60" />
 
  {/* Delete message */}
  <button

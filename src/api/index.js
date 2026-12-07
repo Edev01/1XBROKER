@@ -1,8 +1,4 @@
-const LIVE_API = 'https://cultural-looking-based-benefits.trycloudflare.com'
-const configuredApi = String(import.meta.env.VITE_SCRAPPER_URL || '').replace(/\/$/, '')
-const BASE_URL = configuredApi && !configuredApi.includes('mostly-absolute-shareware-constitution')
-  ? configuredApi
-  : LIVE_API
+import { API_BASE_URL as BASE_URL } from '../config'
 
 export const API_ENDPOINTS = {
  adminSignup: `${BASE_URL}/api/auth/admin/signup`,
@@ -45,6 +41,7 @@ export const PROPERTY_STATUS_ENUM = [
 
 /** Statuses users can set from the property modal / tile controls. */
 export const PROPERTY_STATUS_SELECTABLE = [
+ 'AVAILABLE',
  'SOLD',
  'RENTED',
  'ON_HOLD',
@@ -75,7 +72,7 @@ export const setUnauthorizedHandler = (handler) => {
 }
 
 export const isJwtExpired = (token) => {
- if (!token || token === 'demo-local-token') return false
+ if (!token) return false
  try {
  const parts = String(token).split('.')
  if (parts.length < 2) return true
@@ -92,8 +89,6 @@ const clearLocalSession = () => {
  try {
  localStorage.removeItem('authToken')
  localStorage.removeItem('currentUser')
- localStorage.removeItem('admin_active_tab')
- localStorage.removeItem('user_active_tab')
  } catch (_) {}
 }
 
@@ -135,7 +130,7 @@ const persistBillingOnUser = (billing) => {
  const user = JSON.parse(saved)
  user.billing = billing
  localStorage.setItem('currentUser', JSON.stringify(user))
- window.dispatchEvent(new CustomEvent('propsync-billing', { detail: billing }))
+ window.dispatchEvent(new CustomEvent('datalou-billing', { detail: billing }))
  } catch (_) {}
 }
 
@@ -466,7 +461,7 @@ export const authApi = {
   const token = localStorage.getItem('authToken')
   const userId = getLoggedInUserId()
 
-  if (token && token !== 'demo-local-token') {
+  if (token) {
    try {
     const result = await apiRequest(API_ENDPOINTS.logout, { method: 'POST' })
     console.log('[auth] POST /api/auth/logout ok', { userId, result })
@@ -1153,6 +1148,7 @@ export const billingApi = {
 
 export const adminApi = {
   listUsers: () => apiRequest(API_ENDPOINTS.users),
+  createUser: (user) => apiRequest(API_ENDPOINTS.users, { method: 'POST', body: JSON.stringify(user) }),
   setBilling: (id, action) => apiRequest(`${API_ENDPOINTS.users}/${encodeURIComponent(id)}/billing`, {
     method: 'POST',
     body: JSON.stringify({ action }),

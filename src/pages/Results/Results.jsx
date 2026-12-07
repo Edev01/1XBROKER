@@ -1,12 +1,10 @@
-import { useLocation, useNavigate } from 'react-router-dom'
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import PropertyFilters, { DEFAULT_FILTERS } from '../../components/PropertyFilters/PropertyFilters'
-import { CardSkeleton } from '../../components/Skeleton/Skeleton'
-import AppBar from '../../components/AppBar/AppBar'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react'
+import { SearchX } from 'lucide-react'
+import { DEFAULT_FILTERS } from '../../components/PropertyFilters/PropertyFilters'
+import PropertyCard, { PropertyGrid, PropertyGridSkeleton } from '../../components/PropertyCard/PropertyCard'
+import { EmptyState, Notice } from '../../components/ui'
 import PropertyModal from '../../components/PropertyModal/PropertyModal'
-import CustomDropdown from '../../components/ui/CustomDropdown'
-import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_ENUM, PROPERTY_STATUS_SELECTABLE, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
+import { mlSearchApi, normalizeApi, propertyApi, PROPERTY_STATUS_SELECTABLE, favoritesApi, propertyFeedbackApi, propertyCommentsApi } from '../../api'
 import { mapApiPropertyCard } from '../../utils/favorites'
 import {
   mergeFavouritesIntoResults,
@@ -16,34 +14,6 @@ import {
 } from '../../utils/propertySync'
 
 const ITEMS_PER_PAGE = 20
-
-const RESULTS_APP_MENUS = [
- {
-  id: 'searchMenu',
-  label: 'Search',
-  children: [
-   { id: 'search', label: 'Search Properties' },
-   { id: 'saved', label: 'Favorites' },
-   { id: 'flaggedPrices', label: 'Flagged Prices' },
-  ],
- },
- {
-  id: 'whatsappMenu',
-  label: 'WhatsApp',
-  children: [
-   { id: 'connect', label: 'WhatsApp Connect' },
-   { id: 'scrapedChats', label: 'Scraped Chats' },
-  ],
- },
- {
-  id: 'moreMenu',
-  label: 'More',
-  children: [
-   { id: 'complaints', label: 'Complaints' },
-   { id: 'resetPassword', label: 'Reset Password' },
-  ],
- },
-]
 
 // 🧠 Helper to analyze and explain why normalization occurred for search results
 const analyzeNormalizationReasons = (rawResults = [], filters = {}, normStatus = null) => {
@@ -420,65 +390,6 @@ const normalizeMLResult = (item, index) => {
  }
 }
 
-const formatPrice = (price, purpose, priceFormatted, asBudget = false) => {
- let label = ''
- if (priceFormatted && String(priceFormatted).trim()) {
-  label = String(priceFormatted).trim()
- } else if (price === null || price === undefined || isNaN(price) || price <= 0) {
-  label = 'Price on Call'
- } else if (purpose === 'Rent') {
-  label = `PKR ${price.toLocaleString()}/mo`
- } else if (price >= 10000000) {
-  label = `PKR ${(price / 10000000).toFixed(2).replace(/\.?0+$/, '')} Cr`
- } else if (price >= 100000) {
-  label = `PKR ${(price / 100000).toFixed(0)} Lac`
- } else {
-  label = `PKR ${price.toLocaleString()}`
- }
- label = label.replace(/^@\s*/, '').trim()
- if (!asBudget) return label
- if (!label || /on\s+call/i.test(label)) return 'Budget on Call'
- const amount = label
-  .replace(/^(budget|demand|price|pkr)\s+/i, '')
-  .replace(/^@\s*/, '')
-  .trim()
- if (!amount) return 'Budget on Call'
- return `Budget ${amount}`
-}
-
-const formatDate = iso => {
- if (!iso) return ''
- try {
- return new Date(iso).toLocaleDateString('en-PK', {
- day: '2-digit',
- month: 'short',
- hour: '2-digit',
- minute: '2-digit',
- })
- } catch {
- return iso
- }
-}
-
-const SORT_OPTIONS = [
- 'Newest First',
- 'Oldest First',
- 'Price: Low to High',
- 'Price: High to Low',
- 'Title: A to Z',
- 'Title: Z to A',
-]
-
-const STATUS_FILTER_OPTIONS = ['ALL', ...PROPERTY_STATUS_ENUM]
-
-const formatStatusFilterLabel = (status) => {
- if (!status || String(status).toUpperCase() === 'ALL') return 'All'
- return String(status)
-  .toLowerCase()
-  .replace(/_/g, ' ')
-  .replace(/\b\w/g, (l) => l.toUpperCase())
-}
-
 const sortResults = (list, sortBy) => {
  const items = [...list]
  switch (sortBy) {
@@ -496,427 +407,6 @@ const sortResults = (list, sortBy) => {
  return items.sort((a, b) => new Date(b.scrapedAt) - new Date(a.scrapedAt))
  }
 }
-
-const formatListingStatus = (status) => (
- String(status || 'AVAILABLE')
- .toLowerCase()
- .replace(/_/g, ' ')
- .replace(/\b\w/g, (letter) => letter.toUpperCase())
-)
-
-const listingStatusClass = (status) => {
- const normalized = String(status || 'AVAILABLE').toUpperCase()
- const styles = {
- AVAILABLE: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
- SOLD: 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
- RENTED: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
- RESERVED: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
- WITHDRAWN: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
- ON_HOLD: 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300',
- }
- return styles[normalized] || styles.AVAILABLE
-}
-
-const PropertyStatusSelect = ({ value, options, disabled, onChange, className = '' }) => (
- <div
- onClick={(event) => event.stopPropagation()}
- onMouseDown={(event) => event.stopPropagation()}
- className={className}
- >
- <CustomDropdown
- value={value || 'AVAILABLE'}
- options={options}
- disabled={disabled}
- onChange={onChange}
- formatOption={formatListingStatus}
- placeholder="Status"
- minMenuWidth={150}
- className="w-auto min-w-[7.5rem] [&>button]:h-8 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:text-[10px] [&>button]:font-bold"
- />
- </div>
-)
-const SOLD_RIBBON_TEXT = 'Sold · Sold · Sold · Sold · Sold · Sold · '
-
-const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, asBudget = false }) => {
- const status = String(p.status || '').toUpperCase()
- const isSold = status === 'SOLD'
- const isRented = status === 'RENTED'
- const isOnHold = status === 'ON_HOLD'
-
- return (
- <div
- onClick={() => onSelect(p)}
- className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-[border-color,box-shadow] hover:border-emerald-300 hover:shadow-md [content-visibility:auto] [contain-intrinsic-size:auto_240px] dark:border-slate-700 dark:bg-black dark:hover:border-emerald-600"
- >
- <button
- type="button"
- aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
- onClick={(e) => {
- e.stopPropagation()
- onToggleFavorite?.(p)
- }}
- className={`absolute bottom-2 right-2 z-30 flex h-7 w-7 items-center justify-center rounded-full border shadow-md backdrop-blur-sm transition active:scale-95 ${
- favorited
- ? 'border-rose-200 bg-rose-500 text-white shadow-rose-500/30'
- : 'border-white/80 bg-white/95 text-slate-500 hover:border-rose-200 hover:text-rose-500 dark:border-slate-600 dark:bg-slate-800/95 dark:text-slate-300'
- }`}
- >
- <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
- </svg>
- </button>
-
- {isSold ? (
- <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl [contain:paint]">
- <div className="absolute left-1/2 top-1/2 w-[165%] -translate-x-1/2 -translate-y-1/2 -rotate-[35deg]">
- <div className="overflow-hidden border-y-[3px] border-white/70 bg-red-600/45 py-2 shadow-md">
- <p className="whitespace-nowrap px-3 text-center text-[11px] font-bold uppercase tracking-[0.2em] text-white">
- {SOLD_RIBBON_TEXT}
- </p>
- </div>
- </div>
- </div>
- ) : isRented ? (
- <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-amber-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-amber-600">
- Rented
- </div>
- ) : isOnHold ? (
- <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-orange-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-orange-600">
- On Hold
- </div>
- ) : (
- <div
- className={`pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 py-1 text-center text-[10px] font-bold uppercase tracking-wide shadow-sm ${
- p.purpose === 'Buy'
- ? 'bg-blue-600 text-white dark:bg-blue-500'
- : 'bg-amber-400 text-amber-950 dark:bg-amber-400 dark:text-amber-950'
- }`}
- >
- For {p.purpose}
- </div>
- )}
-
- <div className="flex h-16 flex-col items-center justify-center bg-white dark:bg-black">
- {(p.whatsappMessageId !== null && p.whatsappMessageId !== undefined && p.whatsappMessageId !== '') && (
- <span className="absolute left-1.5 top-1.5 z-10 rounded-md bg-slate-900/80 px-1 py-0.5 text-[9px] font-bold tabular-nums text-white dark:bg-black/70" title="Scraped message ID">
- ID {p.whatsappMessageId}
- </span>
- )}
- {(p.seqInChat !== null && p.seqInChat !== undefined && p.seqInChat !== '') && (
- <span className="absolute right-1.5 top-1.5 z-10 rounded-md bg-slate-700/80 px-1 py-0.5 text-[9px] font-bold tabular-nums text-white dark:bg-black/70" title="Chat sequence">
- #{p.seqInChat}
- </span>
- )}
- <svg className="h-7 w-7 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="m3 11 9-8 9 8M5.5 9.5V21h13V9.5M9.5 21v-6h5v6" />
- </svg>
- <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
- {p.type || p.subType || 'Property'}
- </span>
- </div>
-
- <div className="flex flex-1 flex-col p-2.5">
- <h3 className="mb-0.5 line-clamp-1 text-xs font-bold text-slate-900 group-hover:text-emerald-600 dark:text-slate-100 dark:group-hover:text-emerald-400">
- {p.title}
- </h3>
- <p className="mb-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
- <svg className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z" /></svg>
- {p.location}{p.city ? `, ${p.city}` : ''}
- </p>
- {(p.chatName || p.scrapedFrom) && (
- <p className="mb-1 truncate text-[10px] font-medium text-slate-400 dark:text-slate-500" title={p.chatName || p.scrapedFrom}>
- {p.chatName || p.scrapedFrom}
- </p>
- )}
- <p className="mb-1.5 text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
- {formatPrice(p.price, p.purpose, p.priceFormatted, asBudget)}
- </p>
- <div className="mb-1.5 flex flex-wrap gap-1">
- {p.subType && <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-600 dark:bg-black dark:text-slate-300">{p.subType}</span>}
- </div>
- {(() => {
- const note = String(p.comments?.[0]?.comment || p.comments?.[0]?.text || '').trim()
- if (!note) return null
- return (
- <p
- className="mb-1.5 line-clamp-2 rounded-md border border-amber-200/80 bg-amber-50 px-1.5 py-1 text-[10px] leading-snug text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
- title={note}
- >
- {note}
- </p>
- )
- })()}
- <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-1.5 pr-8 dark:border-slate-700">
- {p.phone ? (
- <span className="truncate text-[10px] font-semibold text-slate-600 dark:text-slate-300">{p.phone}</span>
- ) : (
- <span className="text-[10px] text-slate-400">No contact</span>
- )}
- <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">View</span>
- </div>
- </div>
- </div>
- )
-})
-PropertyCard.displayName = 'PropertyCard'
-
-const ResultsToolbar = ({
- draftFilters,
- setDraftFilters,
- onSearch,
- onBack,
- viewStatus,
- setViewStatus,
- viewSortBy,
- setViewSortBy,
-}) => {
- const [searchOpen, setSearchOpen] = useState(false)
-
- const handleSearch = (filters) => {
- onSearch?.(filters)
- setSearchOpen(false)
- }
-
- return (
- <div className="border-b border-ps bg-ps-input px-3 pb-3 pt-3 sm:px-5 sm:pt-4">
- <div className="mb-2 flex flex-wrap items-center gap-2 sm:mb-0">
- <button
- type="button"
- onClick={onBack}
- className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 shadow-sm transition hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
- >
- <svg className="h-4 w-4 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10 19 3 12m0 0 7-7m-7 7h18" /></svg>
- <span className="truncate">Search Results</span>
- </button>
-
- <div className="ml-auto flex items-center gap-2">
- {searchOpen ? (
- <button
- type="button"
- onClick={() => setSearchOpen(false)}
- className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
- >
- <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
- Hide search
- </button>
- ) : (
- <button
- type="button"
- onClick={() => setSearchOpen(true)}
- className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:from-emerald-600 hover:to-teal-600 sm:text-sm"
- >
- <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
- Edit search
- </button>
- )}
- </div>
- </div>
-
- <AnimatePresence initial={false}>
- {searchOpen ? (
- <motion.div
- key="edit-search-panel"
- initial={{ opacity: 0, height: 0 }}
- animate={{ opacity: 1, height: 'auto' }}
- exit={{ opacity: 0, height: 0 }}
- transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }}
- className="overflow-hidden"
- >
- <div className="mx-auto w-full max-w-5xl pt-3">
- <PropertyFilters
- variant="results"
- filters={draftFilters}
- setFilters={setDraftFilters}
- onSearch={handleSearch}
- />
- </div>
- </motion.div>
- ) : (
- <motion.div
- key="quick-filters-bar"
- initial={{ opacity: 0, y: -6 }}
- animate={{ opacity: 1, y: 0 }}
- exit={{ opacity: 0, y: -6 }}
- transition={{ duration: 0.2 }}
- className="mx-auto w-full max-w-5xl pt-3"
- >
- <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end">
- <div className="w-full sm:w-48">
- <CustomDropdown
- label="Sort"
- value={viewSortBy || 'Newest First'}
- options={SORT_OPTIONS}
- onChange={setViewSortBy}
- />
- </div>
- <div className="w-full sm:w-44">
- <CustomDropdown
- label="Status"
- value={viewStatus || 'ALL'}
- options={STATUS_FILTER_OPTIONS}
- formatOption={formatStatusFilterLabel}
- onChange={setViewStatus}
- />
- </div>
- </div>
- </motion.div>
- )}
- </AnimatePresence>
- </div>
- )
-}
-
-const SEARCH_ANIM_MS = 50
-
-const SearchEngineLoader = () => (
- <motion.div
- initial={{ opacity: 0, y: 8 }}
- animate={{ opacity: 1, y: 0 }}
- exit={{ opacity: 0, scale: 0.98, filter: 'blur(4px)' }}
- transition={{ duration: 0.35 }}
- className="flex flex-col items-center justify-center py-24"
- >
- <div className="relative mb-6 flex h-28 w-28 items-center justify-center">
- <motion.span
- className="absolute inset-0 rounded-full border-2 border-emerald-400/50"
- animate={{ scale: [1, 1.4, 1], opacity: [0.55, 0, 0.55] }}
- transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
- />
- <motion.span
- className="absolute inset-3 rounded-full border-2 border-teal-300/60"
- animate={{ scale: [1, 1.28, 1], opacity: [0.45, 0.08, 0.45] }}
- transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut', delay: 0.25 }}
- />
- <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/30">
- <svg className="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
- </svg>
- </div>
- </div>
- <motion.p
- animate={{ opacity: [0.45, 1, 0.45] }}
- transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
- className="text-sm font-semibold text-slate-600 dark:text-slate-300"
- >
- Searching your WhatsApp listings...
- </motion.p>
- <p className="mt-1 text-xs text-slate-400">Smart engine is parsing prices, locations &amp; property types</p>
- </motion.div>
-)
-
-// 💀 Table Skeleton Loading Component
-const TableSkeleton = () => (
- <div className="bg-ps-surface rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden animate-pulse">
- <table className="w-full table-fixed text-left text-xs">
- <thead className="bg-ps-page/60 border-b border-slate-200 dark:border-slate-700">
- <tr>
- <th className="px-4 py-3.5 w-[14%] sm:w-[12%]"><div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-14" /></th>
- <th className="px-4 py-3.5 w-[26%] sm:w-[26%]"><div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-20" /></th>
- <th className="px-4 py-3.5 w-[18%] sm:w-[18%]"><div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-16" /></th>
- <th className="px-4 py-3.5 w-[20%] sm:w-[20%]"><div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-16" /></th>
- <th className="px-4 py-3.5 w-[22%] sm:w-[24%]"><div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-24" /></th>
- </tr>
- </thead>
- <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
- {[...Array(6)].map((_, i) => (
- <tr key={i}>
- <td className="px-4 py-3.5"><div className="h-6 w-16 bg-slate-200 dark:bg-slate-700 rounded-full" /></td>
- <td className="px-4 py-3.5"><div className="h-5 bg-slate-200 dark:bg-slate-700 rounded w-24" /></td>
- <td className="px-4 py-3.5"><div className="h-5 bg-slate-200 dark:bg-slate-700 rounded w-20" /></td>
- <td className="px-4 py-3.5"><div className="h-5 bg-slate-200 dark:bg-slate-700 rounded w-20" /></td>
- <td className="px-4 py-3.5"><div className="h-6 bg-slate-200 dark:bg-slate-700 rounded-lg w-28" /></td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
-)
-
-// 📊 Table Component for Row View (table-fixed 100% width, No horizontal scroll!)
-const PropertyTable = ({ properties, onSelect, statusOptions, updatingStatusId, onStatusChange }) => (
- <div className="bg-ps-surface rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
- <table className="w-full table-fixed text-left text-xs text-slate-600 dark:text-slate-300">
- <thead className="bg-ps-page/60 text-[11px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider border-b border-slate-200 dark:border-slate-700">
- <tr>
- <th scope="col" className="w-[5%] px-3 py-3.5 text-center">#</th>
- <th scope="col" className="w-[11%] px-3 py-3.5">Status</th>
- <th scope="col" className="w-[15%] px-3 py-3.5">Property</th>
- <th scope="col" className="w-[28%] px-3 py-3.5">Location</th>
- <th scope="col" className="w-[19%] px-3 py-3.5">Price</th>
- <th scope="col" className="w-[18%] px-3 py-3.5">Contact Number</th>
- <th scope="col" className="w-[4%] px-2 py-3.5"><span className="sr-only">Actions</span></th>
- </tr>
- </thead>
- <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
- {properties.map((p, index) => (
- <tr
- key={p.id}
- onClick={() => onSelect(p)}
- className="hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer group"
- >
- <td className="px-3 py-3.5 text-center font-semibold text-slate-500 dark:text-slate-400">{index + 1}</td>
- <td className="px-3 py-3.5 whitespace-nowrap">
- <PropertyStatusSelect
- value={p.status || 'AVAILABLE'}
- options={statusOptions}
- disabled={updatingStatusId === p.id}
- onChange={(nextStatus) => onStatusChange(p.id, nextStatus)}
- />
- </td>
-
- <td className="px-3 py-3.5 overflow-hidden">
- <div className="space-y-1">
- <span
- title={p.type || 'Property'}
- className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors block truncate"
- >
- {p.type || 'Property'}
- </span>
- <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${p.purpose === 'Buy' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'}`}>
- For {p.purpose}
- </span>
- </div>
- </td>
-
- {/* Location: Location and City */}
- <td className="px-3 py-3.5 overflow-hidden whitespace-nowrap">
- <div className="flex items-center gap-1 truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
- <svg className="h-3.5 w-3.5 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z" /></svg>
- <span className="truncate" title={p.location || p.city || 'Unknown'}>
- {p.city && p.location && !p.location.toLowerCase().includes(p.city.toLowerCase())
- ? `${p.location}, ${p.city}`
- : p.location || p.city || 'Unknown'}
- </span>
- </div>
- </td>
-
- {/* Price */}
- <td className="px-3 py-3.5 whitespace-nowrap overflow-hidden">
- <span className="font-extrabold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm block truncate">
- {formatPrice(p.price, p.purpose, p.priceFormatted)}
- </span>
- </td>
-
- {/* Contact */}
- <td className="px-3 py-3.5 whitespace-nowrap overflow-hidden">
- {p.phone ? (
- <span className="inline-flex max-w-full items-center gap-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-700/60 dark:text-slate-200">
- <svg className="h-3 w-3 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 4h4l2 5-3 2a14 14 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2C9.7 21 3 14.3 3 6a2 2 0 0 1 2-2Z" /></svg>
- <span className="truncate">{p.phone}</span>
- </span>
- ) : (
- <span className="text-slate-400 text-xs italic">Not provided</span>
- )}
- </td>
- <td className="px-2 py-3.5 text-center">
- <button type="button" onClick={(event) => { event.stopPropagation(); onSelect(p) }} className="rounded-lg p-1 text-base font-black leading-none text-slate-600 hover:bg-slate-100 hover:text-emerald-600 dark:text-slate-300 dark:hover:bg-slate-700" aria-label={`View ${p.type || 'property'} details`}>⋯</button>
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
-)
 
 // 📄 Pagination — status line + pages; optional inline loader while more loads
 const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageChange, loadingMore = false }) => {
@@ -942,17 +432,16 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
  }
 
  return (
- <div className="mt-6 flex flex-col items-center gap-4 border-t border-slate-200 pt-4 dark:border-slate-800">
- <p className="inline-flex items-center justify-center gap-2 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
- Page <span className="font-bold text-slate-800 dark:text-slate-200">{currentPage}</span> of{' '}
- <span className="font-bold text-slate-800 dark:text-slate-200">{Math.max(totalPages, 1)}</span>
- <span className="mx-0.5 text-slate-300 dark:text-slate-600">·</span>
- Showing <span className="font-bold text-slate-800 dark:text-slate-200">{startItem}</span>–
- <span className="font-bold text-slate-800 dark:text-slate-200">{endItem}</span> of{' '}
- <span className="font-bold text-slate-800 dark:text-slate-200">{totalItems}</span>
+ <div className="mt-6 flex flex-col items-center gap-4 border-t border-line pt-4 dark:border-slate-800">
+ <p className="inline-flex items-center justify-center gap-2 text-center text-xs font-semibold text-muted dark:text-slate-400">
+ Page <span className="font-bold text-ink dark:text-slate-200">{currentPage}</span> of{' '}
+ <span className="font-bold text-ink dark:text-slate-200">{Math.max(totalPages, 1)}</span>
+ <span className="ml-2">Showing</span> <span className="font-bold text-ink dark:text-slate-200">{startItem}</span>–
+ <span className="font-bold text-ink dark:text-slate-200">{endItem}</span> of{' '}
+ <span className="font-bold text-ink dark:text-slate-200">{totalItems}</span>
  {loadingMore && (
  <span
- className="ml-0.5 inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent"
+ className="ml-0.5 inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-brand-500 border-t-transparent"
  aria-label="Loading more"
  />
  )}
@@ -964,7 +453,7 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
  type="button"
  onClick={() => onPageChange(currentPage - 1)}
  disabled={currentPage === 1}
- className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-ps-surface text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 cursor-pointer"
+ className="px-3 py-1.5 rounded-xl border border-line dark:border-slate-700 bg-ps-surface text-xs font-bold text-ink dark:text-slate-300 hover:bg-sunken dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 cursor-pointer"
  >
  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -974,7 +463,7 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
 
  {getPageNumbers().map((page, idx) =>
  page === '...' ? (
- <span key={`dots-${idx}`} className="px-1 text-xs font-bold text-slate-400">
+ <span key={`dots-${idx}`} className="px-1 text-xs font-bold text-muted">
  ...
  </span>
  ) : (
@@ -984,8 +473,8 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
  onClick={() => onPageChange(page)}
  className={`min-w-[34px] h-[34px] rounded-xl text-xs font-bold transition-all cursor-pointer ${
  currentPage === page
- ? 'bg-emerald-600 text-white shadow-sm'
- : 'bg-ps-surface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+ ? 'bg-primary text-white shadow-sm'
+ : 'bg-ps-surface border border-line dark:border-slate-700 text-ink dark:text-slate-300 hover:bg-sunken dark:hover:bg-slate-700'
  }`}
  >
  {page}
@@ -997,7 +486,7 @@ const Pagination = ({ currentPage, totalPages, totalItems, itemsPerPage, onPageC
  type="button"
  onClick={() => onPageChange(currentPage + 1)}
  disabled={currentPage === totalPages}
- className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-ps-surface text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 cursor-pointer"
+ className="px-3 py-1.5 rounded-xl border border-line dark:border-slate-700 bg-ps-surface text-xs font-bold text-ink dark:text-slate-300 hover:bg-sunken dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 cursor-pointer"
  >
  <span>Next</span>
  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -1227,10 +716,10 @@ function PhaseAreaChips({ areas, selected, onSelect, className = '' }) {
        type="button"
        title={active ? `Clear ${area} filter` : `Show ${area} only`}
        onClick={() => onSelect(area)}
-       className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+       className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
         active
-         ? 'border-blue-600 bg-blue-600 text-white shadow-sm dark:border-blue-500 dark:bg-blue-500'
-         : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-blue-400 dark:hover:text-blue-300'
+         ? 'border-brand-600 bg-brand-600 text-white shadow-sm dark:border-brand-500 dark:bg-brand-500'
+         : 'border-line bg-surface text-muted hover:border-brand-300 hover:text-link dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-brand-400 dark:hover:text-brand-300'
        }`}
       >
        {area}
@@ -1242,7 +731,7 @@ function PhaseAreaChips({ areas, selected, onSelect, className = '' }) {
     <button
      type="button"
      onClick={() => setExpanded((open) => !open)}
-     className="mt-1 text-[11px] font-bold text-blue-600 hover:underline dark:text-blue-400"
+     className="mt-1 text-xs font-bold text-link hover:underline dark:text-brand-400"
     >
      {expanded ? 'See less' : 'See more'}
     </button>
@@ -1253,19 +742,10 @@ function PhaseAreaChips({ areas, selected, onSelect, className = '' }) {
 
 // 🏠 Main Results Page (also embeddable under dashboard search)
 const Results = ({
- user,
- onSignOut,
- theme,
- setTheme,
- embedded = false,
  seedFilters = null,
- onClearResults = null,
  scrollParentRef = null,
 }) => {
- const location = useLocation()
- const navigate = useNavigate()
-
- const sourceFilters = seedFilters || location.state?.filters || {}
+ const sourceFilters = seedFilters || {}
  const initialFilters = {
  ...DEFAULT_FILTERS,
  ...sourceFilters,
@@ -1275,7 +755,6 @@ const Results = ({
 
  const [committed, setCommitted] = useState(initialFilters)
  const requirementOnly = String(committed.propertyType || '') === 'Requirement'
- const [draftFilters, setDraftFilters] = useState(initialFilters)
  // Frontend-only view filters over already-loaded API results (not sent to backend)
  const [viewStatus, setViewStatus] = useState('ALL')
  const [viewSortBy, setViewSortBy] = useState('Newest First')
@@ -1283,7 +762,7 @@ const Results = ({
 
  // When embedded under dashboard, re-run when parent commits a new search
  useEffect(() => {
-  if (!embedded || !seedFilters) return
+  if (!seedFilters) return
   const next = {
    ...DEFAULT_FILTERS,
    ...seedFilters,
@@ -1291,13 +770,13 @@ const Results = ({
    sortBy: seedFilters?.sortBy || 'Newest First',
   }
   setCommitted(next)
-  setDraftFilters(next)
   setViewStatus('ALL')
   setViewSortBy('Newest First')
   setCurrentPage(1)
- }, [embedded, seedFilters])
+ }, [seedFilters])
  const [loadingMore, setLoadingMore] = useState(false)
- const [showSearchAnim, setShowSearchAnim] = useState(true)
+ // Cards arrive one after another for a new search, not when paging
+ const [staggerCards, setStaggerCards] = useState(true)
  const [results, setResults] = useState([])
  const [resultTotal, setResultTotal] = useState(null)
  const [phaseAreas, setPhaseAreas] = useState([])
@@ -1306,11 +785,7 @@ const Results = ({
  const [error, setError] = useState('')
  const [currentPage, setCurrentPage] = useState(1)
  const [selectedProperty, setSelectedProperty] = useState(null)
- const scrollRef = useRef(null)
- const [showScrollTop, setShowScrollTop] = useState(false)
- const scrollTopVisibleRef = useRef(false)
  const searchGenRef = useRef(0)
- const [favoriteTick, setFavoriteTick] = useState(0)
  const [togglingFavoriteId, setTogglingFavoriteId] = useState(null)
 
  // 🧠 AI Normalization Status (kept for API — not shown prominently in UI)
@@ -1339,7 +814,6 @@ const Results = ({
     if (typeof patch.isFavourite === 'boolean') next = { ...next, isFavourite: patch.isFavourite }
     return next
    })
-   if (typeof patch.isFavourite === 'boolean') setFavoriteTick((n) => n + 1)
   })
  }, [])
 
@@ -1359,7 +833,6 @@ const Results = ({
  isFavourite: optimistic,
  property: optimistic ? { ...property, isFavourite: true } : undefined,
  })
- setFavoriteTick((n) => n + 1)
  try {
  const res = await favoritesApi.toggle(property.id)
  const next = Boolean(res?.data?.isFavourite ?? res?.data?.is_favourite ?? optimistic)
@@ -1387,7 +860,6 @@ const Results = ({
  setError(err.message || 'Failed to update favourite')
  } finally {
  setTogglingFavoriteId(null)
- setFavoriteTick((n) => n + 1)
  }
  }, [togglingFavoriteId])
 
@@ -1538,8 +1010,7 @@ const Results = ({
  setLoadingMore(false)
  setError('')
  setCurrentPage(1)
- setShowSearchAnim(true)
- const animTimer = setTimeout(() => setShowSearchAnim(false), SEARCH_ANIM_MS)
+ setStaggerCards(true)
 
  const MAX_FETCH = 100000
  // First page stays small. Later pages walk the rest of the match.
@@ -1687,7 +1158,6 @@ const Results = ({
  runSearch()
 
  return () => {
-  clearTimeout(animTimer)
   searchGenRef.current += 1
  }
  }, [committed, selectedPhaseArea])
@@ -1720,48 +1190,11 @@ const Results = ({
 
  const handlePageChange = (newPage) => {
  if (newPage >= 1 && newPage <= totalPages) {
+ setStaggerCards(false)
  setCurrentPage(newPage)
- const scroller = embedded ? scrollParentRef?.current : scrollRef.current
+ const scroller = scrollParentRef?.current || document.getElementById('main')
  scroller?.scrollTo({ top: 0, behavior: 'smooth' })
  }
- }
-
- const handleScroll = useCallback((event) => {
- const shouldShow = event.currentTarget.scrollTop > 120
- if (scrollTopVisibleRef.current !== shouldShow) {
- scrollTopVisibleRef.current = shouldShow
- setShowScrollTop(shouldShow)
- }
- }, [])
-
- const scrollToTop = useCallback(() => {
- scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
- }, [])
-
- const openDashboardTab = (tab = 'search') => {
- localStorage.setItem('user_active_tab', tab)
- if (embedded && typeof onClearResults === 'function') {
-  onClearResults()
-  return
- }
- navigate('/dashboard')
- }
-
- const handleResearch = (nextFilters) => {
- const normalized = {
- ...DEFAULT_FILTERS,
- ...nextFilters,
- status: nextFilters?.status || 'ALL',
- sortBy: nextFilters?.sortBy || 'Newest First',
- }
- setDraftFilters(normalized)
- setCommitted(normalized)
- setViewStatus('ALL')
- setViewSortBy('Newest First')
- setCurrentPage(1)
- try {
- localStorage.setItem('property_search_filters', JSON.stringify(normalized))
- } catch (_) {}
  }
 
  const handlePhaseAreaClick = (area) => {
@@ -1771,54 +1204,36 @@ const Results = ({
  }
 
  const resultsBody = (
- <div className={`mx-auto w-full max-w-[1600px] ${embedded ? 'px-3 pb-8 pt-3 sm:px-5 sm:pt-4' : 'p-4 sm:p-5'}`}>
- {error && (
- <div className="mb-4 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
- <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" /></svg>
- {error}
- </div>
- )}
+ <div className={`mx-auto w-full max-w-[1600px] px-4 pb-8 pt-4 sm:px-6 lg:px-8`}>
+ {error ? <Notice tone="danger" title="Something went wrong" className="mb-4">{error}</Notice> : null}
 
- <AnimatePresence mode="wait">
- {showSearchAnim ? (
- <SearchEngineLoader key="search-engine" />
- ) : loading ? (
- <motion.div
- key="loading-skeleton"
- initial={{ opacity: 0 }}
- animate={{ opacity: 1 }}
- exit={{ opacity: 0 }}
- transition={{ duration: 0.25 }}
- >
- <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
- {[...Array(8)].map((_, i) => <CardSkeleton key={i} />)}
- </div>
- </motion.div>
+ {loading ? (
+ <PropertyGridSkeleton />
  ) : filteredResults.length === 0 ? (
- <motion.div
- key="empty"
- initial={{ opacity: 0, y: 12 }}
- animate={{ opacity: 1, y: 0 }}
- className="rounded-xl border border-ps bg-ps-surface py-16 text-center dark:border-slate-700 "
- >
- <svg className="mx-auto mb-3 h-12 w-12 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
- <p className="font-bold text-slate-800 dark:text-slate-100">No properties found</p>
- <p className="mt-1 text-sm text-slate-500">Try adjusting your search above</p>
- </motion.div>
+ error ? null : (
+ <EmptyState
+ icon={SearchX}
+ title={committed.priceFlagged ? 'No flagged prices' : 'No properties found'}
+ description={committed.priceFlagged
+ ? 'Listings with a price that looks wrong will appear here.'
+ : 'Try removing a filter, widening the price range or searching a nearby area.'}
+ />
+ )
  ) : (
- <div key="grid-results">
- <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
- {paginatedResults.map((p) => (
+ <>
+ <PropertyGrid>
+ {paginatedResults.map((p, index) => (
  <PropertyCard
- key={`${p.id}-${favoriteTick}`}
+ key={p.id}
  p={p}
+ order={staggerCards ? index : undefined}
  onSelect={setSelectedProperty}
  favorited={Boolean(p.isFavourite)}
  onToggleFavorite={handleToggleFavorite}
  asBudget={requirementOnly}
  />
  ))}
- </div>
+ </PropertyGrid>
  <Pagination
  currentPage={currentPage}
  totalPages={totalPages}
@@ -1827,28 +1242,16 @@ const Results = ({
  onPageChange={handlePageChange}
  loadingMore={loadingMore}
  />
- </div>
+ </>
  )}
- </AnimatePresence>
  </div>
  )
 
- const resultsMain = (
- <main
- ref={scrollRef}
- onScroll={handleScroll}
- className="flex-1 overflow-y-auto overscroll-y-contain"
- >
- {resultsBody}
- </main>
- )
-
- if (embedded) {
  return (
  <div className="relative z-10 w-full bg-ps-page">
- <div className="border-y border-slate-200/70 px-3 py-2.5 sm:px-5 dark:border-slate-700">
- <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
- {loading || showSearchAnim
+ <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6 lg:px-8">
+ <p className="text-sm font-semibold text-ink dark:text-slate-200">
+ {loading
  ? 'Searching…'
  : `${headlineTotal.toLocaleString()} result${headlineTotal === 1 ? '' : 's'}`}
  </p>
@@ -1860,81 +1263,6 @@ const Results = ({
  />
  </div>
  {resultsBody}
- <PropertyModal
- property={selectedProperty}
- onClose={() => setSelectedProperty(null)}
- statusOptions={statusOptions}
- updatingStatusId={updatingStatusId}
- onRequestStatusChange={handleRequestStatusChange}
- favorited={Boolean(selectedProperty?.isFavourite)}
- onToggleFavorite={handleToggleFavorite}
- onSaveComment={handleSaveComment}
- onDeleteComment={handleDeleteComment}
- onRefreshComments={handleRefreshComments}
- asBudget={requirementOnly}
- />
- </div>
- )
- }
-
- return (
- <div className="flex h-screen w-full flex-col overflow-hidden bg-ps-page text-slate-800 dark:text-slate-100">
- <AppBar
-  activeTab="search"
-  onNavigate={openDashboardTab}
-  onLogoClick={() => openDashboardTab('scrapedChats')}
-  user={user}
-  onSignOut={onSignOut}
-  navMenus={RESULTS_APP_MENUS}
-  theme={theme}
-  setTheme={setTheme}
- />
- <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
- <ResultsToolbar
- draftFilters={draftFilters}
- setDraftFilters={setDraftFilters}
- onSearch={handleResearch}
- onBack={() => openDashboardTab('search')}
- viewStatus={viewStatus}
- setViewStatus={(v) => {
- setViewStatus(v)
- setCurrentPage(1)
- }}
- viewSortBy={viewSortBy}
- setViewSortBy={(v) => {
- setViewSortBy(v)
- setCurrentPage(1)
- }}
- />
- <PhaseAreaChips
-  areas={phaseAreas}
-  selected={selectedPhaseArea}
-  onSelect={handlePhaseAreaClick}
-  className="flex flex-wrap gap-1.5 border-b border-slate-200/70 px-3 py-2 sm:px-5 dark:border-slate-700"
- />
-
- {resultsMain}
-
- <AnimatePresence>
- {showScrollTop && (
- <motion.button
- type="button"
- initial={{ opacity: 0, y: 16, scale: 0.92 }}
- animate={{ opacity: 1, y: 0, scale: 1 }}
- exit={{ opacity: 0, y: 16, scale: 0.92 }}
- transition={{ type: 'spring', stiffness: 420, damping: 28 }}
- onClick={scrollToTop}
- className="absolute bottom-6 right-6 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg transition hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-emerald-500 dark:hover:text-emerald-400"
- aria-label="Scroll to top"
- >
- <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
- </svg>
- </motion.button>
- )}
- </AnimatePresence>
- </div>
-
  <PropertyModal
  property={selectedProperty}
  onClose={() => setSelectedProperty(null)}

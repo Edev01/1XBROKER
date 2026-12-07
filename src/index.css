@@ -1,506 +1,96 @@
 @import "tailwindcss";
-
-@theme {
-  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Source Serif 4', 'Instrument Sans', ui-serif, Georgia, serif;
-
-  /* PropSync brand — remap emerald/teal (WhatsApp green) → professional blue */
-  --color-emerald-50: #eff6ff;
-  --color-emerald-100: #dbeafe;
-  --color-emerald-200: #bfdbfe;
-  --color-emerald-300: #93c5fd;
-  --color-emerald-400: #60a5fa;
-  --color-emerald-500: #2563eb;
-  --color-emerald-600: #1d4ed8;
-  --color-emerald-700: #1e40af;
-  --color-emerald-800: #1e3a8a;
-  --color-emerald-900: #1e3a5f;
-  --color-emerald-950: #172554;
-
-  --color-teal-400: #3b82f6;
-  --color-teal-500: #1d4ed8;
-  --color-teal-600: #1e40af;
-  --color-teal-700: #1e3a8a;
-}
+@import "./styles/tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    background: var(--color-canvas);
+    color: var(--color-ink);
   }
 
-  h1, .font-display {
-    font-family: var(--font-display);
-    letter-spacing: -0.02em;
-  }
-}
-
-@layer utilities {
-  .font-display {
-    font-family: var(--font-display);
-    letter-spacing: -0.02em;
+  h1, h2, h3 {
+    text-wrap: balance;
   }
 
-  /* Aliases for legacy ps-* classes (solid surfaces — not transparent) */
-  .bg-ps-page {
-    background-color: #f8fafc;
+  button,
+  [role="button"],
+  select {
+    cursor: pointer;
   }
 
-  /* Dark mode: jet black instead of white / slate gray */
-  .dark .bg-ps-page {
-    background-color: #000000;
+  button:disabled {
+    cursor: not-allowed;
   }
 
-  .bg-ps-surface {
-    background-color: #ffffff;
-  }
-
-  .dark .bg-ps-surface {
-    background-color: #0a0a0a;
-  }
-
-  .bg-ps-input {
-    background-color: #ffffff;
-  }
-
-  .dark .bg-ps-input {
-    background-color: #121212;
-  }
-
-  .border-ps {
-    border-color: #e2e8f0;
-  }
-
-  /* Dark mode: light / white borders instead of dark lines */
-  .dark .border-ps {
-    border-color: rgba(255, 255, 255, 0.22);
-  }
-
-  .border-ps-subtle {
-    border-color: #f1f5f9;
-  }
-
-  .dark .border-ps-subtle {
-    border-color: rgba(255, 255, 255, 0.14);
-  }
-
-  .glass-card {
-    background: rgba(255, 255, 255, 0.75);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(148, 163, 184, 0.12);
-  }
-
-  .dark .glass-card {
-    background: rgba(10, 10, 10, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-  }
-
-  /*
-   * Jet-black dark preview: map common “white / slate dark” surfaces to black
-   * without rewriting every component. Accent blue classes untouched.
-   */
-  .dark .bg-white {
-    background-color: #000000 !important;
-  }
-
-  .dark .bg-slate-50,
-  .dark .bg-slate-100 {
-    background-color: #0a0a0a !important;
-  }
-
-  .dark .bg-slate-800,
-  .dark .bg-slate-900,
-  .dark .bg-slate-950 {
-    background-color: #000000 !important;
-  }
-
-  .dark .border-slate-200,
-  .dark .border-slate-300,
-  .dark .border-slate-600,
-  .dark .border-slate-700,
-  .dark .border-slate-800 {
-    border-color: rgba(255, 255, 255, 0.22) !important;
-  }
-
-  .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-  .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
-  .dark .divide-slate-700 > :not([hidden]) ~ :not([hidden]),
-  .dark .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
-    border-color: rgba(255, 255, 255, 0.14) !important;
-  }
-
-  .glass-input {
-    background: #ffffff;
-    border: 1px solid rgba(203, 213, 225, 0.8);
-  }
-
-  .dark .glass-input {
-    background: #1e293b;
-    border: 1px solid rgba(51, 65, 85, 0.8);
-  }
-
-  /* Force white background on focus & browser autofill */
-  .glass-input:focus {
-    background: #ffffff;
-  }
-
-  .dark .glass-input:focus {
-    background: #1e293b;
-  }
-
-  .glass-input:-webkit-autofill,
-  .glass-input:-webkit-autofill:hover,
-  .glass-input:-webkit-autofill:focus,
-  .glass-input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
-    box-shadow: 0 0 0 1000px #ffffff inset !important;
-    -webkit-text-fill-color: #1e293b !important;
-    background-color: #ffffff !important;
-  }
-
-  .dark .glass-input:-webkit-autofill,
-  .dark .glass-input:-webkit-autofill:hover,
-  .dark .glass-input:-webkit-autofill:focus,
-  .dark .glass-input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px #1e293b inset !important;
-    box-shadow: 0 0 0 1000px #1e293b inset !important;
-    -webkit-text-fill-color: #f8fafc !important;
-    background-color: #1e293b !important;
-  }
-
-  .bg-grid-pattern {
-    background-size: 40px 40px;
-    background-image: 
-      linear-gradient(to right, rgba(0, 0, 0, 0.02) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(0, 0, 0, 0.02) 1px, transparent 1px);
-  }
-
-  .dark .bg-grid-pattern {
-    background-image: 
-      linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  }
-
-  /* Full-bleed under AppBar — search hero hides the drawer */
-  .search-hero-bg {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 0;
-    background-image: url('https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1920&q=80');
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    pointer-events: none;
-  }
-
-  .search-hero-overlay {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(
-      to bottom,
-      rgba(15, 23, 42, 0.55) 0%,
-      rgba(15, 23, 42, 0.7) 100%
-    );
-  }
-
-  .dark .search-hero-overlay {
-    background: linear-gradient(
-      to bottom,
-      rgba(15, 23, 42, 0.75) 0%,
-      rgba(15, 23, 42, 0.88) 100%
-    );
-  }
-
-  .search-hero {
-    position: relative;
-    z-index: 2;
-    min-height: 100vh;
-    min-height: 100dvh;
-    width: 100%;
-  }
-
-  /* Mobile: fill available column height (navbar is outside), avoid forced 100vh scroll */
-  @media (max-width: 1023px) {
-    .search-hero {
-      min-height: 100%;
-    }
-
-    .search-hero.search-hero--grow {
-      min-height: auto;
-    }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
 }
 
-/* Custom glow animations */
-@keyframes pulse-glow {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.15;
-    filter: blur(40px);
+/* Older screens still use these names. They now resolve to the shared tokens. */
+@utility bg-ps-page { background-color: var(--color-canvas); }
+@utility bg-ps-surface { background-color: var(--color-surface); }
+@utility bg-ps-input { background-color: var(--color-surface); }
+@utility border-ps { border-color: var(--color-line); }
+@utility border-ps-subtle { border-color: var(--color-line); }
+@utility shimmer { animation: var(--animate-pulse); }
+
+/*
+ * One focus treatment for every control: navy line with a light blue halo.
+ * It sits outside the layers on purpose, so "outline-none" in older markup cannot hide it.
+ */
+:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
+/* On the navy sidebar the light blue line carries the contrast */
+.on-navy :focus-visible {
+  outline-color: var(--color-accent) !important;
+  box-shadow: none;
+}
+
+[tabindex="-1"]:focus-visible {
+  outline: none !important;
+  box-shadow: none;
+}
+
+/* Diagonal bands taken from the logo. Sign-in and loading screens only. */
+.brand-bands {
+  background-color: var(--color-navy);
+  background-image:
+    linear-gradient(135deg, #1d3b61 0 9%, transparent 9% 13%, #0c2141 13% 20%, transparent 20%),
+    linear-gradient(315deg, #37618f 0 7%, transparent 7% 10%, #1d3b61 10% 16%, transparent 16% 19%, #0c2141 19% 25%, transparent 25%);
+}
+
+/* Screens and results arrive with one short movement */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.page-enter { animation: rise-in 220ms cubic-bezier(0.2, 0, 0, 1); }
+.card-enter { animation: rise-in 240ms cubic-bezier(0.2, 0, 0, 1) backwards; }
+
+/* Jump-to-message highlight */
+@keyframes message-highlight {
+  0%, 40% { background-color: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+  100% { background-color: transparent; }
+}
+
+.whatsapp-highlight { animation: message-highlight 2.4s ease-out forwards; }
+
+.wa-label { color: var(--color-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  50% {
-    transform: scale(1.15);
-    opacity: 0.25;
-    filter: blur(60px);
-  }
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 10s infinite ease-in-out;
-}
-
-/* Smooth Transitions */
-* {
-  transition-property: background-color, border-color, text-color, fill, stroke;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 200ms;
-}
-
-/* Force pointer cursor on all buttons and interactive items */
-button,
-[role="button"],
-input[type="button"],
-input[type="submit"],
-input[type="reset"],
-select,
-option,
-.cursor-pointer {
-  cursor: pointer !important;
-}
-
-/* Floating Labels Utility */
-.floating-group {
-  position: relative;
-  width: 100%;
-}
-
-.floating-label {
-  font-size: 0.875rem;
-  position: absolute;
-  left: 2.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  color: #94a3b8;
-  transform-origin: left top;
-}
-
-.floating-input:focus ~ .floating-label,
-.floating-input:autofill ~ .floating-label,
-.floating-input:-webkit-autofill ~ .floating-label,
-.floating-input:not(:placeholder-shown) ~ .floating-label {
-  transform: translateY(-50%) scale(0.85);
-  top: 0;
-  background-color: #ffffff;
-  padding-left: 6px;
-  padding-right: 6px;
-  color: #2563eb;
-  font-weight: 600;
-  left: 2.25rem;
-}
-
-.dark .floating-input:focus ~ .floating-label,
-.dark .floating-input:autofill ~ .floating-label,
-.dark .floating-input:-webkit-autofill ~ .floating-label,
-.dark .floating-input:not(:placeholder-shown) ~ .floating-label {
-  background-color: #1e293b;
-  color: #60a5fa;
-}
-
-.floating-input-error:focus ~ .floating-label,
-.floating-input-error:autofill ~ .floating-label,
-.floating-input-error:-webkit-autofill ~ .floating-label,
-.floating-input-error:not(:placeholder-shown) ~ .floating-label {
-  color: #e11d48 !important;
-}
-
-/* Shimmer Animation for Skeletons */
-@keyframes shimmer-anim {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.shimmer {
-  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
-  background-size: 200% 100%;
-  animation: shimmer-anim 1.5s infinite linear;
-}
-
-.dark .shimmer {
-  background: linear-gradient(90deg, #334155 25%, #475569 50%, #334155 75%);
-}
-
-/* Dropdown & Options styling for readability in Dark/Light themes */
-select {
-  color-scheme: light;
-  color: #1e293b !important;
-}
-
-.dark select {
-  color-scheme: dark;
-  color: #f8fafc !important;
-}
-
-select option {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-}
-
-.dark select option {
-  background-color: #1e293b !important;
-  color: #f8fafc !important;
-}
-/* Scrollbar dark mode support */
-html.dark {
-  color-scheme: dark;
-}
-
-/* PropSync scrollbars */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #94a3b8 #e2e8f0;
-}
-
-.dark * {
-  scrollbar-color: #64748b #1e293b;
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #e2e8f0;
-  border-radius: 999px;
-}
-
-.dark ::-webkit-scrollbar-track {
-  background: #1e293b;
-}
-
-::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #64748b 0%, #94a3b8 100%);
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #475569 0%, #64748b 100%);
-  background-clip: padding-box;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #2563eb 0%, #475569 100%);
-  background-clip: padding-box;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #1d4ed8 0%, #64748b 100%);
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Overlay scrollbar: thumb only appears while scrolling, then fades out */
-.ps-scroll-fade {
-  scrollbar-color: transparent transparent;
-}
-
-.ps-scroll-fade.is-scrolling {
-  scrollbar-color: rgba(100, 116, 139, 0.5) transparent;
-}
-
-.dark .ps-scroll-fade.is-scrolling {
-  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
-}
-
-.ps-scroll-fade::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-
-.ps-scroll-fade::-webkit-scrollbar-track,
-.dark .ps-scroll-fade::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.ps-scroll-fade::-webkit-scrollbar-thumb,
-.dark .ps-scroll-fade::-webkit-scrollbar-thumb {
-  background: transparent;
-  border: none;
-  border-radius: 999px;
-  transition: background-color 260ms ease;
-}
-
-.ps-scroll-fade.is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.5);
-}
-
-.dark .ps-scroll-fade.is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.45);
-}
-
-/* WhatsApp Message Jump & Flash Highlight Animation */
-@keyframes whatsapp-flash-highlight {
-  0% {
-    background-color: rgba(16, 185, 129, 0.45);
-    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35);
-    transform: scale(1.015);
-  }
-  30% {
-    background-color: rgba(16, 185, 129, 0.35);
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
-    transform: scale(1.01);
-  }
-  70% {
-    background-color: rgba(16, 185, 129, 0.18);
-    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.15);
-    transform: scale(1);
-  }
-  100% {
-    background-color: transparent;
-    box-shadow: 0 0 0 0 transparent;
-    transform: scale(1);
-  }
-}
-
-.whatsapp-highlight {
-  animation: whatsapp-flash-highlight 2.4s cubic-bezier(0.25, 1, 0.5, 1) forwards !important;
-}
-
-/* WhatsApp-only actions — keep brand green, separate from PropSync UI */
-.wa-btn {
-  background: linear-gradient(to right, #25d366, #128c7e) !important;
-  color: #ffffff !important;
-}
-
-.wa-btn:hover {
-  background: linear-gradient(to right, #20bd5a, #0f7a6c) !important;
-}
-
-.wa-label {
-  color: #128c7e;
-}
-
-.dark .wa-label {
-  color: #25d366;
 }

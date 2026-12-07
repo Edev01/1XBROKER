@@ -2,12 +2,10 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { io } from 'socket.io-client'
 import { qrApi, getLoggedInUserId, isWhatsAppConnected, extractWhatsAppHealth, needsWhatsAppRelink } from '../../api'
-
-const LIVE_API = 'https://cultural-looking-based-benefits.trycloudflare.com'
-const configuredApi = String(import.meta.env.VITE_SCRAPPER_URL || '').replace(/\/$/, '')
-const SOCKET_BASE_URL = configuredApi && !configuredApi.includes('mostly-absolute-shareware-constitution')
-  ? configuredApi
-  : LIVE_API
+import { API_BASE_URL } from '../../config'
+import { contactLabel } from '../../lib/contact'
+import { CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Badge, Button, Card, Notice, Page, PageHeader, SkeletonBlock } from '../ui'
 
 const STATUS = {
   LOADING: 'loading',
@@ -331,7 +329,7 @@ const QRConnect = ({ onConnectionChange }) => {
   useEffect(() => {
     let socket;
     try {
-      socket = io(SOCKET_BASE_URL, {
+      socket = io(API_BASE_URL, {
         transports: ['polling', 'websocket'],
         reconnection: true,
       })
@@ -465,285 +463,111 @@ const QRConnect = ({ onConnectionChange }) => {
     return () => clearInterval(timer)
   }, [qrMeta?.createdAt])
 
-  const activePhone = connectionDetails?.boundPhone || (connectionDetails?.whatsappJid ? connectionDetails.whatsappJid.replace('@c.us', '') : '')
-  const activeJid = connectionDetails?.boundWhatsappJid || connectionDetails?.whatsappJid || ''
+  const boundPhone = String(connectionDetails?.boundPhone || '').replace(/^\+/, '')
+  const linkedNumber = boundPhone
+    ? `+${boundPhone}`
+    : contactLabel(connectionDetails?.boundWhatsappJid || connectionDetails?.whatsappJid)
+  const connected = status === STATUS.CONNECTED
 
   return (
-    <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8">
-      {/* Page header */}
-      <div className="mb-5 sm:mb-6">
-        <div className="mb-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 sm:text-2xl">WhatsApp Connection</h1>
-          {status === STATUS.CONNECTED && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-              Active
-            </span>
-          )}
-          {status === STATUS.READY && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
-              <span className={`h-1.5 w-1.5 rounded-full ${socketConnected ? 'animate-ping bg-emerald-500' : 'bg-amber-500'}`} />
-              Awaiting scan
-            </span>
-          )}
-        </div>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {status === STATUS.CONNECTED
-            ? (showScrapeRelinkBanner
-              ? 'WhatsApp is linked, but new messages may not be saving — relink to restore scraping.'
-              : 'Your WhatsApp account is active and connected.')
-            : 'Connect your WhatsApp account by scanning the QR code below.'}
-        </p>
-      </div>
+    <Page>
+      <PageHeader
+        title="WhatsApp"
+        description={connected ? 'Datalou reads new listings from the groups you monitor.' : 'Link your WhatsApp so Datalou can find listings in your groups.'}
+        actions={connected
+          ? <Badge tone={showScrapeRelinkBanner ? 'warning' : 'success'}>{showScrapeRelinkBanner ? 'Needs attention' : 'Connected'}</Badge>
+          : status === STATUS.READY ? <Badge tone="info">Waiting for scan</Badge> : null}
+      />
 
-      {showScrapeRelinkBanner && (
-        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Scraping needs attention</p>
-            <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300/90">
-              {scrapeHealth.message
-                || 'WhatsApp looks linked, but new messages are not being saved. Unlink and scan QR again.'}
-            </p>
-            {scrapeHealth.workerStatus && scrapeHealth.workerStatus !== 'unknown' && (
-              <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                Worker: {scrapeHealth.workerStatus}
+      {showScrapeRelinkBanner ? (
+        <Notice
+          tone="warning"
+          title="New messages are not being saved"
+          className="mb-4"
+          action={<Button size="sm" loading={relinking} onClick={handleRelink}>{relinking ? 'Starting…' : 'Relink WhatsApp'}</Button>}
+        >
+          {scrapeHealth.message || 'WhatsApp is linked but messages are not arriving. Relink it by scanning a new code.'}
+        </Notice>
+      ) : null}
+      {errorMsg && status !== STATUS.ERROR ? <Notice tone="danger" title="That did not work" className="mb-4">{errorMsg}</Notice> : null}
+
+      {connected ? (
+        <Card className="animate-fadeIn">
+          <div className="flex items-start gap-4 p-5 sm:p-6">
+            {showScrapeRelinkBanner
+              ? <TriangleAlert className="size-8 shrink-0 text-warning" strokeWidth={1.5} aria-hidden="true" />
+              : <CircleCheck className="size-8 shrink-0 text-success-500 dark:text-success-300" strokeWidth={1.5} aria-hidden="true" />}
+            <div>
+              <h2 className="text-xl font-semibold">WhatsApp is linked</h2>
+              <p className="mt-1 max-w-prose text-sm text-muted">
+                {showScrapeRelinkBanner ? 'Relink it to start saving messages again.' : connectionDetails?.message || 'New messages from your groups are saved as they arrive.'}
               </p>
-            )}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleRelink}
-            disabled={relinking}
-            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-amber-500 disabled:opacity-60"
-          >
-            {relinking ? 'Starting relink…' : 'Relink WhatsApp'}
-          </button>
-        </div>
-      )}
-
-      {/* Main panel */}
-      <div className="overflow-hidden rounded-2xl border border-ps bg-ps-surface shadow-sm dark:border-slate-700">
-
-        {/* ── LOADING ── */}
-        {status === STATUS.LOADING && (
-          <div className="grid animate-pulse gap-0 lg:grid-cols-12">
-            <div className="flex flex-col items-center justify-center border-b border-ps p-8 lg:col-span-5 lg:border-b-0 lg:border-r dark:border-slate-700">
-              <div className="mb-4 h-6 w-36 rounded-full bg-slate-200 dark:bg-slate-700" />
-              <div className="flex h-[252px] w-[252px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50">
-                <div className="mb-2 h-12 w-12 text-slate-300 dark:text-slate-600">
-                  <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 6.75h.75v.75h-.75v-.75zM6.75 16.5h.75v.75h-.75v-.75zM16.5 6.75h.75v.75h-.75v-.75zM13.5 13.5h3v3h-3v-3zM13.5 19.5h3v.75h-3v-.75zM19.5 13.5h.75v3h-.75v-3zM16.5 16.5h3v3h-3v-3zM19.5 19.5h.75v.75h-.75v-.75z" />
-                  </svg>
+          <dl className="grid border-t border-line sm:grid-cols-2">
+            {[
+              ['Linked number', linkedNumber || 'Not available'],
+              ['Message sync', scrapeHealth.scrapeOk ? 'Working' : 'Needs attention'],
+            ].map(([label, value]) => (
+              <div key={label} className="border-line p-5 max-sm:first:border-b sm:px-6 sm:first:border-r">
+                <dt className="text-sm text-muted">{label}</dt>
+                <dd className="mt-1 text-base font-medium tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex flex-wrap gap-2 border-t border-line p-5 sm:px-6">
+            <Button variant="secondary" icon={RefreshCw} loading={checkingStatus} onClick={checkConnectionStatus}>Check connection</Button>
+            <Button variant="ghost" loading={relinking} onClick={handleRelink}>Unlink and scan again</Button>
+          </div>
+        </Card>
+      ) : status === STATUS.ERROR ? (
+        <Notice tone="danger" title="The QR code could not be loaded" action={<Button size="sm" onClick={() => fetchQR(false)}>Try again</Button>}>
+          {errorMsg}
+        </Notice>
+      ) : (
+        <Card className="grid gap-8 p-5 sm:p-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-12">
+          <div className="mx-auto text-center">
+            <div className="relative rounded-2xl border border-line bg-white p-4">
+              {status === STATUS.READY && qrData ? (
+                String(qrData).startsWith('data:image')
+                  ? <img src={qrData} alt="QR code for linking WhatsApp" width={240} height={240} className="size-60 animate-fadeIn object-contain" />
+                  : <QRCodeSVG value={qrData} size={240} bgColor="#ffffff" fgColor="#04132d" level="M" title="QR code for linking WhatsApp" className="animate-fadeIn" />
+              ) : (
+                <div role="status" className="relative flex size-60 items-center justify-center">
+                  <SkeletonBlock className="absolute inset-0 !bg-brand-100" />
+                  <span className="relative text-sm text-steel">Preparing your code…</span>
                 </div>
-                <div className="mb-1.5 h-3 w-28 rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="h-2 w-20 rounded bg-slate-200 dark:bg-slate-700" />
-              </div>
-            </div>
-            <div className="flex flex-col justify-center gap-3 p-6 lg:col-span-7 lg:p-8">
-              <div className="h-5 w-48 rounded bg-slate-200 dark:bg-slate-700" />
-              <div className="h-3 w-full max-w-sm rounded bg-slate-200 dark:bg-slate-700" />
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800" />
-                <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800" />
-                <div className="col-span-2 h-16 rounded-xl bg-slate-100 dark:bg-slate-800" />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── CONNECTED ── */}
-        {status === STATUS.CONNECTED && (
-          <div className="grid gap-0 lg:grid-cols-12">
-            {/* Status hero */}
-            <div className="flex flex-col justify-between border-b border-ps bg-emerald-600 p-6 text-white lg:col-span-4 lg:border-b-0 lg:border-r lg:border-emerald-500/30 dark:border-slate-700 sm:p-7">
-              <div>
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
-                  <svg className="h-7 w-7" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
-                  </svg>
-                </div>
-                <p className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-100">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                  {showScrapeRelinkBanner ? 'Linked · scrape unhealthy' : 'Active WhatsApp Connected'}
-                </p>
-                <h2 className="text-xl font-extrabold leading-snug tracking-tight sm:text-2xl">
-                  {showScrapeRelinkBanner ? 'WhatsApp Linked — Relink Needed' : 'WhatsApp Linked Successfully!'}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-emerald-100">
-                  {connectionDetails?.message || 'Your device is actively synced and scraping messages in real-time.'}
-                </p>
-              </div>
-              <div className="mt-6 flex flex-col gap-2 sm:flex-row lg:flex-col">
-                <button
-                  type="button"
-                  onClick={checkConnectionStatus}
-                  disabled={checkingStatus}
-                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-white/15 px-4 text-xs font-bold text-white transition hover:bg-white/25 disabled:opacity-60"
-                >
-                  <svg className={`h-3.5 w-3.5 ${checkingStatus ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  Check Status
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRelink}
-                  disabled={relinking}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/30 bg-transparent px-4 text-xs font-bold text-white transition hover:bg-white/10 disabled:opacity-60"
-                >
-                  {relinking ? 'Relinking…' : 'Relink QR'}
-                </button>
-              </div>
-            </div>
-
-            {/* Account details collage */}
-            <div className="p-5 sm:p-6 lg:col-span-8 lg:p-7">
-              <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Active WhatsApp Account Details
-              </p>
- <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
- {activePhone && (
- <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
- <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">Bound Number</p>
- <p className="mt-1 break-all font-mono text-sm font-bold text-slate-800 dark:text-slate-100">+{activePhone}</p>
- </div>
- )}
- <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
- <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">Connection Status</p>
- <p className={`mt-1 text-sm font-bold ${showScrapeRelinkBanner ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
- {connectionDetails?.status || 'Connected'}
- </p>
- </div>
- <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
- <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">Scrape Health</p>
- <p className={`mt-1 text-sm font-bold ${scrapeHealth.scrapeOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
- {scrapeHealth.scrapeOk ? 'Saving messages' : 'Not saving messages'}
- </p>
- </div>
- {scrapeHealth.workerStatus && (
- <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
- <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">Worker Status</p>
- <p className="mt-1 text-sm font-bold capitalize text-slate-700 dark:text-slate-200">{scrapeHealth.workerStatus}</p>
- </div>
- )}
- {connectionDetails?.userId && (
- <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/40">
- <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">User ID</p>
- <p className="mt-1 font-mono text-sm font-bold text-slate-700 dark:text-slate-200">#{connectionDetails.userId}</p>
- </div>
- )}
- {activeJid && (
- <div className="rounded-2xl border border-dashed border-slate-200 bg-transparent p-3.5 sm:col-span-2 dark:border-slate-600">
- <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">WhatsApp JID</p>
- <p className="mt-1 break-all font-mono text-[11px] leading-relaxed text-slate-500 dark:text-slate-400" title={activeJid}>{activeJid}</p>
- </div>
- )}
- </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── READY (QR) ── */}
-        {status === STATUS.READY && qrData && (
-          <div className="grid gap-0 lg:grid-cols-12">
-            {/* QR focus */}
-            <div className="flex flex-col items-center justify-center border-b border-ps bg-emerald-600 p-6 text-white dark:border-slate-700 lg:col-span-5 lg:border-b-0 lg:border-r lg:border-emerald-500/30 sm:p-8">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1">
-                <span className={`h-2 w-2 rounded-full ${socketConnected ? 'animate-ping bg-white' : 'bg-amber-300'}`} />
-                <span className="text-xs font-bold text-white">
-                  {socketConnected ? 'WebSocket Live Sync' : 'Live Sync Active'}
-                </span>
-              </div>
-              <div className="rounded-2xl border border-white/20 bg-white p-4 shadow-sm">
-                {typeof qrData === 'string' && qrData.startsWith('data:image') ? (
-                  <img
-                    src={qrData}
-                    alt="WhatsApp QR code"
-                    width={220}
-                    height={220}
-                    className="h-[220px] w-[220px] object-contain"
-                  />
-                ) : (
-                  <QRCodeSVG
-                    value={qrData}
-                    size={220}
-                    bgColor="#ffffff"
-                    fgColor="#0f172a"
-                    level="M"
-                  />
-                )}
-              </div>
-              <div className="mt-4 flex items-center gap-3">
-                <p className="text-[11px] text-emerald-100">
-                  Last updated: <span className="font-semibold text-white">{lastUpdatedText}</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => fetchQR(false)}
-                  className="text-xs font-bold text-white underline hover:text-emerald-100"
-                >
-                  ↻ Refresh
-                </button>
-              </div>
-            </div>
-
-            {/* How to connect + info — stays white */}
-            <div className="flex flex-col justify-center bg-ps-surface p-5 sm:p-6 lg:col-span-7 lg:bg-transparent lg:p-8">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Scan to link WhatsApp</h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Use your phone to scan this code and connect your account.
-              </p>
-
-              <ol className="mt-5 space-y-3">
-                {[
-                  'Open WhatsApp on your phone',
-                  'Go to Linked Devices',
-                  'Tap Link a Device and scan this QR',
-                ].map((step, i) => (
-                  <li key={step} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/40">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      {i + 1}
-                    </span>
-                    <span className="pt-0.5 text-sm font-medium text-slate-700 dark:text-slate-200">{step}</span>
-                  </li>
-                ))}
-              </ol>
-
-              <p className="mt-4 text-xs font-bold text-slate-700 dark:text-slate-300">
-                Open WhatsApp › Linked Devices › Link a Device
-              </p>
-
-              {connectionDetails?.message && (
-                <p className="mt-3 rounded-xl border border-slate-100 bg-ps-input/50 px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                  ℹ️ {connectionDetails.message}
-                </p>
               )}
             </div>
+            {status === STATUS.READY ? (
+              <p className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
+                {socketConnected ? 'Updates by itself' : `Updated ${lastUpdatedText.toLowerCase()}`}
+                <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => fetchQR(false)}>Refresh</Button>
+              </p>
+            ) : null}
           </div>
-        )}
-
-        {/* ── ERROR ── */}
-        {status === STATUS.ERROR && (
-          <div className="flex flex-col items-center px-6 py-12 text-center sm:px-10">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/40">
-              <svg className="h-7 w-7 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </div>
-            <p className="text-sm font-bold text-rose-600 dark:text-rose-400">Server Connection Failed</p>
-            <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">{errorMsg}</p>
-            <button
-              type="button"
-              onClick={() => fetchQR(false)}
-              className="mt-5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500"
-            >
-              Retry Connection
-            </button>
+          <div>
+            <h2 className="text-xl font-semibold">Scan the code with your phone</h2>
+            <ol className="mt-5 space-y-5">
+              {[
+                ['Open WhatsApp on your phone', 'Use the number that is in your property groups.'],
+                ['Open Linked devices', 'On Android, use the three-dot menu. On iPhone, open Settings.'],
+                ['Choose Link a device and scan', 'Point the camera at the code. This page updates when it is linked.'],
+              ].map(([step, detail], index) => (
+                <li key={step} className="flex gap-4">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white" aria-hidden="true">{index + 1}</span>
+                  <div>
+                    <p className="text-base font-medium">{step}</p>
+                    <p className="mt-0.5 text-sm text-muted">{detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {connectionDetails?.message ? <p className="mt-6 border-t border-line pt-4 text-sm text-muted">{connectionDetails.message}</p> : null}
           </div>
-        )}
-      </div>
-    </div>
+        </Card>
+      )}
+    </Page>
   )
 }
 

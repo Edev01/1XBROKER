@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Heart } from 'lucide-react'
 import PropertyModal from '../PropertyModal/PropertyModal'
-import { CardSkeleton } from '../Skeleton/Skeleton'
+import PropertyCard, { PropertyGrid, PropertyGridSkeleton } from '../PropertyCard/PropertyCard'
+import { Button, EmptyState, Notice, Page, PageHeader } from '../ui'
+import { DURATION, EASE } from '../../lib/motion'
 import {
   PROPERTY_STATUS_SELECTABLE,
   favoritesApi,
@@ -10,136 +15,8 @@ import {
 import { mapApiPropertyCard } from '../../utils/favorites'
 import { publishPropertyPatch, subscribePropertySync, syncPropertiesFromApi } from '../../utils/propertySync'
 
-const formatPrice = (price, purpose, priceFormatted) => {
-  if (priceFormatted) return priceFormatted
-  if (purpose === 'Rent' && price) return `PKR ${Number(price).toLocaleString()}/mo`
-  if (!price && price !== 0) return 'Price on request'
-  if (price >= 10000000) return `PKR ${(price / 10000000).toFixed(2).replace(/\.?0+$/, '')} Cr`
-  if (price >= 100000) return `PKR ${(price / 100000).toFixed(0)} Lac`
-  return `PKR ${Number(price).toLocaleString()}`
-}
-
-const SOLD_RIBBON_TEXT = 'Sold · Sold · Sold · Sold · Sold · Sold · '
-
-const FavoriteCard = ({ p, favorited, onSelect, onToggleFavorite }) => {
-  const status = String(p.status || '').toUpperCase()
-  const isSold = status === 'SOLD'
-  const isRented = status === 'RENTED'
-  const isOnHold = status === 'ON_HOLD'
-
-  return (
-    <div
-      onClick={() => onSelect(p)}
-      className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-ps bg-ps-surface shadow-sm transition-[border-color,box-shadow] hover:border-emerald-300 hover:shadow-md dark:border-slate-700 dark:hover:border-emerald-600"
-    >
-      <button
-        type="button"
-        aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
-        onClick={(e) => {
-          e.stopPropagation()
-          onToggleFavorite?.(p)
-        }}
-        className={`absolute bottom-3 right-3 z-30 flex h-9 w-9 items-center justify-center rounded-full border shadow-md backdrop-blur-sm transition active:scale-95 ${
-          favorited
-            ? 'border-rose-200 bg-rose-500 text-white shadow-rose-500/30'
-            : 'border-white/80 bg-white/95 text-slate-500 hover:border-rose-200 hover:text-rose-500 dark:border-slate-600 dark:bg-slate-800/95 dark:text-slate-300'
-        }`}
-      >
-        <svg className="h-4 w-4" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-        </svg>
-      </button>
-
-      {isSold ? (
-        <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl [contain:paint]">
-          <div className="absolute left-1/2 top-1/2 w-[165%] -translate-x-1/2 -translate-y-1/2 -rotate-[35deg]">
-            <div className="overflow-hidden border-y-[3px] border-white/70 bg-red-600/45 py-2 shadow-md">
-              <p className="whitespace-nowrap px-3 text-center text-[11px] font-bold uppercase tracking-[0.2em] text-white">
-                {SOLD_RIBBON_TEXT}
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : isRented ? (
-        <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-amber-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-amber-600">
-          Rented
-        </div>
-      ) : isOnHold ? (
-        <div className="pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 bg-orange-600 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white shadow-sm dark:bg-orange-600">
-          On Hold
-        </div>
-      ) : (
-        <div
-          className={`pointer-events-none absolute -right-9 top-4 z-10 w-36 rotate-45 py-1 text-center text-[10px] font-bold uppercase tracking-wide shadow-sm ${
-            p.purpose === 'Buy'
-              ? 'bg-blue-600 text-white dark:bg-blue-500'
-              : 'bg-amber-400 text-amber-950 dark:bg-amber-400 dark:text-amber-950'
-          }`}
-        >
-          For {p.purpose}
-        </div>
-      )}
-
-      <div className="flex h-24 flex-col items-center justify-center bg-slate-100 dark:bg-slate-800/50">
-        {(p.seqInChat !== null && p.seqInChat !== undefined && p.seqInChat !== '') && (
-          <span className="absolute left-2 top-2 z-10 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white dark:bg-black/70">
-            #{p.seqInChat}
-          </span>
-        )}
-        <svg className="h-9 w-9 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="m3 11 9-8 9 8M5.5 9.5V21h13V9.5M9.5 21v-6h5v6" />
-        </svg>
-        <span className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          {p.type || p.subType || 'Property'}
-        </span>
-      </div>
-
-      <div className="flex flex-1 flex-col p-3.5">
-        <h3 className="mb-1 line-clamp-1 text-sm font-bold text-slate-900 group-hover:text-emerald-600 dark:text-slate-100 dark:group-hover:text-emerald-400">
-          {p.title}
-        </h3>
-        <p className="mb-2 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400">
-          <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z" />
-          </svg>
-          {p.location}{p.city ? `, ${p.city}` : ''}
-        </p>
-        <p className="mb-2 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
-          {formatPrice(p.price, p.purpose, p.priceFormatted)}
-        </p>
-        <div className="mb-3 flex flex-wrap gap-1">
-          {p.subType && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-              {p.subType}
-            </span>
-          )}
-        </div>
-        {(() => {
-          const note = String(p.comments?.[0]?.comment || p.comments?.[0]?.text || '').trim()
-          if (!note) return null
-          return (
-            <p
-              className="mb-2 line-clamp-2 rounded-md border border-amber-200/80 bg-amber-50 px-2 py-1.5 text-[11px] leading-snug text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
-              title={note}
-            >
-              {note}
-            </p>
-          )
-        })()}
-        <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2.5 pr-10 dark:border-slate-700">
-          {p.phone ? (
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{p.phone}</span>
-          ) : (
-            <span className="text-xs text-slate-400">No contact</span>
-          )}
-          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">View Details</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const FavoritesPage = ({ user, setToast }) => {
+const FavoritesPage = ({ user, setToast, onCount }) => {
+  const navigate = useNavigate()
   const [favorites, setFavorites] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -173,6 +50,11 @@ const FavoritesPage = ({ user, setToast }) => {
   useEffect(() => {
     loadFavorites()
   }, [loadFavorites, user?.id])
+
+  // The Search page shows this number. It stays unknown until the list has loaded.
+  useEffect(() => {
+    onCount?.(loading || error ? null : total)
+  }, [onCount, loading, error, total])
 
   // Live sync from Search Properties (status + favourite toggles)
   useEffect(() => {
@@ -332,63 +214,33 @@ const FavoritesPage = ({ user, setToast }) => {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {[...Array(4)].map((_, i) => <CardSkeleton key={i} />)}
-        </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center p-6 text-center">
-        <p className="font-bold text-rose-600">{error}</p>
-        <button type="button" onClick={loadFavorites} className="mt-3 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
-          Retry
-        </button>
-      </div>
-    )
-  }
-
-  if (!favorites.length) {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/40">
-          <svg className="h-7 w-7 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-          </svg>
-        </div>
-        <p className="font-bold text-slate-700 dark:text-slate-200">No favourites yet</p>
-        <p className="mt-1 max-w-sm text-sm text-slate-500">
-          Open Search Properties, tap the heart on any listing, and it will show up here.
-        </p>
-      </div>
-    )
-  }
-
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-5">
-      <div className="mb-4">
-        <h1 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">Favorites</h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          <span className="font-bold text-slate-700 dark:text-slate-300">{total}</span> saved listing{total === 1 ? '' : 's'}
-        </p>
-      </div>
+    <Page wide>
+      <PageHeader
+        title="Favourites"
+        description={!loading && !error && favorites.length ? `${total} saved listing${total === 1 ? '' : 's'}` : 'Listings you save with the heart are kept here.'}
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {favorites.map((p) => (
-          <FavoriteCard
-            key={p.id}
-            p={p}
-            favorited={Boolean(p.isFavourite)}
-            onSelect={setSelected}
-            onToggleFavorite={handleToggle}
-          />
-        ))}
-      </div>
+      {loading ? <PropertyGridSkeleton count={4} /> : error ? (
+        <Notice tone="danger" title="Favourites could not be loaded" action={<Button size="sm" variant="secondary" onClick={loadFavorites}>Try again</Button>}>{error}</Notice>
+      ) : !favorites.length ? (
+        <EmptyState
+          icon={Heart}
+          title="No favourites yet"
+          description="Search for a property and press the heart to save it."
+          action={<Button onClick={() => navigate('/search')}>Search properties</Button>}
+        />
+      ) : (
+        <PropertyGrid>
+          <AnimatePresence initial={false}>
+            {favorites.map((p, index) => (
+              <motion.div key={p.id} layout="position" exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: DURATION.base, ease: EASE }}>
+                <PropertyCard p={p} order={index} favorited={Boolean(p.isFavourite)} onSelect={setSelected} onToggleFavorite={handleToggle} />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </PropertyGrid>
+      )}
 
       <PropertyModal
         property={selected}
@@ -402,7 +254,7 @@ const FavoritesPage = ({ user, setToast }) => {
         onDeleteComment={handleDeleteComment}
         onRefreshComments={handleRefreshComments}
       />
-    </div>
+    </Page>
   )
 }
 

@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { LayoutGroup, motion } from 'framer-motion'
 import CustomDropdown from '../ui/CustomDropdown'
 import LocationSuggestInput from '../ui/LocationSuggestInput'
@@ -46,10 +45,10 @@ export const DEFAULT_FILTERS = {
 const PURPOSE_SPRING = { type: 'spring', stiffness: 460, damping: 28, mass: 0.55 }
 
 const FIELD =
-  '!h-11 min-h-[2.75rem] max-h-[2.75rem] w-full box-border rounded-md border border-slate-200 bg-white px-3 py-0 text-sm leading-none text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-600 dark:bg-zinc-950 dark:text-slate-100'
+  '!h-11 min-h-[2.75rem] max-h-[2.75rem] w-full box-border rounded-md border border-line bg-surface px-3 py-0 text-sm leading-none text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 dark:border-slate-600 dark:bg-surface dark:text-slate-100'
 
 const DROP_BTN =
-  '!h-11 min-h-[2.75rem] max-h-[2.75rem] box-border rounded-md border-slate-200 bg-white py-0 dark:border-slate-600 dark:bg-zinc-950'
+  '!h-11 min-h-[2.75rem] max-h-[2.75rem] box-border rounded-md border-line bg-surface py-0 dark:border-slate-600 dark:bg-surface'
 
 const withSearchDefaults = (filters) => ({
   ...filters,
@@ -61,7 +60,6 @@ const PropertyFilters = ({
   filters,
   setFilters,
   onSearch,
-  onAdvancedChange,
   variant = 'hero',
   compactHero = false,
   onClearResults,
@@ -75,16 +73,12 @@ const PropertyFilters = ({
   const subTypes = PROPERTY_TYPES[filters.propertyType] || []
   const showSubType = filters.propertyType !== 'All' && subTypes.length > 0
 
-  useEffect(() => {
-    onAdvancedChange?.(false)
-  }, [onAdvancedChange])
-
   const handleSearch = () => onSearch?.(withSearchDefaults(filters))
 
   const searchCard = (
-    <div className="overflow-visible rounded-2xl border border-white/40 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-zinc-950 sm:p-5">
+    <div className="overflow-visible rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="relative inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-600 dark:bg-zinc-900">
+        <div className="relative inline-flex rounded-full border border-line bg-canvas p-0.5 dark:border-slate-600 dark:bg-surface">
           <LayoutGroup id={isResults ? 'purpose-tabs-results' : 'purpose-tabs'}>
             {PURPOSE_TABS.map((tab) => {
               const active = filters.purpose === tab
@@ -93,16 +87,17 @@ const PropertyFilters = ({
                   key={tab}
                   type="button"
                   onClick={() => set('purpose', tab)}
+                  aria-pressed={active}
                   className="relative z-10 min-w-[4.25rem] rounded-full px-4 py-1.5 text-sm font-semibold"
                 >
                   {active && (
                     <motion.span
                       layoutId={isResults ? 'purpose-pill-results' : 'purpose-pill'}
-                      className="absolute inset-0 rounded-full bg-emerald-600 shadow-sm"
+                      className="absolute inset-0 rounded-full bg-primary shadow-sm"
                       transition={PURPOSE_SPRING}
                     />
                   )}
-                  <span className={`relative z-10 ${active ? 'text-white' : 'text-slate-600 dark:text-slate-400'}`}>
+                  <span className={`relative z-10 ${active ? 'text-white' : 'text-muted dark:text-slate-400'}`}>
                     {tab}
                   </span>
                 </button>
@@ -132,7 +127,7 @@ const PropertyFilters = ({
             onChange={(v) => set('location', v)}
             onSubmit={handleSearch}
             filters={withSearchDefaults(filters)}
-            placeholder="Search by Location"
+            placeholder="Search by location"
             inputClassName={`${FIELD} pl-9 pr-9`}
           />
         </div>
@@ -160,7 +155,7 @@ const PropertyFilters = ({
           <button
             type="button"
             onClick={handleSearch}
-            className="flex !h-11 min-h-[2.75rem] max-h-[2.75rem] w-full box-border items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-2 py-0 text-sm font-bold leading-none text-white shadow-sm transition hover:bg-emerald-500 active:scale-[0.99]"
+            className="flex !h-11 min-h-[2.75rem] max-h-[2.75rem] w-full box-border items-center justify-center gap-1.5 rounded-md bg-primary px-2 py-0 text-sm font-bold leading-none text-white shadow-sm transition hover:bg-primary-hover active:scale-[0.99]"
           >
             <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
@@ -196,6 +191,7 @@ const PropertyFilters = ({
             value={filters.areaMin}
             onChange={(e) => set('areaMin', e.target.value)}
             placeholder="Area Min"
+            aria-label={`Minimum area in ${filters.areaUnit}`}
             className={FIELD}
           />
         </div>
@@ -207,20 +203,21 @@ const PropertyFilters = ({
             value={filters.areaMax}
             onChange={(e) => set('areaMax', e.target.value)}
             placeholder="Area Max"
+            aria-label={`Maximum area in ${filters.areaUnit}`}
             className={FIELD}
           />
         </div>
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-3">
-        <button type="button" onClick={reset} className="text-xs font-semibold text-rose-500 hover:text-rose-600">
-          Clear All Filters
+        <button type="button" onClick={reset} className="rounded-sm text-sm font-medium text-link hover:underline">
+          Clear all filters
         </button>
         {typeof onClearResults === 'function' && (
           <button
             type="button"
             onClick={onClearResults}
-            className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+            className="text-xs font-semibold text-muted hover:text-ink dark:text-slate-400 dark:hover:text-slate-100"
           >
             Clear results
           </button>
@@ -235,7 +232,7 @@ const PropertyFilters = ({
 
   if (compactHero) {
     return (
-      <div className="z-30 w-full shrink-0 border-b border-slate-200/80 bg-ps-page dark:border-slate-700 dark:bg-black">
+      <div className="z-30 w-full shrink-0 border-b border-line/80 bg-ps-page dark:border-slate-700 dark:bg-surface">
         <div className="mx-auto w-full max-w-5xl px-3 py-2.5 sm:px-5 sm:py-3">
           <div className="w-full">{searchCard}</div>
         </div>
@@ -244,17 +241,8 @@ const PropertyFilters = ({
   }
 
   return (
-    <div className="max-lg:flex max-lg:h-full max-lg:min-h-0 max-lg:flex-col">
-      <div className="search-hero-bg" aria-hidden="true" />
-      <div className="search-hero-overlay" aria-hidden="true" />
-      <div className="search-hero max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col">
-        <div className="relative mx-auto flex w-full max-w-5xl flex-col items-center px-4 pb-12 pt-10 sm:px-6 sm:pt-14 max-lg:h-full max-lg:min-h-0 max-lg:justify-center max-lg:pb-3 max-lg:pt-1">
-          <h2 className="mb-5 text-center text-xl font-bold text-white sm:mb-6 sm:text-2xl max-lg:mb-3 max-lg:text-base max-lg:leading-snug">
-            Find Property Listings from Your WhatsApp Groups
-          </h2>
-          <div className="w-full">{searchCard}</div>
-        </div>
-      </div>
+    <div className="page-enter mx-auto w-full max-w-5xl px-4 pb-12 pt-6 sm:px-6">
+      {searchCard}
     </div>
   )
 }

@@ -1,32 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 import { motion, AnimatePresence } from 'framer-motion'
 import CustomDropdown from '../ui/CustomDropdown'
+import { formatPrice } from '../../utils/propertyFormat'
+import { HeartButton } from '../PropertyCard/PropertyCard'
 
-const formatPrice = (price, purpose, priceFormatted, asBudget = false) => {
- let label = ''
- if (priceFormatted && String(priceFormatted).trim()) {
-  label = String(priceFormatted).trim()
- } else if (price === null || price === undefined || isNaN(price) || price <= 0) {
-  label = 'Price on Call'
- } else if (purpose === 'Rent') {
-  label = `PKR ${price.toLocaleString()}/mo`
- } else if (price >= 10000000) {
-  label = `PKR ${(price / 10000000).toFixed(2).replace(/\.?0+$/, '')} Cr`
- } else if (price >= 100000) {
-  label = `PKR ${(price / 100000).toFixed(0)} Lac`
- } else {
-  label = `PKR ${price.toLocaleString()}`
- }
- label = label.replace(/^@\s*/, '').trim()
- if (!asBudget) return label
- if (!label || /on\s+call/i.test(label)) return 'Budget on Call'
- const amount = label
-  .replace(/^(budget|demand|price|pkr)\s+/i, '')
-  .replace(/^@\s*/, '')
-  .trim()
- if (!amount) return 'Budget on Call'
- return `Budget ${amount}`
-}
 
 const formatDate = iso => {
  if (!iso) return ''
@@ -63,7 +42,7 @@ const PropertyStatusSelect = ({ value, options, disabled, onChange, className = 
  formatOption={formatListingStatus}
  placeholder="Status"
  minMenuWidth={150}
- className="w-auto min-w-[7.5rem] [&>button]:h-8 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:text-[10px] [&>button]:font-bold"
+ className="w-auto min-w-[7.5rem] [&>button]:h-8 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:text-xs [&>button]:font-bold"
  />
  </div>
 )
@@ -87,13 +66,13 @@ const DetailCard = ({ icon, label, value, accent = false, className = '', size =
  const isLg = size === 'lg'
  const isSm = size === 'sm'
  return (
- <div className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/80 dark:border-slate-700 ${isLg ? 'p-4' : isSm ? 'p-3' : 'p-3.5'} ${className}`}>
- <span className={`flex shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 ${isLg ? 'h-10 w-10' : 'h-8 w-8'}`}>
+ <div className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-2xl border border-line bg-canvas/80 dark:border-slate-700 ${isLg ? 'p-4' : isSm ? 'p-3' : 'p-3.5'} ${className}`}>
+ <span className={`flex shrink-0 items-center justify-center rounded-xl bg-brand-50 text-link dark:bg-brand-950/60 dark:text-brand-400 ${isLg ? 'h-10 w-10' : 'h-8 w-8'}`}>
  <DetailIcon type={icon} className={isLg ? 'h-5 w-5' : 'h-4 w-4'} />
  </span>
  <div className="min-w-0 flex-1 overflow-hidden">
- <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{label}</p>
- <p className={`mt-0.5 truncate font-bold ${isLg ? 'text-sm' : 'text-[13px]'} ${accent ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-100'}`} title={value}>{value}</p>
+ <p className="text-xs font-semibold text-muted dark:text-slate-500">{label}</p>
+ <p className={`mt-0.5 truncate font-bold ${isLg ? 'text-sm' : 'text-[13px]'} ${accent ? 'text-link dark:text-brand-400' : 'text-ink dark:text-slate-100'}`} title={value}>{value}</p>
  </div>
  </div>
  )
@@ -138,19 +117,8 @@ const PropertyModal = ({
  // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [property?.id])
 
- useEffect(() => {
- const handleKeyDown = (e) => {
- if (e.key !== 'Escape') return
- if (showFullMessage) setShowFullMessage(false)
- else onClose()
- }
- document.body.style.overflow = 'hidden'
- window.addEventListener('keydown', handleKeyDown)
- return () => {
- document.body.style.overflow = ''
- window.removeEventListener('keydown', handleKeyDown)
- }
- }, [onClose, showFullMessage])
+ const panelRef = useRef(null)
+ useDialogFocus(panelRef, () => (showFullMessage ? setShowFullMessage(false) : onClose()), Boolean(property))
 
  const rawMessage = property?.description || 'No raw message available'
 
@@ -162,7 +130,8 @@ const PropertyModal = ({
  ? `${property.location || ''}${property.city && !String(property.location || '').toLowerCase().includes(property.city.toLowerCase()) ? `, ${property.city}` : ''}`
  : ''
 
- return (
+ // Rendered at the end of the page so nothing on the search screen can cover it
+ return createPortal(
  <AnimatePresence>
  {property && (
  <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
@@ -177,16 +146,21 @@ const PropertyModal = ({
  initial={{ opacity: 0, scale: 0.96, y: 12 }}
  animate={{ opacity: 1, scale: 1, y: 0 }}
  exit={{ opacity: 0, scale: 0.96, y: 12 }}
+ ref={panelRef}
+ role="dialog"
+ aria-modal="true"
+ aria-label={property.title || 'Property details'}
+ tabIndex={-1}
  transition={{ type: 'spring', damping: 26, stiffness: 300 }}
  className="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-ps bg-ps-surface shadow-2xl dark:border-slate-700 sm:max-h-[min(90vh,720px)] sm:rounded-2xl lg:max-h-none"
  onClick={(e) => e.stopPropagation()}
  >
  {/* Header + actions */}
- <div className="shrink-0 border-b border-slate-100 px-5 py-3.5 dark:border-slate-700 lg:px-6 lg:py-4">
+ <div className="shrink-0 border-b border-line px-5 py-3.5 dark:border-slate-700 lg:px-6 lg:py-4">
  <div className="flex items-start justify-between gap-3">
  <div className="min-w-0 flex-1">
  <div className="mb-1.5 flex flex-wrap items-center gap-2">
- <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${property.purpose === 'Buy' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'}`}>
+ <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${property.purpose === 'Buy' ? 'bg-brand-100 text-link dark:bg-brand-950/50 dark:text-brand-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'}`}>
  For {property.purpose}
  </span>
  <PropertyStatusSelect
@@ -201,7 +175,7 @@ const PropertyModal = ({
  {primaryComment && !editingNote ? (
  <div className="flex min-w-0 flex-1 basis-[11rem] items-center gap-1.5 sm:max-w-xs">
  <span
- className="h-8 min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ className="h-8 min-w-0 flex-1 truncate rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
  title={primaryComment.comment}
  >
  {primaryComment.comment}
@@ -214,7 +188,7 @@ const PropertyModal = ({
  setNoteDraft(primaryComment.comment)
  setEditingNote(true)
  }}
- className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+ className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-brand-300 hover:text-link disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
  >
  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
  <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
@@ -255,7 +229,7 @@ const PropertyModal = ({
  onChange={(e) => setNoteDraft(e.target.value)}
  placeholder="Private note…"
  disabled={savingNote || !onSaveComment}
- className="h-8 min-w-0 flex-1 rounded-lg border border-ps bg-ps-input px-2.5 text-xs text-slate-700 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+ className="h-8 min-w-0 flex-1 rounded-lg border border-ps bg-ps-input px-2.5 text-xs text-ink outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
  onKeyDown={async (e) => {
  if (e.key === 'Escape' && editingNote) {
  e.preventDefault()
@@ -289,7 +263,7 @@ const PropertyModal = ({
  setSavingNote(false)
  }
  }}
- className="h-8 shrink-0 rounded-lg bg-emerald-600 px-2.5 text-[10px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+ className="h-8 shrink-0 rounded-lg bg-primary px-2.5 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-50"
  >
  {savingNote ? '…' : (primaryComment ? 'Save' : 'Add')}
  </button>
@@ -301,7 +275,7 @@ const PropertyModal = ({
  setEditingNote(false)
  setNoteDraft('')
  }}
- className="h-8 shrink-0 rounded-lg px-2 text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400"
+ className="h-8 shrink-0 rounded-lg px-2 text-xs font-bold text-muted hover:text-ink dark:text-slate-400"
  >
  Cancel
  </button>
@@ -309,29 +283,16 @@ const PropertyModal = ({
  </div>
  )}
  </div>
- <h2 className="truncate text-lg font-bold text-slate-900 dark:text-white lg:text-xl" title={property.title}>{property.title}</h2>
- <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
+ <h2 className="truncate text-lg font-bold text-ink dark:text-white lg:text-xl" title={property.title}>{property.title}</h2>
+ <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted dark:text-slate-400">
  <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 21s7-6.1 7-12A7 7 0 1 0 5 9c0 5.9 7 12 7 12Z" /></svg>
  <span className="truncate" title={locationLabel}>{locationLabel}</span>
  </p>
  </div>
 
  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
- <button
- type="button"
- aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
- onClick={() => onToggleFavorite?.(property)}
- className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition active:scale-95 ${
- favorited
- ? 'border-rose-200 bg-rose-500 text-white shadow-rose-500/25'
- : 'border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:text-rose-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'
- }`}
- >
- <svg className="h-4 w-4" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
- </svg>
- </button>
- <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700" aria-label="Close">
+ <HeartButton active={favorited} onToggle={() => onToggleFavorite?.(property)} />
+ <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink dark:hover:bg-slate-700" aria-label="Close">
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
  </button>
  </div>
@@ -342,8 +303,8 @@ const PropertyModal = ({
  <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3.5 lg:overflow-hidden lg:px-6 lg:py-4">
  <div className="grid grid-cols-2 gap-2 lg:grid-cols-12 lg:gap-2.5">
  {/* Compact price + top facts grid (sector sits in the right grid) */}
- <div className="col-span-2 flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl bg-emerald-600 px-4 py-3.5 text-white lg:col-span-3 lg:row-span-2 lg:min-h-0 lg:py-4">
- <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-100">{asBudget ? 'Budget' : 'Demand Price'}</p>
+ <div className="col-span-2 flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl bg-primary px-4 py-3.5 text-white lg:col-span-3 lg:row-span-2 lg:min-h-0 lg:py-4">
+ <p className="text-xs font-semibold text-brand-100">{asBudget ? 'Budget' : 'Demand Price'}</p>
  <p
  className="mt-2 break-words text-xl font-extrabold leading-snug tracking-tight lg:mt-3 lg:text-2xl"
  title={formatPrice(property.price, property.purpose, property.priceFormatted, asBudget)}
@@ -359,31 +320,31 @@ const PropertyModal = ({
  <DetailCard icon="pin" label="Area / Sector" value={property.location || 'N/A'} size="sm" className="col-span-2 lg:col-span-6" />
 
  {/* Meta */}
- <div className="col-span-2 flex flex-col justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50/80 px-3.5 py-3 dark:border-slate-700 lg:col-span-12">
+ <div className="col-span-2 flex flex-col justify-center gap-2 rounded-2xl border border-line bg-canvas/80 px-3.5 py-3 dark:border-slate-700 lg:col-span-12">
  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
  <div className="flex min-w-0 items-center justify-between gap-2 text-sm sm:block">
- <span className="text-[11px] text-slate-500">Phone</span>
- <button type="button" onClick={() => copyText(property.phone)} className="flex max-w-full min-w-0 items-center gap-1.5 font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
+ <span className="text-xs text-muted">Phone</span>
+ <button type="button" onClick={() => copyText(property.phone)} className="flex max-w-full min-w-0 items-center gap-1.5 font-mono text-xs font-bold text-ink dark:text-slate-200">
  <span className="truncate" title={property.phone || 'Not available'}>{property.phone || 'Not available'}</span>
- {property.phone && <DetailIcon type="copy" className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
+ {property.phone && <DetailIcon type="copy" className="h-3.5 w-3.5 shrink-0 text-muted" />}
  </button>
  </div>
  <div className="flex items-center justify-between gap-2 text-sm sm:block">
- <span className="text-[11px] text-slate-500">Scraped At</span>
- <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{formatDate(property.scrapedAt)}</p>
+ <span className="text-xs text-muted">Date posted</span>
+ <p className="text-xs font-semibold text-ink dark:text-slate-300">{formatDate(property.scrapedAt)}</p>
  </div>
  <div className="flex items-center justify-between gap-2 text-sm sm:block">
- <span className="text-[11px] text-slate-500">Scraped ID</span>
- <p className="text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">{property.whatsappMessageId || '—'}</p>
+ <span className="text-xs text-muted">Reference</span>
+ <p className="text-xs font-semibold tabular-nums text-ink dark:text-slate-300">{property.whatsappMessageId || '—'}</p>
  </div>
  <div className="flex min-w-0 items-center justify-between gap-2 text-sm sm:block">
- <span className="text-[11px] text-slate-500">Source</span>
+ <span className="text-xs text-muted">Source</span>
  <p className="text-xs font-semibold wa-label">WhatsApp</p>
  {(() => {
   const groupName = String(property.chatName || property.chat_name || property.scrapedFrom || '').trim()
   if (!groupName || /^whatsapp/i.test(groupName)) return null
   return (
-   <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400" title={groupName}>
+   <p className="mt-0.5 truncate text-xs font-medium text-muted dark:text-slate-400" title={groupName}>
     Group: {groupName}
    </p>
   )
@@ -394,24 +355,24 @@ const PropertyModal = ({
 
  {/* Summary + message preview */}
  {property.summary && (
- <div className="col-span-2 rounded-2xl border border-slate-200 bg-ps-input/50 p-3.5 dark:border-slate-700 lg:col-span-5">
- <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Summary</p>
- <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 lg:line-clamp-3">{property.summary}</p>
+ <div className="col-span-2 rounded-2xl border border-line bg-ps-input/50 p-3.5 dark:border-slate-700 lg:col-span-5">
+ <p className="mb-1 text-xs font-bold text-muted">Summary</p>
+ <p className="text-sm leading-relaxed text-ink dark:text-slate-300 lg:line-clamp-3">{property.summary}</p>
  </div>
  )}
 
- <div className={`col-span-2 rounded-2xl border border-slate-200 bg-ps-input/50 p-3.5 dark:border-slate-700 ${property.summary ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
+ <div className={`col-span-2 rounded-2xl border border-line bg-ps-input/50 p-3.5 dark:border-slate-700 ${property.summary ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
  <div className="mb-1 flex items-center justify-between gap-2">
- <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Original WhatsApp Message</p>
+ <p className="text-xs font-bold text-muted">Original WhatsApp Message</p>
  <button
  type="button"
  onClick={() => setShowFullMessage(true)}
- className="shrink-0 text-xs font-bold text-emerald-600 hover:text-emerald-700 hover:underline dark:text-emerald-400"
+ className="shrink-0 text-xs font-bold text-link hover:text-link hover:underline dark:text-brand-400"
  >
  Full message
  </button>
  </div>
- <p className="line-clamp-3 whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+ <p className="line-clamp-3 whitespace-pre-wrap font-mono text-xs leading-relaxed text-ink dark:text-slate-300">
  {rawMessage}
  </p>
  </div>
@@ -435,30 +396,30 @@ const PropertyModal = ({
  animate={{ opacity: 1, scale: 1, y: 0 }}
  exit={{ opacity: 0, scale: 0.97, y: 8 }}
  transition={{ type: 'spring', damping: 26, stiffness: 320 }}
- className="relative z-10 flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-ps-surface shadow-2xl dark:border-slate-600"
+ className="relative z-10 flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-ps-surface shadow-2xl dark:border-slate-600"
  onClick={(e) => e.stopPropagation()}
  >
- <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
- <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Full WhatsApp Message</p>
+ <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 dark:border-slate-700">
+ <p className="text-sm font-bold text-ink dark:text-slate-100">Full WhatsApp Message</p>
  <button
  type="button"
  onClick={() => setShowFullMessage(false)}
- className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700"
+ className="rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink dark:hover:bg-slate-700"
  aria-label="Close full message"
  >
  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
  </button>
  </div>
  <div className="overflow-y-auto px-4 py-4">
- <p className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300 sm:text-sm">
+ <p className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ink dark:text-slate-300 sm:text-sm">
  {rawMessage}
  </p>
  </div>
- <div className="border-t border-slate-100 px-4 py-3 dark:border-slate-700">
+ <div className="border-t border-line px-4 py-3 dark:border-slate-700">
  <button
  type="button"
  onClick={() => { copyText(rawMessage); }}
- className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+ className="inline-flex items-center gap-1.5 text-xs font-bold text-link hover:text-link dark:text-brand-400"
  >
  <DetailIcon type="copy" className="h-3.5 w-3.5" />
  Copy message
@@ -471,7 +432,8 @@ const PropertyModal = ({
  </motion.div>
  </div>
  )}
- </AnimatePresence>
+ </AnimatePresence>,
+ document.body,
  )
 }
 

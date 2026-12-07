@@ -1,89 +1,155 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Check, ChevronDown } from 'lucide-react'
 import DropdownPortal from './DropdownPortal'
+import { cn } from '../../lib/cn'
 
-const Chevron = ({ open }) => (
- <svg className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
- <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
- </svg>
-)
-
+/**
+ * Single-choice dropdown.
+ * Keyboard: arrows, Home and End move, Enter or Space selects, Escape closes, letters jump.
+ * Focus stays on the button, so it also works inside dialogs.
+ */
 const CustomDropdown = ({
- label,
- value,
- options = [],
- onChange,
- formatOption = (o) => o,
- disabled = false,
- className = '',
- placeholder = 'Select',
- leadingIcon = null,
- minMenuWidth = 0,
- buttonClassName = '',
+  label,
+  ariaLabel,
+  value,
+  options = [],
+  onChange,
+  formatOption = (o) => o,
+  disabled = false,
+  className = '',
+  placeholder = 'Select',
+  minMenuWidth = 0,
+  buttonClassName = '',
 }) => {
- const [open, setOpen] = useState(false)
- const ref = useRef(null)
- const menuRef = useRef(null)
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const ref = useRef(null)
+  const menuRef = useRef(null)
+  const typed = useRef({ text: '', at: 0 })
 
- useEffect(() => {
- const handleClick = (e) => {
- if (ref.current?.contains(e.target) || menuRef.current?.contains(e.target)) return
- setOpen(false)
- }
- document.addEventListener('mousedown', handleClick)
- return () => document.removeEventListener('mousedown', handleClick)
- }, [])
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (e) => {
+      if (ref.current?.contains(e.target) || menuRef.current?.contains(e.target)) return
+      setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [open])
 
- const hasValue = value !== null && value !== undefined && value !== ''
- const display = hasValue ? formatOption(value) : placeholder
+  useEffect(() => {
+    if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [open, active, id])
 
- return (
- <div ref={ref} className={`relative min-w-0 ${className}`}>
- {label && (
- <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
- {label}
- </span>
- )}
- <button
- type="button"
- disabled={disabled}
- onClick={() => !disabled && setOpen((v) => !v)}
- className={`flex h-11 w-full items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium transition hover:border-slate-300 disabled:cursor-wait disabled:opacity-60 dark:border-slate-600 dark:bg-zinc-950 dark:hover:border-slate-500 ${hasValue ? 'text-slate-700 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'} ${buttonClassName}`}
- >
-    <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
-      {!hasValue && leadingIcon && <span className="shrink-0 text-slate-400 dark:text-slate-500">{leadingIcon}</span>}
-      <span className="truncate">{display}</span>
-    </span>
- <Chevron open={open} />
- </button>
-    <DropdownPortal anchorRef={ref} menuRef={menuRef} open={open} minWidth={minMenuWidth}>
-      <div
-        className="flex flex-col overflow-hidden rounded-xl border border-ps bg-ps-surface shadow-xl dark:border-slate-600"
-        style={{ maxHeight: 'var(--dropdown-max-h, 200px)' }}
+  const hasValue = value !== null && value !== undefined && value !== ''
+  const name = ariaLabel || label || placeholder
+
+  const show = () => {
+    setActive(Math.max(0, options.indexOf(value)))
+    setOpen(true)
+  }
+
+  const choose = (index) => {
+    if (index < 0 || index >= options.length) return
+    onChange(options[index])
+    setOpen(false)
+  }
+
+  const jumpTo = (key) => {
+    const now = Date.now()
+    typed.current = { text: (now - typed.current.at < 600 ? typed.current.text : '') + key.toLowerCase(), at: now }
+    const index = options.findIndex((o) => String(formatOption(o)).toLowerCase().startsWith(typed.current.text))
+    if (index >= 0) setActive(index)
+  }
+
+  const onKeyDown = (e) => {
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault()
+        show()
+      }
+      return
+    }
+    const last = options.length - 1
+    const moves = {
+      ArrowDown: Math.min(last, active + 1),
+      ArrowUp: Math.max(0, active - 1),
+      Home: 0,
+      End: last,
+    }
+    if (e.key in moves) {
+      e.preventDefault()
+      setActive(moves[e.key])
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      choose(active)
+    } else if (e.key === 'Escape') {
+      // Close only the menu, not a dialog behind it
+      e.preventDefault()
+      e.stopPropagation()
+      setOpen(false)
+    } else if (e.key === 'Tab') {
+      setOpen(false)
+    } else if (e.key.length === 1) {
+      jumpTo(e.key)
+    }
+  }
+
+  return (
+    <div ref={ref} className={cn('relative min-w-0', className)}>
+      {label ? <span className="mb-1 block text-sm font-medium text-muted">{label}</span> : null}
+      <button
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-list` : undefined}
+        aria-activedescendant={open ? `${id}-${active}` : undefined}
+        aria-label={`${name}: ${hasValue ? formatOption(value) : 'not set'}`}
+        disabled={disabled}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={onKeyDown}
+        className={cn(
+          'flex h-11 w-full items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-left text-sm transition-colors hover:border-line-strong disabled:opacity-60',
+          hasValue ? 'text-ink' : 'text-muted',
+          buttonClassName,
+        )}
       >
-        <div className="min-h-0 overflow-y-auto overscroll-contain py-1">
-          {options.map((option) => (
-            <button
+        <span className="truncate">{hasValue ? formatOption(value) : placeholder}</span>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden="true" />
+      </button>
+      <DropdownPortal anchorRef={ref} menuRef={menuRef} open={open} minWidth={minMenuWidth}>
+        <ul
+          id={`${id}-list`}
+          role="listbox"
+          aria-label={name}
+          className="animate-fadeIn overflow-y-auto overscroll-contain rounded-md border border-line bg-surface py-1 shadow-xl"
+          style={{ maxHeight: 'var(--dropdown-max-h, 240px)' }}
+        >
+          {options.map((option, index) => (
+            <li
               key={option}
-              type="button"
-              onMouseDown={(e) => {
-                e.preventDefault()
-                onChange(option)
-                setOpen(false)
-              }}
-              className={`w-full whitespace-nowrap px-3 py-2 text-left text-sm transition hover:bg-slate-50 dark:hover:bg-slate-700/60 ${
-                value === option
-                  ? 'bg-emerald-50 font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                  : 'text-slate-700 dark:text-slate-200'
-              }`}
+              id={`${id}-${index}`}
+              role="option"
+              aria-selected={value === option}
+              onMouseEnter={() => setActive(index)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(index)}
+              className={cn(
+                'flex min-h-10 cursor-pointer items-center justify-between gap-3 whitespace-nowrap px-3 text-sm text-ink',
+                index === active && 'bg-sunken',
+                value === option && 'font-medium',
+              )}
             >
               {formatOption(option)}
-            </button>
+              {value === option ? <Check className="size-4 shrink-0 text-link" aria-hidden="true" /> : null}
+            </li>
           ))}
-        </div>
-      </div>
-    </DropdownPortal>
- </div>
- )
+        </ul>
+      </DropdownPortal>
+    </div>
+  )
 }
 
 export default CustomDropdown

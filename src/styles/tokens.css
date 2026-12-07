@@ -1,0 +1,134 @@
+/*
+ * Datalou design tokens.
+ * Semantic names (canvas, surface, line, ink, primary...) switch between light and dark.
+ * Use those in new code. The numbered scales support older markup and tints.
+ */
+@theme static {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+
+  /* Nothing in the product is set below 13px */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+
+  /* IBM Plex reads heavier than most sans faces, so the top weights are capped */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 700;
+
+  /* 6px controls, 8px panels */
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+
+  --shadow-sm: 0 1px 2px rgb(4 19 45 / 0.05);
+  --shadow-md: 0 4px 12px rgb(4 19 45 / 0.08);
+  --shadow-lg: 0 8px 24px rgb(4 19 45 / 0.12);
+  --shadow-xl: 0 12px 32px rgb(4 19 45 / 0.16);
+  --shadow-2xl: 0 20px 48px rgb(4 19 45 / 0.22);
+
+  --color-navy: #04132d;
+  --color-steel: #1d3b61;
+  --color-accent: #9cc7e9;
+  --color-accent-deep: #7faccf;
+
+  --color-brand-50: #f0f6fb;
+  --color-brand-100: #e0edf7;
+  --color-brand-200: #c5def1;
+  --color-brand-300: #9cc7e9;
+  --color-brand-400: #7faccf;
+  --color-brand-500: #37618f;
+  --color-brand-600: #1d3b61;
+  --color-brand-700: #1d3b61;
+  --color-brand-800: #122a4a;
+  --color-brand-900: #0c2141;
+  --color-brand-950: #04132d;
+
+  --color-success-50: #eef7f2;
+  --color-success-100: #dceee4;
+  --color-success-200: #b7dcc7;
+  --color-success-300: #8cc7a6;
+  --color-success-400: #6db48d;
+  --color-success-500: #2f7d57;
+  --color-success-600: #236846;
+  --color-success-700: #1d5539;
+  --color-success-900: #173f2c;
+  --color-success-950: #10301f;
+
+  /* Neutrals pulled towards navy */
+  --color-slate-50: #f5f7fa;
+  --color-slate-100: #ecf0f5;
+  --color-slate-200: #dde3ea;
+  --color-slate-300: #c3cdd9;
+  --color-slate-400: #64768f;
+  --color-slate-500: #51627a;
+  --color-slate-600: #3f5069;
+  --color-slate-700: #263a56;
+  --color-slate-800: #10264a;
+  --color-slate-900: #04132d;
+  --color-slate-950: #030e22;
+
+  --color-canvas: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-sunken: #ecf0f5;
+  --color-line: #dde3ea;
+  --color-line-strong: #8493a7;
+  --color-ink: #04132d;
+  --color-muted: #51627a;
+  --color-link: #1d3b61;
+  --color-primary: #04132d;
+  --color-primary-hover: #1d3b61;
+  --color-danger: #b3261e;
+  --color-danger-hover: #8f1d17;
+  --color-warning: #8a5a00;
+  --color-sidebar: #04132d;
+  --color-focus: #04132d;
+  --color-chart: #37618f;
+
+  --animate-fadeIn: fade-in 180ms ease-out;
+  --animate-scaleUp: scale-up 180ms ease-out;
+  --animate-loadbar: load-bar 1.1s ease-in-out infinite;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-canvas: #071a37;
+  --color-surface: #0c2344;
+  --color-sunken: #13305a;
+  --color-line: #25426a;
+  --color-line-strong: #6583a8;
+  --color-ink: #f2f6fb;
+  --color-muted: #a9bbd1;
+  --color-link: #9cc7e9;
+  --color-primary: #315f92;
+  --color-primary-hover: #3b6ea6;
+  --color-danger: #c2413a;
+  --color-danger-hover: #ad322b;
+  --color-warning: #e7bd6b;
+  --color-sidebar: #030e22;
+  --color-focus: #9cc7e9;
+  --color-chart: #9cc7e9;
+
+  --color-slate-400: #a9bbd1;
+  --color-slate-500: #98acc5;
+  --color-slate-700: #25426a;
+  --color-slate-800: #13305a;
+  --color-slate-900: #0c2344;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes scale-up {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+@keyframes load-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}

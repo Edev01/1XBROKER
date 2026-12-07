@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 const VIEWPORT_PAD = 8
 const GAP = 4
 
-const DropdownPortal = ({ anchorRef, open, children, minWidth = 0, menuRef, maxMenuHeight = 200 }) => {
+const DropdownPortal = ({ anchorRef, open, children, minWidth = 0, menuRef, maxMenuHeight = 240 }) => {
   const [style, setStyle] = useState(null)
 
   useLayoutEffect(() => {
@@ -14,6 +14,7 @@ const DropdownPortal = ({ anchorRef, open, children, minWidth = 0, menuRef, maxM
     }
 
     const update = () => {
+      if (!anchorRef.current) return
       const rect = anchorRef.current.getBoundingClientRect()
       const width = Math.max(rect.width, minWidth)
       let left = rect.left
@@ -22,11 +23,16 @@ const DropdownPortal = ({ anchorRef, open, children, minWidth = 0, menuRef, maxM
       }
 
       const spaceBelow = window.innerHeight - rect.bottom - GAP - VIEWPORT_PAD
-      const maxHeight = Math.min(maxMenuHeight, Math.max(0, spaceBelow))
+      const spaceAbove = rect.top - GAP - VIEWPORT_PAD
+      // Open upwards only when below is too tight and above has more room
+      const openUp = spaceBelow < maxMenuHeight && spaceAbove > spaceBelow
+      const maxHeight = Math.min(maxMenuHeight, Math.max(0, openUp ? spaceAbove : spaceBelow))
 
       setStyle({
         position: 'fixed',
-        top: rect.bottom + GAP,
+        ...(openUp
+          ? { bottom: window.innerHeight - rect.top + GAP }
+          : { top: rect.bottom + GAP }),
         left: Math.max(VIEWPORT_PAD, left),
         width,
         zIndex: 9999,
