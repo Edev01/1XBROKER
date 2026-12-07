@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { extractWhatsAppHealth, isWhatsAppConnected, needsWhatsAppRelink } from '../../api'
+import { Mast } from '../../components/town/Landmarks'
 import { SkeletonBlock } from '../../components/ui'
 import { postedLabel } from '../../utils/propertyFormat'
 import { Panel, PanelLink, StatusDot } from './Panel'
@@ -51,7 +52,7 @@ const WhatsAppStatus = ({ connected, details, checkFailed, seenAt, syncedAt, new
     linked ? null : ['Last seen connected', timeOf(seenAt)],
   ].filter((fact) => fact?.[1])
   return (
-    <Panel title="WhatsApp status" order={order}>
+    <Panel title="WhatsApp status" order={order} actions={<Mast tone={tone} />}>
       <div className="flex items-start gap-3">
         <span className="mt-1.5"><StatusDot tone={tone} /></span>
         <div className="min-w-0 text-sm">

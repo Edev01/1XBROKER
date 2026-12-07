@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import Shopfront from '../../components/town/Shopfront'
 import { cn } from '../../lib/cn'
 
 /** Titled dashboard block. `order` sets its place in the entrance sequence. */
@@ -23,14 +24,18 @@ export const PanelLink = ({ className, ...props }) => (
   <Link className={cn('rounded-sm text-sm font-medium text-link underline-offset-2 hover:underline', className)} {...props} />
 )
 
+/** A street of shops, one for each thing to do. */
 export const QuickActions = ({ actions, order }) => (
   <Panel title="Quick actions" order={order}>
-    <ul className="grid grid-cols-2 gap-2">
-      {actions.map(({ to, label, icon: Icon, onClick }, index) => (
+    <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {actions.map(({ to, label, hint, icon, onClick }, index) => (
         <li key={to}>
-          <Link to={to} onClick={onClick} style={{ '--tone': `var(--color-series-${(index % 4) + 1})` }} className="glow-card flex h-full flex-col gap-3 rounded-md border border-line p-3 text-sm font-medium text-ink">
-            <span className="tone-tile flex size-9 items-center justify-center rounded-xl"><Icon className="size-5" strokeWidth={1.75} aria-hidden="true" /></span>
-            {label}
+          <Link to={to} onClick={onClick} style={{ '--tone': `var(--color-series-${(index % 4) + 1})` }} className="tone-card glow-card shop flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface pt-3">
+            <Shopfront icon={icon} order={index} />
+            <span className="px-4 pb-4 pt-3">
+              <span className="block text-base font-semibold text-ink">{label}</span>
+              <span className="block text-xs text-muted">{hint}</span>
+            </span>
           </Link>
         </li>
       ))}

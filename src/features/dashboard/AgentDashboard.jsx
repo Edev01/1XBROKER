@@ -1,16 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { CalendarPlus, Flag, Flame, Heart, MessagesSquare, Search } from 'lucide-react'
 import { Button, Notice, SkeletonBlock, StatStrip } from '../../components/ui'
 import { formatPriceRangeLabel } from '../../components/PropertyFilters/PropertyFilters'
 import LocationSuggestInput from '../../components/ui/LocationSuggestInput'
 import { HERO_BAR, HERO_BUTTON, HERO_FIELD, RotatingHint } from './Hero'
 import LatestListings from './LatestListings'
-import { Panel, QuickActions } from './Panel'
+import { QuickActions } from './Panel'
 import PeriodSwitch from './PeriodSwitch'
 import SavedSearches from './SavedSearches'
 import { StatCard } from './StatCard'
 import TownHero from './TownHero'
+import TrendingAreas from './TrendingAreas'
 import WhatsAppStatus from './WhatsAppStatus'
 import { postedLabel } from '../../utils/propertyFormat'
 import { coveredFrom, dayLabel, dayNumber, marketView, periodCount, topAreas } from './feedStats'
@@ -63,33 +64,6 @@ const HeroSearch = ({ areas }) => {
         ))}
       </ul>
     </div>
-  )
-}
-
-const TrendingAreas = ({ trending, days, finished, order }) => {
-  const ready = trending && (trending.days === days || finished)
-  const top = trending?.areas[0]?.count
-  const covered = ready ? trending.days : days
-  return (
-    <Panel title="Trending areas" order={order} description={`Most new listings ${covered === 1 ? 'today' : `in the last ${covered} days`}`}>
-      {finished && !trending?.areas.length ? <p className="text-sm text-muted">No listings with an area in this period.</p> : ready ? (
-        <ol className="-mx-2">
-          {trending.areas.map(({ name, city, count }) => (
-            <li key={`${name}|${city}`}>
-              <Link to="/search" state={{ filters: { location: name, ...(city ? { city } : {}) } }} className="block rounded-md px-2 py-2 transition-colors lg:py-4 hover:bg-sunken">
-                <span className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="min-w-0 truncate"><span className="font-medium text-ink">{name}</span>{city ? <span className="ml-2 text-muted">{city}</span> : null}</span>
-                  <span className="tabular-nums text-ink">{count.toLocaleString('en-US')}<span className="sr-only"> new listings</span></span>
-                </span>
-                <span className="mt-1.5 block h-1.5 rounded-full bg-sunken" aria-hidden="true">
-                  <span className="grow-bar block h-full rounded-full bg-chart" style={{ width: `${(count / top) * 100}%` }} />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      ) : <div role="status" aria-label="Loading trending areas" className="space-y-3">{[1, 2, 3, 4, 5].map((n) => <SkeletonBlock key={n} className="h-9" />)}</div>}
-    </Panel>
   )
 }
 
@@ -225,16 +199,19 @@ const AgentDashboard = ({ user, favourites, savedSearches, onRemoveSearch, whats
 
         <div className="reveal">{drawn(<PurposePanel {...chartProps} />)}</div>
 
-        <div className="reveal grid gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="reveal">
           <QuickActions
             order={7}
             actions={[
-              { to: '/search', label: 'New search', icon: Search, onClick: onNewSearch },
-              { to: '/favourites', label: 'My favourites', icon: Heart },
-              { to: '/flagged', label: 'Flagged prices', icon: Flag },
-              { to: '/messages', label: 'Messages', icon: MessagesSquare },
+              { to: '/search', label: 'New search', hint: 'Find a property', icon: Search, onClick: onNewSearch },
+              { to: '/favourites', label: 'My favourites', hint: 'Listings you saved', icon: Heart },
+              { to: '/flagged', label: 'Flagged prices', hint: 'Prices to check', icon: Flag },
+              { to: '/messages', label: 'Messages', hint: 'Your WhatsApp chats', icon: MessagesSquare },
             ]}
           />
+        </div>
+
+        <div className="reveal grid gap-4 sm:gap-6 lg:grid-cols-2">
           <SavedSearches searches={savedSearches} onRemove={onRemoveSearch} order={8} />
           <WhatsAppStatus {...whatsapp} syncedAt={checkedAt} newestListing={rows[0]?.time} order={9} />
         </div>

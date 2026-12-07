@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
+import { LetterBox } from '../../components/town/Landmarks'
 import { Badge, IconButton } from '../../components/ui'
 import { Panel, PanelLink } from './Panel'
 import { describeSearch } from './searchStore'
@@ -35,7 +36,7 @@ const useNewMatches = (searches) => {
 const SavedSearches = ({ searches, onRemove, order }) => {
   const counts = useNewMatches(searches)
   return (
-    <Panel title="Saved searches" order={order}>
+    <Panel title="Saved searches" order={order} actions={<LetterBox waiting={searches.some((s) => counts[s.id]?.count)} />}>
       {searches.length ? (
         <ul className="-my-2 divide-y divide-line">
           {searches.map((search) => {

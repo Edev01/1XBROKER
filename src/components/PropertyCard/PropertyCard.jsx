@@ -3,9 +3,9 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Heart, MapPin, StickyNote } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { STATUS_TONES, formatPrice, noteOf, placeLabel, postedLabel, purposeLabel, sizeLabel, statusLabel } from '../../utils/propertyFormat'
+import Lot from '../town/Lot'
 import { Badge, Card, SkeletonBlock } from '../ui'
 import { lookOf } from './propertyType'
-import TypeTile from './TypeTile'
 
 /** Fills with a small pop and a ring when a listing is saved. */
 export const HeartButton = ({ active, onToggle, className }) => (
@@ -42,6 +42,7 @@ export const HeartButton = ({ active, onToggle, className }) => (
  * `order` staggers the first cards of a new list.
  */
 const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, asBudget = false, order }) => {
+  const look = lookOf(p)
   const note = noteOf(p)
   const place = placeLabel(p)
   const price = formatPrice(p.price, p.purpose, p.priceFormatted, asBudget)
@@ -51,36 +52,40 @@ const PropertyCard = memo(({ p, onSelect, favorited = false, onToggleFavorite, a
     <Card
       as="article"
       onClick={() => onSelect(p)}
-      style={{ '--tone': lookOf(p).tone, ...(order != null && order < 12 ? { animationDelay: `${order * 30}ms` } : {}) }}
-      className={cn('tone-card glow-card relative flex h-full cursor-pointer flex-col p-6', order != null && order < 12 && 'card-enter')}
+      style={{ '--tone': look.tone, ...(order != null && order < 12 ? { animationDelay: `${order * 30}ms` } : {}) }}
+      className={cn('tone-card glow-card lot-card relative flex h-full cursor-pointer flex-col overflow-hidden', order != null && order < 12 && 'card-enter')}
     >
-      <div className="flex items-center gap-3">
-        <TypeTile property={p} />
-        <span className="min-w-0 flex-1 truncate text-sm text-muted">{purposeLabel(p)}</span>
-        {status === 'AVAILABLE' ? null : <Badge tone={STATUS_TONES[status]}>{statusLabel(p.status)}</Badge>}
-        <HeartButton active={favorited} onToggle={() => onToggleFavorite?.(p)} className="z-10 -mr-2" />
+      <div className="lot-sky relative">
+        <Lot kind={look.kind} property={p} order={(order ?? 0) % 3} className="h-40" />
+        <span className="absolute left-5 top-4 flex flex-col items-start gap-1.5">
+          <span className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink">{purposeLabel(p)}</span>
+          {status === 'AVAILABLE' ? null : <Badge tone={STATUS_TONES[status]}>{statusLabel(p.status)}</Badge>}
+        </span>
+        <HeartButton active={favorited} onToggle={() => onToggleFavorite?.(p)} className="!absolute right-4 top-3 z-10 !rounded-full border border-line bg-surface" />
       </div>
 
-      <p className="mt-6 truncate text-[1.75rem] leading-9 font-semibold tracking-tight text-ink" title={price}>{price}</p>
-      <h3 className="mt-1 text-base font-medium text-ink">
-        {/* For the keyboard. The click reaches the card. */}
-        <button type="button" className="line-clamp-2 text-left">{p.title}</button>
-      </h3>
-      <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
-        <MapPin className="size-4 shrink-0" aria-hidden="true" />
-        <span className="truncate" title={place}>{place || 'Location not given'}</span>
-      </p>
-      {note ? (
-        <p className="mt-3 flex items-center gap-1.5 text-sm text-ink" title={note}>
-          <StickyNote className="size-4 shrink-0 text-warning" aria-label="Your note" />
-          <span className="truncate">{note}</span>
+      <div className="flex flex-1 flex-col px-6 pb-5 pt-4">
+        <p className="truncate text-[1.75rem] leading-9 font-semibold tracking-tight text-ink" title={price}>{price}</p>
+        <h3 className="mt-1 text-base font-medium text-ink">
+          {/* For the keyboard. The click reaches the card. */}
+          <button type="button" className="line-clamp-2 text-left">{p.title}</button>
+        </h3>
+        <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted">
+          <MapPin className="size-4 shrink-0" aria-hidden="true" />
+          <span className="truncate" title={place}>{place || 'Location not given'}</span>
         </p>
-      ) : null}
+        {note ? (
+          <p className="mt-3 flex items-center gap-1.5 text-sm text-ink" title={note}>
+            <StickyNote className="size-4 shrink-0 text-warning" aria-label="Your note" />
+            <span className="truncate">{note}</span>
+          </p>
+        ) : null}
 
-      <p className="mt-auto flex justify-between gap-3 pt-6 text-sm text-muted">
-        <span className="truncate">{sizeLabel(p)}</span>
-        <span className="shrink-0">{postedLabel(p.scrapedAt)}</span>
-      </p>
+        <p className="mt-auto flex justify-between gap-3 pt-4 text-sm text-muted">
+          <span className="truncate">{sizeLabel(p)}</span>
+          <span className="shrink-0">{postedLabel(p.scrapedAt)}</span>
+        </p>
+      </div>
     </Card>
   )
 })
@@ -95,7 +100,7 @@ export const PropertyGridSkeleton = ({ count = 6 }) => (
     <PropertyGrid>
       {Array.from({ length: count }, (_, index) => (
         <Card key={index} className="space-y-4 p-6">
-          <SkeletonBlock className="size-12" />
+          <SkeletonBlock className="h-28" />
           <SkeletonBlock className="h-8 w-40" />
           <SkeletonBlock className="h-5 w-52 max-w-full" />
           <SkeletonBlock className="h-4 w-44 max-w-full" />

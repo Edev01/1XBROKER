@@ -125,9 +125,9 @@
   .dark .page-frame {
     background:
       linear-gradient(var(--color-canvas), var(--color-canvas)) padding-box,
-      linear-gradient(135deg, #9cc7e9, #2470b8 25%, #12294a 55%, #2470b8 80%, #9cc7e9) border-box,
+      linear-gradient(135deg, #3f8cf5, #1b4fa6 25%, #0c2450 55%, #1b4fa6 80%, #3f8cf5) border-box,
       var(--color-canvas);
-    box-shadow: 0 0 32px rgb(63 143 219 / 0.22);
+    box-shadow: 0 0 36px rgb(40 110 230 / 0.25);
   }
 }
 
@@ -147,13 +147,13 @@
 }
 .dark .page-frame::before {
   background:
-    radial-gradient(closest-side, rgb(36 112 184 / 0.42), transparent) 88% 12% / 62% 46% no-repeat,
-    radial-gradient(closest-side, rgb(28 140 160 / 0.22), transparent) 45% 100% / 50% 45% no-repeat;
+    radial-gradient(closest-side, rgb(24 84 200 / 0.42), transparent) 88% 12% / 62% 46% no-repeat,
+    radial-gradient(closest-side, rgb(50 70 200 / 0.26), transparent) 45% 100% / 50% 45% no-repeat;
   animation: aurora-a 18s ease-in-out infinite alternate;
 }
 .dark .page-frame::after {
   background:
-    radial-gradient(closest-side, rgb(127 172 207 / 0.2), transparent) 15% 75% / 55% 45% no-repeat,
+    radial-gradient(closest-side, rgb(30 90 200 / 0.24), transparent) 15% 75% / 55% 45% no-repeat,
     radial-gradient(1px 1px at 22% 30%, rgb(220 236 248 / 0.7), transparent) 0 0 / 190px 170px,
     radial-gradient(1.4px 1.4px at 70% 80%, rgb(156 199 233 / 0.55), transparent) 0 0 / 270px 230px;
   animation: aurora-b 26s ease-in-out infinite alternate;
@@ -167,7 +167,21 @@
   to { transform: translate3d(9%, -9%, 0); }
 }
 
-.dark .bg-primary { background-image: linear-gradient(120deg, #1a5fa3, #2876bd); }
+.dark .bg-primary { background-image: linear-gradient(120deg, #1650b4, #2469dc); }
+.dark .nav-pill { background: linear-gradient(100deg, #123a80, #1c59bd); box-shadow: inset 3px 0 0 #5ba3fa, 0 4px 18px rgb(40 110 230 / 0.35); }
+.dark .tab-sweep { background: linear-gradient(90deg, transparent, rgb(40 110 230 / 0.14) 35%, rgb(58 134 234 / 0.36) 78%, rgb(108 176 255 / 0.5) 80%, transparent 81%); }
+
+/* Dark panels: sapphire fading to midnight, in a frame that catches the light at two corners */
+.dark .bg-surface.border-line.rounded-2xl {
+  --glow: transparent;
+  --edge: #3a86ea;
+  border-color: transparent;
+  background:
+    radial-gradient(130% 90% at 100% 0%, var(--glow), transparent 65%) padding-box,
+    linear-gradient(160deg, #0b2757, #061633 70%) padding-box,
+    linear-gradient(140deg, var(--edge), #17407f 30%, #12336a 68%, color-mix(in srgb, var(--edge) 70%, #12336a)) border-box;
+}
+.dark .tone-card.bg-surface.border-line.rounded-2xl { --glow: color-mix(in srgb, var(--tone) 24%, transparent); --edge: var(--tone); }
 
 /* Property types on the search page */
 .type-tile { transition: translate 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out; }
@@ -269,18 +283,18 @@
   --town-sky: linear-gradient(180deg, #b9d7ee, #e3eff8 72%, #f5f7fa);
 }
 .dark {
-  --town-rule: rgb(156 199 233 / 0.2);
-  --town-land: #12375a;
-  --town-land-hover: #194670;
-  --town-road: #0a2243;
-  --town-lane: #2c5684;
-  --town-left: #3a6795;
-  --town-right: #264d78;
+  --town-rule: rgb(91 163 250 / 0.28);
+  --town-land: #0d3163;
+  --town-land-hover: #14417f;
+  --town-road: #071d45;
+  --town-lane: #2a5cac;
+  --town-left: #24569f;
+  --town-right: #163d7a;
   --town-pane: #ffd27a;
-  --town-tree: #1d5f66;
-  --town-tree-light: #2a7a7c;
+  --town-tree: #17606e;
+  --town-tree-light: #237d86;
   --town-window: rgb(255 220 150 / 0.75);
-  --town-sky: linear-gradient(180deg, #04132d, #0b2a50 65%, transparent);
+  --town-sky: linear-gradient(180deg, #030f2b, #0a2a60 65%, transparent);
 }
 .town-stage { background: var(--town-sky); }
 .town-scrim { display: none; }
@@ -333,11 +347,11 @@
 .town-sign { transform-box: fill-box; transform-origin: 50% 100%; animation: sign-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
 .town-sign rect, .town-sign path { fill: var(--color-navy); transition: fill 150ms ease-out; }
 .town-sign:hover rect, .town-sign:hover path { fill: var(--color-steel); }
-.dark .town-sign rect, .dark .town-sign path { fill: #e0edf7; }
-.dark .town-sign:hover rect, .dark .town-sign:hover path { fill: #fff; }
+.dark .town-sign rect, .dark .town-sign path { fill: #1b5fcb; }
+.dark .town-sign:hover rect, .dark .town-sign:hover path { fill: #2267d6; }
 .town-sign text { fill: #fff; font-size: 9px; font-weight: 500; }
 .town-sign .town-sign-count { fill: #9cc7e9; font-weight: 600; }
-.dark .town-sign text, .dark .town-sign .town-sign-count { fill: #04132d; }
+.dark .town-sign .town-sign-count { fill: #fff; }
 .town-area { transition: background-color 150ms ease-out, translate 150ms ease-out; }
 .town-area:hover { background-color: color-mix(in srgb, var(--color-surface) 60%, transparent); }
 .town-side { animation: side-in 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
@@ -409,8 +423,7 @@
 .island-sign { transform-box: fill-box; transform-origin: 50% 100%; animation: sign-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards, town-bob 2s ease-in-out infinite alternate; }
 .island-sign > path, .island-sign > circle { fill: var(--color-navy); }
 .island-sign > svg { color: #fff; }
-.dark .island-sign > path, .dark .island-sign > circle { fill: #e0edf7; }
-.dark .island-sign > svg { color: #04132d; }
+.dark .island-sign > path, .dark .island-sign > circle { fill: #1b5fcb; }
 @keyframes float {
   from { transform: translate3d(0, 5px, 0); }
   to { transform: translate3d(0, -5px, 0); }
@@ -447,6 +460,87 @@
 }
 @keyframes waves {
   to { stroke-dashoffset: -90; }
+}
+
+/* One listing on its own land */
+.lot-sky { background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 24%, transparent), transparent); }
+.lot-pin { opacity: 0; transform: translateY(-16px); transition: opacity 140ms ease-out, transform 320ms cubic-bezier(0.34, 1.6, 0.64, 1); }
+.lot-card:hover .lot-pin, .lot-card:focus-within .lot-pin { opacity: 1; transform: none; }
+
+/* Key figures as a street */
+.street-from { stop-color: color-mix(in srgb, var(--tone) 88%, #fff); }
+.street-to { stop-color: color-mix(in srgb, var(--tone) 78%, #04132d); }
+.street-side { fill: color-mix(in srgb, var(--tone) 55%, #04132d); }
+.street-top { fill: color-mix(in srgb, var(--tone) 65%, #fff); }
+.street-sign { transform-box: fill-box; transform-origin: 50% 100%; animation: sign-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 620ms backwards; }
+.street-sign > path, .street-sign > circle { fill: color-mix(in srgb, var(--tone) 70%, #04132d); }
+.street-sign > svg { color: #fff; }
+
+/* Quick actions as shops */
+.shop-wall { fill: color-mix(in srgb, var(--tone) 16%, var(--town-left)); }
+.shop-side { fill: color-mix(in srgb, var(--tone) 30%, var(--town-right)); }
+.shop-window { fill: var(--town-pane); opacity: 0.55; transition: opacity 200ms ease-out, fill 200ms ease-out; }
+.shop-bars { fill: none; stroke: var(--town-left); stroke-width: 1.6; }
+.shop-stripe { fill: #fff; }
+.dark .shop-stripe { fill: color-mix(in srgb, var(--tone) 40%, #04132d); }
+.shop-light { fill: #ffd98c; }
+.shop-door { fill: color-mix(in srgb, var(--tone) 60%, #04132d); transform-box: fill-box; transform-origin: 0 50%; transition: transform 360ms cubic-bezier(0.3, 1.2, 0.5, 1); }
+.shop-door circle { fill: #ffd98c; }
+.shop-chain { stroke: var(--color-line-strong); stroke-width: 1.5; }
+.shop-sign { transform-box: fill-box; transform-origin: 50% 100%; animation: sign-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.shop-sign rect { fill: color-mix(in srgb, var(--tone) 70%, #04132d); }
+.shop-sign svg { color: #fff; }
+:is(.shop:hover, .shop:focus-visible) .shop-door { transform: scaleX(0.28); }
+:is(.shop:hover, .shop:focus-visible) .shop-window { fill: #ffd98c; opacity: 1; }
+
+/* Trending areas as a race */
+.race-lane { transition: background-color 150ms ease-out; }
+.race-lane:hover { background: color-mix(in srgb, var(--color-sunken) 60%, transparent); }
+.race-road { height: 30px; overflow: hidden; border-radius: 9px; background: repeating-linear-gradient(to right, var(--town-lane) 0 9px, transparent 9px 20px) 0 50% / 100% 1.5px no-repeat, var(--town-road); }
+.race-trip { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--color-series-1) 75%, transparent)); animation: race 1300ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.race-car { position: absolute; right: 4px; bottom: 3px; width: 44px; overflow: visible; }
+.race-lane:hover .race-car { animation: race-rev 160ms ease-in-out infinite alternate; }
+.race-body { fill: #fff; stroke: var(--color-navy); stroke-width: 0.8; }
+.dark .race-body { fill: #5ba3fa; }
+.race-leader .race-body, .dark .race-leader .race-body { fill: #f5b32e; }
+.race-glass { fill: #16355f; }
+.race-tyre { fill: #04132d; }
+.race-spokes { stroke: #9cb8d8; stroke-width: 1.3; animation: race-wheel 420ms linear 4; }
+.race-flag { fill: var(--color-danger); stroke: var(--color-navy); stroke-width: 0.8; }
+.race-beam { fill: #ffe6a8; opacity: 0; }
+.dark .race-beam { opacity: 0.4; }
+.graph .race-trip, .graph .race-spokes, .graph .street-sign, .graph .shop-sign { animation-play-state: paused; }
+.graph-on .race-trip, .graph-on .race-spokes, .graph-on .street-sign, .graph-on .shop-sign { animation-play-state: running; }
+@keyframes race {
+  from { transform: translate3d(-100%, 0, 0); }
+}
+@keyframes race-wheel {
+  to { transform: rotate(360deg); }
+}
+@keyframes race-rev {
+  to { transform: translate3d(2px, -1px, 0); }
+}
+
+/* Small landmarks in the corner of a panel */
+.landmark { width: 72px; margin: -6px -2px -10px 0; flex-shrink: 0; }
+.landmark-success { --state: var(--color-success-400); }
+.landmark-warning { --state: #e09a1a; }
+.landmark-danger { --state: #e0566c; }
+.mast-frame { fill: none; stroke: var(--color-line-strong); stroke-width: 2; stroke-linejoin: round; }
+.mast-light { fill: var(--state); }
+.mast-wave { fill: none; stroke: var(--state); stroke-width: 2.4; stroke-linecap: round; animation: mast-wave 2.2s ease-in-out infinite; }
+.mast-off { stroke: var(--state); stroke-width: 3; stroke-linecap: round; }
+.letter-post { fill: var(--color-line-strong); }
+.letter-front { fill: var(--color-series-1); }
+.letter-side { fill: color-mix(in srgb, var(--color-series-1) 72%, #04132d); }
+.letter-slot { stroke: #04132d; stroke-width: 2.5; stroke-linecap: round; }
+.letter-flag { fill: #e0566c; transform-origin: 47px 29px; transition: transform 500ms cubic-bezier(0.34, 1.6, 0.64, 1) 300ms; }
+.letter-flag-up { transform: rotate(-90deg); }
+.letter-mail { fill: #fff; stroke: #16355f; stroke-width: 1.2; animation: town-bob 1.4s ease-in-out infinite alternate; }
+.letter-mail path { fill: none; }
+@keyframes mast-wave {
+  0%, 100% { opacity: 0.2; }
+  40% { opacity: 1; }
 }
 
 /* Jump-to-message highlight */

@@ -4,6 +4,7 @@ import { BadgeCheck, Building2, ChartNoAxesColumn, ChevronRight, Inbox, LifeBuoy
 import { COMPLAINT_STATUSES } from '../../../api'
 import { Badge, EmptyState, Notice, SkeletonBlock } from '../../../components/ui'
 import { HERO_BAR, HERO_BUTTON, HERO_FIELD } from '../../../features/dashboard/Hero'
+import { LetterBox, Mast } from '../../../components/town/Landmarks'
 import { Panel, PanelLink, QuickActions, StatusDot } from '../../../features/dashboard/Panel'
 import PeriodSwitch from '../../../features/dashboard/PeriodSwitch'
 import { StatCard } from '../../../features/dashboard/StatCard'
@@ -110,8 +111,9 @@ const SystemHealth = ({ usage, checkedAt, refreshError, order }) => {
       : { tone: 'success', title: 'The server is responding', detail: `Checked ${checked}` },
     aiHealth(usage),
   ].filter(Boolean)
+  const worst = ['danger', 'warning'].find((tone) => items.some((item) => item.tone === tone)) || 'success'
   return (
-    <Panel title="System health" order={order}>
+    <Panel title="System health" order={order} actions={<Mast tone={worst} />}>
       <ul className="space-y-4">
         {items.map(({ tone, title, detail }) => (
           <li key={title} className="flex items-start gap-3 text-sm">
@@ -125,7 +127,7 @@ const SystemHealth = ({ usage, checkedAt, refreshError, order }) => {
 }
 
 const OpenComplaints = ({ complaints, open, order }) => (
-  <Panel title="Open complaints" order={order} actions={<PanelLink to="/admin/complaints">View all</PanelLink>}>
+  <Panel title="Open complaints" order={order} description={<PanelLink to="/admin/complaints">View all</PanelLink>} actions={<LetterBox waiting={open.length > 0} />}>
     {complaints === undefined ? <SkeletonBlock className="h-24" /> : complaints === null ? (
       <p className="text-sm text-muted">Complaints could not be loaded.</p>
     ) : open.length ? (
@@ -241,16 +243,19 @@ const AdminOverview = ({ user, users, usage, complaints, loading, checkedAt, ref
                 {due.length > 5 ? <PanelLink to="/admin/users" className="mt-3 inline-block">See all users</PanelLink> : null}
               </Panel>
             </div>
-            <div className="reveal grid gap-4 sm:gap-6 lg:grid-cols-3">
+            <div className="reveal">
               <QuickActions
                 order={7}
                 actions={[
-                  { to: '/admin/users/new', label: 'Create user', icon: UserPlus },
-                  { to: '/admin/users', label: 'All users', icon: Users },
-                  { to: '/admin/usage', label: 'AI usage', icon: ChartNoAxesColumn },
-                  { to: '/admin/complaints', label: 'Complaints', icon: Inbox },
+                  { to: '/admin/users/new', label: 'Create user', hint: 'Add an agent', icon: UserPlus },
+                  { to: '/admin/users', label: 'All users', hint: 'Accounts and billing', icon: Users },
+                  { to: '/admin/usage', label: 'AI usage', hint: 'Requests by month', icon: ChartNoAxesColumn },
+                  { to: '/admin/complaints', label: 'Complaints', hint: 'Read and update', icon: Inbox },
                 ]}
               />
+            </div>
+
+            <div className="reveal grid gap-4 sm:gap-6 lg:grid-cols-2">
               <OpenComplaints complaints={complaints} open={open} order={8} />
               <SystemHealth usage={usage} checkedAt={checkedAt} refreshError={refreshError} order={9} />
             </div>

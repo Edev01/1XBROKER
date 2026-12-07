@@ -1,11 +1,11 @@
 import { Building2, House, LandPlot, Store } from 'lucide-react'
 
-/** Icon and colour of each kind of property. The colours match the dashboard's "Property types" graph. */
+/** Building (`kind`), icon and colour of each kind of property. The colours match the dashboard's "Property types" graph. */
 export const TYPE_LOOKS = {
-  House: { icon: House, tone: 'var(--color-series-1)' },
-  Plot: { icon: LandPlot, tone: 'var(--color-series-2)' },
-  Flat: { icon: Building2, tone: 'var(--color-series-3)' },
-  Commercial: { icon: Store, tone: 'var(--color-series-4)' },
+  House: { kind: 0, icon: House, tone: 'var(--color-series-1)' },
+  Plot: { kind: 1, icon: LandPlot, tone: 'var(--color-series-2)' },
+  Flat: { kind: 2, icon: Building2, tone: 'var(--color-series-3)' },
+  Commercial: { kind: 3, icon: Store, tone: 'var(--color-series-4)' },
 }
 
 const PATTERNS = [

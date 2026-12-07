@@ -99,50 +99,50 @@
   --animate-loadbar: load-bar 1.1s ease-in-out infinite;
 }
 
-/* Dark mode: midnight blue with violet light */
+/* Dark mode: deep sapphire. Nothing pale except the text. */
 .dark {
   color-scheme: dark;
-  --color-canvas: #030c1f;
-  --color-surface: #0a1d3d;
-  --color-sunken: #143058;
-  --color-line: #1f4270;
-  --color-line-strong: #6f9cc6;
-  --color-ink: #f2f7fc;
-  --color-muted: #a9c4de;
-  --color-link: #9cc7e9;
-  --color-primary: #1f6ab0;
-  --color-primary-hover: #2470b8;
+  --color-canvas: #020a1d;
+  --color-surface: #071a3d;
+  --color-sunken: #0e2b5e;
+  --color-line: #1b4589;
+  --color-line-strong: #4f86d6;
+  --color-ink: #eef5ff;
+  --color-muted: #9dbbe8;
+  --color-link: #6cb0ff;
+  --color-primary: #1b5fcb;
+  --color-primary-hover: #2267d6;
   --color-danger: #c93a52;
   --color-danger-hover: #b32d44;
   --color-warning: #ffca6b;
-  --color-sidebar: #020817;
-  --color-focus: #9cc7e9;
-  --color-chart: #3f8fdb;
-  --color-series-1: #3f8fdb;
+  --color-sidebar: #020715;
+  --color-focus: #6cb0ff;
+  --color-chart: #3a86ea;
+  --color-series-1: #3a86ea;
   --color-series-2: #d08c1c;
   --color-series-3: #1fae9a;
   --color-series-4: #9a6fe0;
 
   --color-navy: #04132d;
-  --color-steel: #1d3b61;
-  --color-accent: #9cc7e9;
-  --color-accent-deep: #7faccf;
-  --color-brand-100: #dcecf8;
-  --color-brand-200: #bfdcf2;
-  --color-brand-300: #9cc7e9;
-  --color-brand-400: #7faccf;
-  --color-brand-500: #2a6cab;
-  --color-brand-600: #1f5488;
-  --color-brand-950: #12294a;
+  --color-steel: #16408a;
+  --color-accent: #5ba3fa;
+  --color-accent-deep: #3a80e0;
+  --color-brand-100: #d3e6ff;
+  --color-brand-200: #a9cfff;
+  --color-brand-300: #6cb0ff;
+  --color-brand-400: #5ba3fa;
+  --color-brand-500: #2163c4;
+  --color-brand-600: #194f9f;
+  --color-brand-950: #0c2a5c;
 
-  --color-slate-200: #d7e4f0;
-  --color-slate-300: #c3d5e6;
-  --color-slate-400: #b0c7dc;
-  --color-slate-500: #a0bad2;
-  --color-slate-600: #2f5684;
-  --color-slate-700: #1f4270;
-  --color-slate-800: #143058;
-  --color-slate-900: #0a1d3d;
+  --color-slate-200: #d2e2f8;
+  --color-slate-300: #bcd3f2;
+  --color-slate-400: #a8c4ea;
+  --color-slate-500: #9dbbe8;
+  --color-slate-600: #285598;
+  --color-slate-700: #1b4589;
+  --color-slate-800: #0e2b5e;
+  --color-slate-900: #071a3d;
 }
 
 @keyframes fade-in {
