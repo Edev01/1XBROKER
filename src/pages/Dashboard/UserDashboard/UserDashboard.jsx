@@ -5,7 +5,7 @@ import AppShell from '../../../components/layout/AppShell'
 import PropertyFilters, { DEFAULT_FILTERS } from '../../../components/PropertyFilters/PropertyFilters'
 import QRConnect from '../../../components/QRConnect/QRConnect'
 import MessagesPage from '../../../features/messages/MessagesPage'
-import AgentDashboard from '../../../features/dashboard/AgentDashboard'
+import DashboardHome from '../../../features/blocks/DashboardHome'
 import { addSavedSearch, describeSearch, isSearchSaved, markSearchSeen, readSavedSearches, removeSavedSearch } from '../../../features/dashboard/searchStore'
 import ResetPassword from '../../../components/ResetPassword/ResetPassword'
 import Complaints from '../../../components/Complaints/Complaints'
@@ -315,7 +315,8 @@ const UserDashboard = ({ user, onUserUpdate, onSignOut, setToast, theme, onToggl
         {!locked ? (
           <>
             {path === '/dashboard' ? (
-              <AgentDashboard
+              <DashboardHome
+                theme={theme}
                 user={user}
                 favourites={favourites}
                 savedSearches={savedSearches}
