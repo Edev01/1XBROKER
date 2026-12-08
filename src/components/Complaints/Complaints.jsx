@@ -198,7 +198,7 @@ const Complaints = ({ user, setToast, isAdmin = false }) => {
       ) : null}
 
       {error ? (
-        <Notice tone="danger" title="Complaints could not be loaded" action={<Button size="sm" variant="secondary" onClick={loadComplaints}>Try again</Button>}>{error}</Notice>
+        <Notice tone="danger" className="shadow-xl" title="Complaints could not be loaded" action={<Button size="sm" variant="secondary" onClick={loadComplaints}>Try again</Button>}>{error}</Notice>
       ) : loading && !items.length ? (
         <div role="status" aria-label="Loading complaints" className="mx-auto max-w-4xl space-y-4">
           {[1, 2, 3].map((n) => <SkeletonBlock key={n} className="h-36 rounded-2xl" />)}

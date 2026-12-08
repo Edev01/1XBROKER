@@ -224,7 +224,7 @@ const Results = ({ filters, favourites, setToast }) => {
       .catch((err) => {
         if (controller.signal.aborted) return
         setData(EMPTY)
-        setError(err instanceof TypeError ? "Datalou can't reach the server. Check your internet connection." : err.message || 'The search did not finish.')
+        setError(err.message || 'The search did not finish.')
         setLoading(false)
       })
     return () => controller.abort()

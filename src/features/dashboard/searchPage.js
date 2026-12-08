@@ -1,4 +1,3 @@
-import { API_BASE_URL } from '../../config'
 import { mlSearchApi, propertyApi } from '../../api'
 import { normalizeFilterProperty, normalizeMLResult, parseMLSearchResults } from '../../utils/searchResults'
 
@@ -25,7 +24,6 @@ const withTimeout = (run) => {
 /** What went wrong, in words the agent can act on or pass to an admin. */
 export const explainError = (err) => {
   if (err?.status === 402) return 'Your subscription needs to be paid before listings can load.'
-  if (err instanceof TypeError) return `Datalou can't reach its server (${new URL(API_BASE_URL).host}). The server may be off, or its address may have changed.`
   return err?.message || 'The server did not return your listings.'
 }
 

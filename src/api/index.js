@@ -1,4 +1,5 @@
 import { API_BASE_URL as BASE_URL } from '../config'
+import { request } from '../lib/request'
 import { withRetry } from '../lib/retry'
 
 export const API_ENDPOINTS = {
@@ -144,7 +145,7 @@ const sendRequest = async (url, options = {}) => {
  throw err
  }
 
- const response = await fetch(url, {
+ const response = await request(url, {
  ...options,
  headers: {
  ...buildHeaders(),
@@ -362,7 +363,7 @@ const getQrUrl = (endpoint, userId, cacheBust = false) => {
 }
 
 const fetchLatestQRResponse = async (userId, token = '') => {
- const response = await fetch(getQrUrl(API_ENDPOINTS.qrLatest, userId, true), {
+ const response = await request(getQrUrl(API_ENDPOINTS.qrLatest, userId, true), {
  headers: {
  ...buildHeaders(token),
  'Pragma': 'no-cache',
@@ -435,8 +436,7 @@ const postQrRelease = ({ userId, keepalive = false } = {}) => {
  if (keepalive && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
   try {
    const blob = new Blob([body], { type: 'application/json' })
-   const queued = navigator.sendBeacon(API_ENDPOINTS.qrRelease, blob)
-   console.log('[qr] POST /api/qr/release (sendBeacon)', { userId, queued })
+   navigator.sendBeacon(API_ENDPOINTS.qrRelease, blob)
    return Promise.resolve(null)
   } catch (_) {
    /* fall through to fetch keepalive */
@@ -454,7 +454,6 @@ const postQrRelease = ({ userId, keepalive = false } = {}) => {
    console.warn('[qr] POST /api/qr/release failed', { userId, status: response.status, payload })
    return null
   }
-  console.log('[qr] POST /api/qr/release ok', { userId, keepalive: !!keepalive, payload })
   return payload
  }).catch((err) => {
   console.warn('[qr] POST /api/qr/release error', { userId, error: err?.message || err })
@@ -474,7 +473,6 @@ export const authApi = {
   if (token) {
    try {
     const result = await apiRequest(API_ENDPOINTS.logout, { method: 'POST' })
-    console.log('[auth] POST /api/auth/logout ok', { userId, result })
     return result
    } catch (err) {
     console.warn('[auth] POST /api/auth/logout failed — falling back to /api/qr/release', {
@@ -482,8 +480,6 @@ export const authApi = {
      error: err?.message || err,
     })
    }
-  } else {
-   console.log('[auth] logout skipped JWT call — using /api/qr/release', { userId })
   }
 
   if (userId) {
@@ -513,7 +509,6 @@ export const qrApi = {
     body: JSON.stringify({ userId }),
     headers: { 'x-user-id': String(userId) },
    })
-   console.log('[qr] POST /api/qr/claim ok', { userId, result })
    return result
   } catch (err) {
    // Admins cannot claim a WhatsApp slot (backend returns 404) — ignore
@@ -535,7 +530,6 @@ export const qrApi = {
   })
   qrReadyCache = null
   qrBootstrapCache = null
-  console.log('[qr] POST /api/qr/reset-waiting ok', { userId, result })
   return result
  },
  clearQrCaches: () => {
@@ -1113,7 +1107,7 @@ export const mlSearchApi = {
  if (filters.afterId) payload.afterId = filters.afterId
  if (filters.skipCount) payload.skipCount = true
 
- return withRetry(() => fetch(ML_SEARCH_URL, {
+ return withRetry(() => request(ML_SEARCH_URL, {
  signal,
  method: 'POST',
  headers: buildHeaders(),
@@ -1147,11 +1141,9 @@ export const normalizeApi = {
  ? `${API_ENDPOINTS.normalizeStatus}?${queryParams.toString()}`
  : API_ENDPOINTS.normalizeStatus
 
- console.log('🔍 [Normalize API] Checking normalization status...', { url, userId })
 
  try {
  const response = await apiRequest(url)
- console.log('📊 [Normalize API] Normalization Status Response:', response)
  return response
  } catch (err) {
  console.error('❌ [Normalize API] Normalization Status Failed:', err)
@@ -1220,9 +1212,4 @@ export const complaintsApi = {
  method: 'PATCH',
  body: JSON.stringify({ status }),
  }),
-}
-
-// Expose on window for easy testing in browser console
-if (typeof window !== 'undefined') {
- window.normalizeApi = normalizeApi
 }

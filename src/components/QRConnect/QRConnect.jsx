@@ -344,7 +344,6 @@ const QRConnect = ({ onConnectionChange, onDetails }) => {
         try {
           const userId = getLoggedInUserId()
           if (userId) {
-            console.log("Emitting join_user_room for userId:", userId)
             socket.emit("join_user_room", { userId })
           }
         } catch (err) {
@@ -358,7 +357,6 @@ const QRConnect = ({ onConnectionChange, onDetails }) => {
 
       // Listen for 'new_qr' event from backend
       socket.on('new_qr', (data) => {
-        console.log("new_qr_data", data);
 
         const rawData = Array.isArray(data) ? data[0] : data
         const qrCode = typeof rawData === 'string'
@@ -398,19 +396,16 @@ const QRConnect = ({ onConnectionChange, onDetails }) => {
 
       // Listen for 'qr_disappeared' or 'whatsapp_connected' events
       socket.on('qr_disappeared', () => {
-        console.log("qr_disappeared event received");
         checkConnectionStatus()
       })
 
       socket.on('whatsapp_connected', (data) => {
-        console.log("whatsapp_connected event received:", data);
         if (data && typeof data === 'object') mergeConnectionDetails(data)
         checkConnectionStatus()
       })
 
       // Bigger connection payload + scrape_health (same shape) — update banner live
       const onScrapeStatus = (data) => {
-        console.log('scrape/connection status socket:', data)
         if (!data || typeof data !== 'object') return
         mergeConnectionDetails(data)
         if (isWhatsAppConnected(data)) {

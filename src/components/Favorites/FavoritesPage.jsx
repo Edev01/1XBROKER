@@ -18,7 +18,9 @@ import { publishPropertyPatch, subscribePropertySync, syncPropertiesFromApi } fr
 const FavoritesPage = ({ user, visible, setToast, onLoaded }) => {
   const navigate = useNavigate()
   const [favorites, setFavorites] = useState([])
-  const [total, setTotal] = useState(0)
+  // Saved on the server but beyond the page that was loaded
+  const [notLoaded, setNotLoaded] = useState(0)
+  const total = favorites.length + notLoaded
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(null)
@@ -37,10 +39,10 @@ const FavoritesPage = ({ user, visible, setToast, onLoaded }) => {
           .map((p) => ({ ...p, isFavourite: true }))
       )
       setFavorites(mapped)
-      setTotal(res?.data?.total ?? mapped.length)
+      setNotLoaded(Math.max(0, (Number(res?.data?.total) || 0) - mapped.length))
     } catch (err) {
       setFavorites([])
-      setTotal(0)
+      setNotLoaded(0)
       setError(err.message || 'Failed to load favourites')
     } finally {
       setLoading(false)
@@ -71,11 +73,7 @@ const FavoritesPage = ({ user, visible, setToast, onLoaded }) => {
       const id = String(patch.propertyId)
 
       if (typeof patch.isFavourite === 'boolean' && !patch.isFavourite) {
-        setFavorites((prev) => {
-          const next = prev.filter((f) => String(f.id) !== id)
-          if (next.length !== prev.length) setTotal(next.length)
-          return next
-        })
+        setFavorites((prev) => prev.filter((f) => String(f.id) !== id))
         setSelected((prev) => (prev && String(prev.id) === id ? null : prev))
         return
       }
@@ -92,7 +90,6 @@ const FavoritesPage = ({ user, visible, setToast, onLoaded }) => {
           }
           if (patch.property) {
             const card = { favouritedAt: new Date().toISOString(), ...patch.property, id: patch.property.id ?? patch.propertyId, isFavourite: true }
-            setTotal((t) => t + 1)
             return [card, ...prev]
           }
           return prev
@@ -170,7 +167,6 @@ const FavoritesPage = ({ user, visible, setToast, onLoaded }) => {
       })
       if (!stillFav) {
         setFavorites((prev) => prev.filter((f) => String(f.id) !== String(property.id)))
-        setTotal((t) => Math.max(0, t - 1))
         if (selected && String(selected.id) === String(property.id)) setSelected(null)
         setToast?.({ type: 'info', message: 'Removed from favourites' })
       } else {
@@ -235,7 +231,7 @@ const FavoritesPage = ({ user, visible, setToast, onLoaded }) => {
       ) : null}
 
       {loading ? <PropertyGridSkeleton count={4} /> : error ? (
-        <Notice tone="danger" title="Favourites could not be loaded" action={<Button size="sm" variant="secondary" onClick={loadFavorites}>Try again</Button>}>{error}</Notice>
+        <Notice tone="danger" className="mx-auto max-w-4xl shadow-xl" title="Favourites could not be loaded" action={<Button size="sm" variant="secondary" onClick={loadFavorites}>Try again</Button>}>{error}</Notice>
       ) : !favorites.length ? (
         <Card className="mx-auto max-w-4xl shadow-xl">
           <EmptyState

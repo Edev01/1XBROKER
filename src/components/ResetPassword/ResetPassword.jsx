@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, ShieldCheck } from 'lucide-react'
 import { API_ENDPOINTS } from '../../api'
 import { cn } from '../../lib/cn'
+import { request } from '../../lib/request'
 import { Button, Card, Notice, Page, PageHeader, PasswordInput, SuccessTick } from '../ui'
 
 const MIN_LENGTH = 6
@@ -18,21 +19,15 @@ const validate = ({ current, next, confirm }) => {
   return errors
 }
 
-const post = async (url, body, token) => {
-  try {
-    return await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'bypass-tunnel-reminder': 'true',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-    })
-  } catch {
-    throw new Error("Can't reach the server. Check your internet connection and try again.")
-  }
-}
+const post = (url, body, token) => request(url, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'bypass-tunnel-reminder': 'true',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  },
+  body: JSON.stringify(body),
+})
 
 const readError = async (response, fallback) => {
   const body = await response.json().catch(() => ({}))
@@ -50,7 +45,7 @@ const strengthOf = (password) => {
 
 const Rule = ({ met, children }) => (
   <li className={cn('flex items-center gap-2.5 transition-colors duration-200', met ? 'text-ink' : 'text-muted')}>
-    <span className={cn('flex size-5 items-center justify-center rounded-full transition-colors duration-200', met ? 'bg-success-500 text-white' : 'border border-line-strong')} aria-hidden="true">
+    <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-200', met ? 'bg-success-500 text-white' : 'border border-line-strong')} aria-hidden="true">
       {met ? <Check className="size-3.5" strokeWidth={3} /> : null}
     </span>
     {children}{met ? <span className="sr-only">: done</span> : null}

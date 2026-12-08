@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CircleAlert, MapPin } from 'lucide-react'
 import { API_ENDPOINTS, isWhatsAppConnected } from '../../api'
 import { Button, Input, PasswordInput } from '../../components/ui'
+import { request } from '../../lib/request'
 import logo from '../../assets/datalou-logo.png'
 import Island from '../../components/town/Island'
 import Sky from '../../components/town/Sky'
@@ -17,16 +18,11 @@ const validate = ({ email, password }) => {
 }
 
 const requestSignIn = async ({ email, password }) => {
-  let response
-  try {
-    response = await fetch(API_ENDPOINTS.login, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'bypass-tunnel-reminder': 'true' },
-      body: JSON.stringify({ email, password }),
-    })
-  } catch {
-    throw new Error("Can't reach the server. Check your internet connection and try again.")
-  }
+  const response = await request(API_ENDPOINTS.login, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'bypass-tunnel-reminder': 'true' },
+    body: JSON.stringify({ email, password }),
+  })
   const body = await response.json().catch(() => null)
   if (!response.ok) throw new Error(body?.message || body?.error || 'The email or password is incorrect.')
   return body || {}
@@ -93,7 +89,7 @@ const SignIn = ({ onSignIn }) => {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink lg:flex-row">
       {/* Always night here, because the logo is white */}
-      <div className="dark bg-navy lg:w-1/2">
+      <div className="dark bg-navy max-lg:[&_.sky-moon]:!right-6 lg:w-1/2">
         <div className="town-stage relative flex h-full flex-col justify-center overflow-hidden px-6 py-8 text-ink lg:px-16 xl:px-24">
           <Sky />
           <img src={logo} alt="Datalou" width="640" height="127" className="relative h-9 w-auto self-start lg:h-12" />

@@ -228,7 +228,7 @@ const PropertyFilters = ({ filters, setFilters, onSearch, saved = false, onToggl
       </div>
 
       <div className="content-enter mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6 lg:px-8">
-        <div role="group" aria-label="Property type" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:justify-center sm:gap-2 sm:px-0">
+        <div role="group" aria-label="Property type" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:justify-center-safe sm:px-0">
           {TYPES.map(({ value, label, icon: Icon }) => {
             const active = type.value === value
             return (
@@ -238,7 +238,7 @@ const PropertyFilters = ({ filters, setFilters, onSearch, saved = false, onToggl
                 aria-pressed={active}
                 onClick={() => apply({ propertyType: value, propertySubType: '' })}
                 style={{ '--tone': TYPE_LOOKS[value]?.tone || 'var(--color-chart)' }}
-                className={cn('group flex w-24 shrink-0 whitespace-nowrap sm:w-28 flex-col items-center gap-2 rounded-xl py-2 text-sm font-medium transition-colors duration-150', active ? 'text-ink' : 'text-muted hover:text-ink')}
+                className={cn('group flex w-24 shrink-0 flex-col whitespace-nowrap lg:w-28 items-center gap-2 rounded-xl py-2 text-sm font-medium transition-colors duration-150', active ? 'text-ink' : 'text-muted hover:text-ink')}
               >
                 <span className={cn('tone-tile type-tile flex size-14 items-center justify-center rounded-2xl', active && 'type-tile-active')}><Icon className="size-6" strokeWidth={1.75} aria-hidden="true" /></span>
                 {label}

@@ -13,6 +13,26 @@ const numbersFrom = (word) => {
   }
 }
 
+const roofOf = (lot) => xy(lot.i + 0.5, lot.j + 0.5, heightOf(lot.kind, lot.tall * 0.7))
+
+/** Signs go to buildings spread from back to front, each on the nearest one where it covers no other sign. */
+const placeSigns = (built, signs) => {
+  const chosen = []
+  for (let k = 0; k < signs; k += 1) {
+    const wanted = Math.floor(((k + 0.5) / signs) * built.length)
+    const isFree = (lot) => {
+      const [x, y] = roofOf(lot)
+      return chosen.every((other) => Math.hypot(x - roofOf(other)[0], y - roofOf(other)[1]) > 36)
+    }
+    const lot = built
+      .map((item, at) => ({ item, away: Math.abs(at - wanted) }))
+      .sort((a, b) => a.away - b.away)
+      .find(({ item }) => isFree(item))
+    if (lot) chosen.push(lot.item)
+  }
+  return chosen
+}
+
 /**
  * A small floating neighbourhood, for decoration only. `name` decides which buildings stand where.
  * With an `icon`, a few buildings hold it up on a sign.
@@ -24,8 +44,7 @@ const Island = ({ name, icon: Icon, size = 4, signs = 2, className }) => {
       .sort((a, b) => a.i + a.j - b.i - b.j)
   }, [name, size])
   const built = lots.filter((lot) => lot.roll > 0.28)
-  // Signs go to buildings spread from back to front
-  const signed = Icon ? Array.from({ length: signs }, (_, k) => built[Math.floor(((k + 0.5) / signs) * built.length)]).filter(Boolean) : []
+  const signed = Icon ? placeSigns(built, signs) : []
   const slab = box(-0.3, size + 0.3, -0.3, size + 0.3, -9, 0)
   const half = (size + 0.6) * 20
   return (
@@ -40,7 +59,7 @@ const Island = ({ name, icon: Icon, size = 4, signs = 2, className }) => {
         </g>
       ) : <Tree key={`${lot.i},${lot.j}`} i={lot.i} j={lot.j} size={4 + lot.roll * 5} />))}
       {signed.map((lot, k) => {
-        const [x, y] = xy(lot.i + 0.5, lot.j + 0.5, heightOf(lot.kind, lot.tall * 0.7))
+        const [x, y] = roofOf(lot)
         return (
           <g key={`${lot.i},${lot.j}`} transform={`translate(${x} ${y})`}>
             <g className="island-sign" style={{ animationDelay: `${420 + k * 110}ms, ${k * -1300}ms` }}>
