@@ -19,99 +19,6 @@ function areaNameMatches(a, b) {
   return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
 }
 
-/** Precinct 19 / P19 / P-19 → "19" (letter suffix kept: 10A). */
-function extractPrecinctCode(text) {
-  const t = String(text || '')
-  const m =
-    t.match(/\bprecincts?\s*[-:]?\s*(\d{1,2}[A-Za-z]?)\b/i) ||
-    t.match(/(?:^|[^A-Za-z0-9])P[\.\-\s]?(\d{1,2}[A-Za-z]?)\b/i)
-  return m ? String(m[1]).toUpperCase() : null
-}
-
-function listingPrecinctCodes(text) {
-  const t = String(text || '')
-  const out = new Set()
-  const push = (raw) => {
-    const code = String(raw || '').toUpperCase()
-    if (code) out.add(code)
-  }
-  let m
-  const rePrecinct = /\bprecincts?\s*[-:]?\s*(\d{1,2}[A-Za-z]?)\b/gi
-  const rePCode = /(?:^|[^A-Za-z0-9])P[\.\-\s]?(\d{1,2}[A-Za-z]?)\b/gi
-  while ((m = rePrecinct.exec(t))) push(m[1])
-  while ((m = rePCode.exec(t))) push(m[1])
-  return out
-}
-
-function maskNonInventoryRequired(text) {
-  return String(text || '')
-    .replace(/\btenant\s+profile\s+required\b/gi, ' ')
-    .replace(/\b(?:buyer|client|customer)?\s*profile\s+required\b/gi, ' ')
-    .replace(/\b(?:confirm\s+|close\s+)?offers?\s+(?:is\s+)?(?:required|reqs?)\b/gi, ' ')
-    .replace(/\bcomm[a-z]*\s+(?:is\s+)?required\b/gi, ' ')
-    .replace(/\b(?:percentage|percent|covering|renovation|renovations)\s+(?:is\s+)?required\b/gi, ' ')
-    .replace(/\brequired\s+(?:comm[a-z]*|percentage|percent|covering|renovation|renovations|profile|offer|quote)\b/gi, ' ')
-    .replace(/\brequired\s+well\s+m\w*/gi, ' ')
-    .replace(/\bwell\s+m[ae]nt\w*\s+required\b/gi, ' ')
-    .replace(/\brequired\s+to\s+(?:build|construct)\b/gi, ' ')
-    .replace(/\bstreet\s+required\b/gi, ' ')
-    .replace(/\bquote\s+required\b/gi, ' ')
-    .replace(/\brequired\s+\d+(?:\.\d+)?\s*%?\s*(?:white|black)\s*money\b/gi, ' ')
-    .replace(/\b\d+(?:\.\d+)?\s*%\s*(?:white|black)?\s*(?:money\s+)?required\b/gi, ' ')
-    .replace(/\b(?:white|black)\s*money\s+required\b/gi, ' ')
-    .replace(/\bpercentage\s*%?\s*required\b/gi, ' ')
-    .replace(/%\s*required\b/gi, ' ')
-}
-
-function isRequirementCard(item) {
-  const raw = String(item.listingExcerpt || '').trim() || String(item.summary || '').trim()
-  const text = maskNonInventoryRequired(raw)
-  if (/\b(?:buyers?|clients?|investors?|tenants?|customers?)\s+(?:required|wanted|needed)\b|\b(?:looking\s+for|need)\s+(?:serious\s+)?(?:buyers?|clients?|investors?|tenants?)\b/i.test(text)) {
-    return false
-  }
-  return /\b(?:reqs?|req\.|required|requirements?|chahiye|want(?:s|ed)?\s+to\s+(?:buy|purchase|rent)|looking\s+to\s+(?:buy|purchase|rent))\b/i.test(text)
-}
-
-function listingMatchesGoogleArea(item, area) {
-  const needleRaw = String(area || '').trim()
-  if (!needleRaw) return true
-  // Structured card fields only — never raw WhatsApp body (sibling precinct bleed).
-  const hay = [
-    item.location,
-    item.areaName,
-    item.vicinity,
-    item.city,
-    item.title,
-    item.listingExcerpt,
-    ...(Array.isArray(item.placeTags) ? item.placeTags : []),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-    .replace(/[–—]/g, '-')
-
-  const wantPrecinct = extractPrecinctCode(needleRaw)
-  if (wantPrecinct) {
-    return listingPrecinctCodes(hay).has(wantPrecinct)
-  }
-
-  const needle = needleRaw
-    .toLowerCase()
-    .replace(/[–—]/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (hay.includes(needle)) return true
-  const compact = needle.replace(/\s+(area|commercial|society|block)$/i, '').trim()
-  if (compact.length >= 4 && hay.includes(compact)) return true
-  // Word-boundary fallback so "Sector 7" does not match "Sector 70"
-  try {
-    const re = new RegExp(`(^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i')
-    return re.test(hay)
-  } catch (_) {
-    return false
-  }
-}
-
 const AreaChips = ({ areas, selected, onSelect }) => (areas.length ? (
   <div role="group" aria-label="Narrow by area" className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
     {areas.map((area) => {
@@ -165,9 +72,11 @@ const readPage = (res) => {
     ? found.map(normalizeMLResult)
     : (res?.data?.properties || res?.properties || []).map(normalizeFilterProperty)
   const more = res?.hasMore === true || res?.data?.hasMore === true
+  const total = Number(res?.totalMatched ?? res?.count ?? res?.data?.totalMatched ?? res?.data?.total)
   return {
     items: syncPropertiesFromApi(items),
-    total: Number(res?.totalMatched ?? res?.count ?? res?.data?.totalMatched ?? res?.data?.total) || items.length,
+    // Prefer the server total; only fall back to page size when the API omitted it.
+    total: Number.isFinite(total) ? total : items.length,
     areas: (res?.phaseAreas || res?.data?.phaseAreas || []).filter((name) => String(name || '').trim()),
     cursor: more ? Number(res?.nextCursor ?? res?.data?.nextCursor) || null : null,
   }
@@ -191,9 +100,6 @@ const Results = ({ filters, favourites, setToast }) => {
   const requestRef = useRef(null)
   const endRef = useRef(null)
   const requirementOnly = filters.propertyType === 'Requirement'
-  const isShown = useCallback((item) => (
-    (!requirementOnly || isRequirementCard(item)) && (!areaName || listingMatchesGoogleArea(item, areaName))
-  ), [requirementOnly, areaName])
 
   const fetchPage = useCallback(async (page, signal) => {
     const request = { ...filters, location: areaName || filters.location || '', ...page }
@@ -239,14 +145,19 @@ const Results = ({ filters, favourites, setToast }) => {
       if (signal.aborted) return
       const have = new Set(data.items.map((p) => p.id))
       const fresh = page.items.filter((p) => p.id != null && !have.has(p.id))
-      setEmptyPages((count) => (fresh.some(isShown) ? 0 : count + 1))
-      setData((prev) => ({ ...prev, items: [...prev.items, ...fresh], cursor: page.cursor && page.cursor < data.cursor ? page.cursor : null }))
+      setEmptyPages((count) => (fresh.length ? 0 : count + 1))
+      // Keep the first-page server total; later pages use skipCount and may omit it.
+      setData((prev) => ({
+        ...prev,
+        items: [...prev.items, ...fresh],
+        cursor: page.cursor && page.cursor < data.cursor ? page.cursor : null,
+      }))
     } catch (err) {
       if (!signal.aborted) setMoreError(err.message || 'The server did not answer.')
     } finally {
       if (!signal.aborted) setLoadingMore(false)
     }
-  }, [data, fetchPage, isShown])
+  }, [data, fetchPage])
 
   const canLoad = Boolean(data.cursor) && !loading && !loadingMore && !moreError
   useEffect(() => {
@@ -266,9 +177,9 @@ const Results = ({ filters, favourites, setToast }) => {
     })
   }, [data.items, favourites])
   const details = usePropertyDetails(source, setToast)
-  const shown = details.items.filter(isShown)
-  const total = requirementOnly ? shown.length : data.total
-  const firstLoad = loading && !data.items.length
+  const items = details.items
+  const total = data.total
+  const firstLoad = loading && !items.length
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 pb-10 pt-8 sm:px-6 lg:px-8">
@@ -278,7 +189,7 @@ const Results = ({ filters, favourites, setToast }) => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-h-7 flex-wrap items-baseline gap-x-3" aria-live="polite">
             <h2 className="text-xl font-semibold tracking-tight">
-              {loading ? 'Searching…' : `${total.toLocaleString('en-US')}${requirementOnly && data.cursor ? '+' : ''} result${total === 1 ? '' : 's'}`}
+              {loading ? 'Searching…' : `${total.toLocaleString('en-US')} result${total === 1 ? '' : 's'}`}
             </h2>
             {!loading && total ? <p className="text-sm text-muted">Newest first</p> : null}
           </div>
@@ -288,11 +199,11 @@ const Results = ({ filters, favourites, setToast }) => {
       <AreaChips areas={areas} selected={areaName} onSelect={(name) => setArea({ filters, name })} />
 
       <div className={cn('mt-6 transition-opacity duration-200', loading && !firstLoad && 'opacity-60')} aria-busy={loading}>
-        {firstLoad ? (view === 'table' ? <PropertyTableSkeleton /> : <PropertyGridSkeleton />) : shown.length && view === 'table' ? (
-          <PropertyTable items={shown} onSelect={details.open} onToggleFavorite={details.toggleFavourite} asBudget={requirementOnly} />
-        ) : shown.length ? (
+        {firstLoad ? (view === 'table' ? <PropertyTableSkeleton /> : <PropertyGridSkeleton />) : items.length && view === 'table' ? (
+          <PropertyTable items={items} onSelect={details.open} onToggleFavorite={details.toggleFavourite} asBudget={requirementOnly} />
+        ) : items.length ? (
           <PropertyGrid>
-            {shown.map((p, index) => (
+            {items.map((p, index) => (
               <PropertyCard key={p.id} p={p} order={index} onSelect={details.open} favorited={Boolean(p.isFavourite)} onToggleFavorite={details.toggleFavourite} asBudget={requirementOnly} />
             ))}
           </PropertyGrid>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, MapPin, Search, X } from 'lucide-react'
 import { propertyApi } from '../../api'
 import { cn } from '../../lib/cn'
+import DropdownPortal from './DropdownPortal'
 
 const KIND_LABEL = {
   city: 'City',
@@ -12,9 +13,22 @@ const KIND_LABEL = {
   group: 'All',
 }
 
+const readSuggestions = (res) => {
+  const raw =
+    res?.data?.suggestions
+    || res?.suggestions
+    || (Array.isArray(res?.data) ? res.data : null)
+    || (Array.isArray(res) ? res : null)
+    || []
+  return Array.isArray(raw) ? raw.filter((item) => item && (item.label || item.name)) : []
+}
+
+const suggestionLabel = (item) => item?.label || item?.name || ''
+
 /**
  * Fast place-name autocomplete — names only (no hit counts).
  * Suggest API runs only while the input is focused / being edited.
+ * Menu is portaled so it is not clipped by the scrollable search layout.
  */
 const LocationSuggestInput = ({
   value,
@@ -34,6 +48,7 @@ const LocationSuggestInput = ({
   const [activeIndex, setActiveIndex] = useState(-1)
   const [focused, setFocused] = useState(false)
   const wrapRef = useRef(null)
+  const menuRef = useRef(null)
   const abortRef = useRef(null)
   const debounceRef = useRef(null)
   /** After a suggestion is picked, stay closed until the user edits again. */
@@ -55,7 +70,7 @@ const LocationSuggestInput = ({
 
   useEffect(() => {
     const onDoc = (e) => {
-      if (wrapRef.current?.contains(e.target)) return
+      if (wrapRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return
       setOpen(false)
       setActiveIndex(-1)
       setFocused(false)
@@ -87,13 +102,13 @@ const LocationSuggestInput = ({
       const controller = new AbortController()
       abortRef.current = controller
       setLoading(true)
+      setOpen(true)
 
       propertyApi
         .suggestPlaces(q, { limit: /bahria|btk|precinct|precint/i.test(q) ? 60 : 18, signal: controller.signal, filters: filters || {} })
         .then((res) => {
           if (controller.signal.aborted || suppressUntilEditRef.current || !focused) return
-          const list = res?.data?.suggestions || res?.suggestions || []
-          setSuggestions(Array.isArray(list) ? list : [])
+          setSuggestions(readSuggestions(res))
           setOpen(true)
           setActiveIndex(-1)
         })
@@ -108,6 +123,7 @@ const LocationSuggestInput = ({
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
+      if (abortRef.current) abortRef.current.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filterKey covers filter fields; focused gates API
   }, [focused, value, filterKey])
@@ -117,15 +133,15 @@ const LocationSuggestInput = ({
   }, [])
 
   const pick = (item) => {
-    const label = item?.label || ''
+    const next = suggestionLabel(item)
     suppressUntilEditRef.current = true
     cancelPending()
-    onChange(label)
+    onChange(next)
     setSuggestions([])
     setOpen(false)
     setActiveIndex(-1)
     setFocused(false)
-    onPick?.(label)
+    onPick?.(next)
   }
 
   const handleInputChange = (e) => {
@@ -163,7 +179,6 @@ const LocationSuggestInput = ({
   }
 
   const showMenu = focused && open && !suppressUntilEditRef.current && (loading || suggestions.length > 0)
-
   const busy = loading && focused && !suppressUntilEditRef.current
 
   return (
@@ -182,7 +197,7 @@ const LocationSuggestInput = ({
         onBlur={() => {
           // Delay so option mousedown/click can run first
           window.setTimeout(() => {
-            if (!wrapRef.current?.contains(document.activeElement)) {
+            if (!wrapRef.current?.contains(document.activeElement) && !menuRef.current?.contains(document.activeElement)) {
               setFocused(false)
               setOpen(false)
               setActiveIndex(-1)
@@ -207,10 +222,15 @@ const LocationSuggestInput = ({
         </button>
       ) : null}
 
-      {showMenu && suggestions.length > 0 ? (
-        <ul role="listbox" aria-label="Places" className="absolute inset-x-0 top-[calc(100%+10px)] z-50 max-h-80 animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-2 shadow-xl">
+      <DropdownPortal anchorRef={wrapRef} open={showMenu} menuRef={menuRef} maxMenuHeight={320}>
+        <ul role="listbox" aria-label="Places" className="max-h-[var(--dropdown-max-h,20rem)] animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-2 shadow-xl">
+          {busy && !suggestions.length ? (
+            <li className="flex items-center gap-2 px-3 py-2.5 text-sm text-muted">
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />Looking up places…
+            </li>
+          ) : null}
           {suggestions.map((item, index) => (
-            <li key={item.id || `${item.label}-${index}`} role="option" aria-selected={index === activeIndex}>
+            <li key={item.id || `${suggestionLabel(item)}-${index}`} role="option" aria-selected={index === activeIndex}>
               <button
                 type="button"
                 tabIndex={-1}
@@ -219,13 +239,13 @@ const LocationSuggestInput = ({
                 className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-ink transition-colors', index === activeIndex ? 'bg-sunken' : 'hover:bg-sunken')}
               >
                 <MapPin className="size-5 shrink-0 text-muted" strokeWidth={1.75} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-base">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate text-base">{suggestionLabel(item)}</span>
                 <span className="shrink-0 text-sm text-muted">{KIND_LABEL[item.kind] || 'Place'}</span>
               </button>
             </li>
           ))}
         </ul>
-      ) : null}
+      </DropdownPortal>
     </div>
   )
 }

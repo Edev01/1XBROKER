@@ -931,7 +931,11 @@ export const propertyApi = {
   if (filters.purpose && filters.purpose !== 'All') params.set('purpose', filters.purpose)
   if (filters.city && filters.city !== 'All Cities') params.set('city', filters.city)
   if (!isAllPropertyStatus(filters.status)) params.set('status', String(filters.status).toUpperCase())
-  if (filters.propertyType && filters.propertyType !== 'All') params.set('propertyType', filters.propertyType)
+  // Same mapping as dashboard-search — never send propertyType=Requirement
+  if (filters.propertyType && filters.propertyType !== 'All' && filters.propertyType !== 'Requirement') {
+    params.set('propertyType', filters.propertyType)
+  }
+  if (filters.propertyType === 'Requirement') params.set('listingKind', 'REQUIREMENT')
   if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
     params.set('propertySubType', filters.propertySubType)
   }
@@ -949,7 +953,10 @@ export const propertyApi = {
   if (filters.purpose && filters.purpose !== 'All') body.purpose = filters.purpose
   if (filters.city && filters.city !== 'All Cities') body.city = filters.city
   if (!isAllPropertyStatus(filters.status)) body.status = String(filters.status).toUpperCase()
-  if (filters.propertyType && filters.propertyType !== 'All') body.propertyType = filters.propertyType
+  if (filters.propertyType && filters.propertyType !== 'All' && filters.propertyType !== 'Requirement') {
+    body.propertyType = filters.propertyType
+  }
+  if (filters.propertyType === 'Requirement') body.listingKind = 'REQUIREMENT'
   if (filters.propertySubType && filters.propertySubType !== 'Any' && filters.propertySubType !== 'Standard') {
     body.propertySubType = filters.propertySubType
   }
