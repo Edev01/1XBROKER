@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "VITE_SCRAPPER_URL=https://buttons-anchor-standing-wales.trycloudflare.com vite build",
     "lint": "oxlint",
     "preview": "vite preview"
   },
