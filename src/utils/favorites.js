@@ -1,4 +1,6 @@
-  /**
+import { cleanText } from './propertyFormat'
+
+/**
  * Map favourites / search API cards into the UI property shape.
  * Favourites are stored on the backend (per-user) — no localStorage.
  */
@@ -40,12 +42,12 @@ export const mapApiPropertyCard = (item, index = 0) => {
   return {
     id: item.id || item.listing_id || item._id || item.message_id || index,
     title:
-      item.title ||
-      item.summary ||
-      `${item.size || item.area_size || ''} ${item.propertySubType || item.property_sub_type || propertyType}`.trim() ||
+      cleanText(item.title) ||
+      cleanText(item.summary) ||
+      [cleanText(item.size || item.area_size), cleanText(item.propertySubType || item.property_sub_type) || cleanText(propertyType)].filter(Boolean).join(' ') ||
       'Property Listing',
     price: item.parsedPricePKR ?? item.price_value ?? item.priceValue ?? null,
-    priceFormatted: item.price || item.price_formatted || item.priceFormatted || '',
+    priceFormatted: cleanText(item.price || item.price_formatted || item.priceFormatted),
     area: item.parsedAreaInTargetUnit || item.size_value || item.area_size || item.area || 0,
     areaUnit: item.targetAreaUnit || item.size_unit || item.area_unit || item.areaUnit || 'Sq. Ft.',
     type: propertyType || item.propertyType || 'House',

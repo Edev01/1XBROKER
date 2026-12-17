@@ -1,10 +1,19 @@
+/** "null", blanks, and missing values are not a price. */
+export const isMissingText = (value) => {
+  if (value == null) return true
+  const text = String(value).trim().toLowerCase()
+  return !text || text === 'null' || text === 'undefined' || text === 'nan' || text === 'n/a' || text === 'na'
+}
+
+export const cleanText = (value) => (isMissingText(value) ? '' : String(value).trim())
+
 /** Price as written in the message when there is one, otherwise built from the number. */
 export const formatPrice = (price, purpose, priceFormatted, asBudget = false) => {
   let label = ''
-  if (priceFormatted && String(priceFormatted).trim()) {
+  if (!isMissingText(priceFormatted)) {
     label = String(priceFormatted).trim()
-  } else if (price === null || price === undefined || isNaN(price) || price <= 0) {
-    label = 'Price on Call'
+  } else if (price == null || Number.isNaN(Number(price)) || Number(price) <= 0) {
+    label = 'Not mentioned'
   } else if (purpose === 'Rent') {
     label = `PKR ${price.toLocaleString()}/mo`
   } else if (price >= 10000000) {
@@ -16,7 +25,7 @@ export const formatPrice = (price, purpose, priceFormatted, asBudget = false) =>
   }
   label = label.replace(/^@\s*/, '').trim()
   if (!asBudget) return label
-  if (!label || /on\s+call/i.test(label)) return 'Budget on Call'
+  if (!label || /not mentioned|on\s+call/i.test(label)) return 'Not mentioned'
   const amount = label
     .replace(/^(budget|demand|price|pkr)\s+/i, '')
     .replace(/^@\s*/, '')

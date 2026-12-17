@@ -1,5 +1,16 @@
 /** Turns search API responses into the property shape used by cards and the details dialog. */
 
+const cleanText = (value) => {
+  if (value == null) return ''
+  const text = String(value).trim()
+  if (!text || /^(?:null|undefined|nan|n\/a|na)$/i.test(text)) return ''
+  return text
+}
+
+const listingTitle = (size, subType, propertyType) => (
+  [cleanText(size), cleanText(subType) || cleanText(propertyType)].filter(Boolean).join(' ') || 'Property Listing'
+)
+
 export const parsePropertyPrice = (priceStr, priceVal, rawMessage = '') => {
  // 1. Try parsing priceStr if available
  if (typeof priceStr === 'string' && priceStr.trim()) {
@@ -101,13 +112,13 @@ export const normalizeFilterProperty = (item, index) => {
 
  return {
  id: item.id || item._id || item.message_id || index,
- title: item.title || item.summary || `${item.size || item.area_size || ''} ${item.propertySubType || item.property_sub_type || propertyType}`.trim() || 'Property Listing',
+ title: cleanText(item.title) || cleanText(item.summary) || listingTitle(item.size || item.area_size, item.propertySubType || item.property_sub_type, propertyType),
  price: parsedPrice ?? item.parsedPricePKR ?? null,
- priceFormatted: item.price || item.price_formatted || item.priceFormatted || '',
+ priceFormatted: cleanText(item.price || item.price_formatted || item.priceFormatted),
  area: item.parsedAreaInTargetUnit || item.size_value || item.area_size || item.area || 0,
  areaUnit: item.targetAreaUnit || item.size_unit || item.area_unit || item.areaUnit || 'Sq. Ft.',
- type: propertyType || item.propertyType || 'House',
- subType: item.propertySubType || item.property_sub_type || '',
+ type: cleanText(propertyType) || cleanText(item.propertyType) || 'House',
+ subType: cleanText(item.propertySubType || item.property_sub_type),
  purpose,
  city: item.city || '',
  location: item.location || location || item.city || placeTagLabel(item) || 'Unknown',
@@ -163,13 +174,13 @@ export const normalizeMLResult = (item, index) => {
 
  return {
  id: item.listing_id || item.id || `${item.message_id || 'msg'}-${item.listing_index ?? index}`,
- title: `${item.size || ''} ${item.property_sub_type || propertyType}`.trim() || 'Property Listing',
+ title: listingTitle(item.size, item.property_sub_type, propertyType),
  price: parsedPrice,
- priceFormatted: item.price || '',
+ priceFormatted: cleanText(item.price),
  area: item.size_value || 0,
  areaUnit: item.size_unit || 'Sq. Ft.',
- type: propertyType || 'House',
- subType: item.property_sub_type || '',
+ type: cleanText(propertyType) || 'House',
+ subType: cleanText(item.property_sub_type),
  purpose,
  city: item.city || '',
  location: location || item.city || placeTagLabel(item) || 'Unknown',
